@@ -2130,3 +2130,14 @@ button[aria-current=page]>.menu-icon::before::before,.metric[aria-pressed=true]>
 .share-settings{box-sizing:border-box;width:100%}
 .share-config label.check,.share-config fieldset label.check{display:flex;align-items:center;justify-content:flex-start;gap:9px;font-weight:500;text-align:left}
 .share-config label.check input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--accent)}
+
+/* Instalar la app en el dispositivo */
+.install-guide{display:grid;gap:.75rem;max-width:34rem}
+.install-guide p{margin:0;line-height:1.5}
+.install-address code{display:inline-block;margin:.3rem .4rem 0 0;padding:.3rem .55rem;border-radius:.5rem;background:color-mix(in srgb,currentColor 8%,transparent);word-break:break-all}
+.install-address .btn{min-height:2rem;padding:.25rem .75rem}
+.install-guide-item{border:1px solid color-mix(in srgb,currentColor 14%,transparent);border-radius:.8rem;padding:.6rem .85rem}
+.install-guide-item summary{cursor:pointer;font-weight:600}
+.install-guide-item summary small{font-weight:400;opacity:.7}
+.install-guide-item ol{margin:.55rem 0 .1rem;padding-left:1.25rem;display:grid;gap:.35rem;line-height:1.45}
+.install-note{font-size:.92em;opacity:.85}

@@ -730,6 +730,57 @@ function editProfile() {
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !window.IDEARIO_PREVIEW
 const appleDevice = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const installedApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
+
+// Instalar la app en el dispositivo (Android, iPhone/iPad, Windows y Mac) conectada al servidor del equipo.
+let installPrompt = null
+const devicePlatform = () => appleDevice() ? 'ios' : /Android/i.test(navigator.userAgent) ? 'android'
+  : /Mac/i.test(navigator.platform || navigator.userAgent) ? 'mac' : 'windows'
+const installOffered = () => !window.IDEARIO_PREVIEW && !installedApp()
+window.addEventListener('beforeinstallprompt',event => {
+  event.preventDefault()
+  installPrompt = event
+})
+window.addEventListener('appinstalled',() => {
+  installPrompt = null
+  if (modal.open && modal.querySelector('.install-guide')) modal.close()
+  notify('Ideario App quedó instalada. Ábrela desde su ícono y activa las notificaciones en Editar perfil.')
+  if (state && !inlineEdit && !modal.open && !dragging) render()
+})
+const installSteps = {
+  android:['Android','Abre esta dirección en <strong>Chrome</strong>.','Toca el menú <strong>⋮</strong> (arriba a la derecha).','Elige <strong>Instalar app</strong> o <strong>Agregar a la pantalla principal</strong> y confirma.','Abre <strong>Ideario App</strong> desde su ícono.'],
+  ios:['iPhone y iPad','Abre esta dirección en <strong>Safari</strong>.','Toca el botón <strong>Compartir</strong> (el cuadro con la flecha hacia arriba).','Elige <strong>Agregar a pantalla de inicio</strong> y luego <strong>Agregar</strong>.','Abre <strong>Ideario App</strong> desde su ícono. Desde ahí se pueden activar las notificaciones.'],
+  windows:['Windows','Abre esta dirección en <strong>Microsoft Edge</strong> o <strong>Google Chrome</strong>.','En Edge: menú <strong>⋯</strong> → <strong>Aplicaciones</strong> → <strong>Instalar este sitio como aplicación</strong>. En Chrome: toca el ícono de instalar en la barra de direcciones o menú <strong>⋮</strong> → <strong>Transmitir, guardar y compartir</strong> → <strong>Instalar página como app</strong>.','Confirma con <strong>Instalar</strong>. Queda en el menú Inicio y puedes anclarla a la barra de tareas.'],
+  mac:['Mac','Abre esta dirección en <strong>Safari</strong>, <strong>Chrome</strong> o <strong>Edge</strong>.','En Safari: menú <strong>Archivo</strong> → <strong>Agregar al Dock</strong>. En Chrome: ícono de instalar en la barra de direcciones o menú <strong>⋮</strong> → <strong>Transmitir, guardar y compartir</strong> → <strong>Instalar página como app</strong>.','Confirma. Queda en el Dock y en la carpeta Aplicaciones.']
+}
+async function installApp() {
+  if (installPrompt) {
+    const prompt = installPrompt
+    installPrompt = null
+    try {
+      await prompt.prompt()
+      const choice = await prompt.userChoice
+      if (choice?.outcome === 'accepted') return
+    } catch {}
+  }
+  const current = devicePlatform()
+  const order = [current,...Object.keys(installSteps).filter(key => key !== current)]
+  const guide = key => {
+    const [name,...steps] = installSteps[key]
+    return `<details class="install-guide-item" ${key === current ? 'open' : ''}><summary>${esc(name)}${key === current ? ' <small>(este dispositivo)</small>' : ''}</summary><ol>${steps.map(step => `<li>${step}</li>`).join('')}</ol></details>`
+  }
+  openDialog('Instalar Ideario App',`<div class="install-guide">
+    <p>La app instalada se abre desde su propio ícono, sin barra del navegador, y queda <strong>conectada al equipo</strong>: los cambios se ven en vivo y llegan las notificaciones.</p>
+    <p class="install-address">Dirección para abrir en cada dispositivo:<br><code>${esc(location.origin)}</code> <button class="btn" type="button" data-copy-address>Copiar</button></p>
+    ${order.map(guide).join('')}
+    <p class="install-note">Después de instalarla, entra con Google y activa los avisos en <strong>Editar perfil → Notificaciones</strong>.</p>
+  </div>`,'down')
+  modal.querySelector('[data-copy-address]').onclick = async event => {
+    try {
+      await navigator.clipboard.writeText(location.origin)
+      event.target.textContent = 'Copiada'
+    } catch { notify('No se pudo copiar. Copia la dirección manualmente.') }
+  }
+}
 function pushSettings() {
   if (!workspaceSession.user?.email) return ''
   return `<section class="profile-notifications" data-push-settings>
@@ -966,6 +1017,9 @@ function render() {
         <div class="top-actions">
           ${clientActivity.enabled ? `<button class="btn client-activity-button" type="button" data-action="client-activity" aria-label="Actividad de clientes${clientActivity.pending ? ': ' + clientActivity.pending + ' por revisar' : ''}" title="Actividad de clientes">
             ${menuIcon('bell')}<span class="top-action-label">Clientes</span>${clientActivity.pending ? `<span class="client-activity-badge">${clientActivity.pending > 99 ? '99+' : clientActivity.pending}</span>` : ''}
+          </button>` : ''}
+          ${installOffered() ? `<button class="btn install-app-button" type="button" data-action="install-app" aria-label="Instalar app en este dispositivo" title="Instalar app en este dispositivo">
+            ${menuIcon('down')}<span class="top-action-label">Instalar app</span>
           </button>` : ''}
           <button class="btn appearance-button" type="button" data-action="appearance" aria-label="Apariencia" title="Apariencia">
             ${menuIcon('appearance')}<span class="top-action-label">Apariencia</span>
@@ -3257,6 +3311,7 @@ const actions = {
   'task-comments': key => showTaskComments(nameBy(state.tasks,key)),
   'share-month': key => { const [brand,month] = JSON.parse(key); shareMonth(brand,month) },
   'client-activity': showClientActivity,
+  'install-app': installApp,
   appearance: editAppearance,
   'edit-profile': editProfile,
   search,
