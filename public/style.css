@@ -2141,3 +2141,6 @@ button[aria-current=page]>.menu-icon::before::before,.metric[aria-pressed=true]>
 .install-guide-item summary small{font-weight:400;opacity:.7}
 .install-guide-item ol{margin:.55rem 0 .1rem;padding-left:1.25rem;display:grid;gap:.35rem;line-height:1.45}
 .install-note{font-size:.92em;opacity:.85}
+.install-download{display:grid;gap:.35rem}
+.install-download .btn{justify-content:center;gap:.45rem;text-decoration:none}
+.install-download small{opacity:.8;line-height:1.4}

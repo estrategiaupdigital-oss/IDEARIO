@@ -753,25 +753,26 @@ const installSteps = {
   mac:['Mac','Abre esta dirección en <strong>Safari</strong>, <strong>Chrome</strong> o <strong>Edge</strong>.','En Safari: menú <strong>Archivo</strong> → <strong>Agregar al Dock</strong>. En Chrome: ícono de instalar en la barra de direcciones o menú <strong>⋮</strong> → <strong>Transmitir, guardar y compartir</strong> → <strong>Instalar página como app</strong>.','Confirma. Queda en el Dock y en la carpeta Aplicaciones.']
 }
 async function installApp() {
-  if (installPrompt) {
-    const prompt = installPrompt
-    installPrompt = null
-    try {
-      await prompt.prompt()
-      const choice = await prompt.userChoice
-      if (choice?.outcome === 'accepted') return
-    } catch {}
-  }
   const current = devicePlatform()
-  const order = [current,...Object.keys(installSteps).filter(key => key !== current)]
+  const downloads = [
+    ['android','Android','/descargas/Ideario-App.apk','Descargar APK para Android','Abre el archivo descargado y toca <strong>Instalar</strong>. Si el teléfono lo pide, permite instalar apps de esta fuente.'],
+    ['windows','Windows','/descargas/Ideario-App-Setup.exe','Descargar instalador para Windows','Abre el archivo, pulsa <strong>Siguiente</strong>, pega la dirección del equipo y pulsa <strong>Instalar</strong>. Si Windows muestra un aviso azul, pulsa <strong>Más información → Ejecutar de todas formas</strong>.']
+  ].sort((a,b) => (b[0] === current) - (a[0] === current))
+  const order = ['ios','mac',...['android','windows']].filter(key => key in installSteps)
   const guide = key => {
     const [name,...steps] = installSteps[key]
-    return `<details class="install-guide-item" ${key === current ? 'open' : ''}><summary>${esc(name)}${key === current ? ' <small>(este dispositivo)</small>' : ''}</summary><ol>${steps.map(step => `<li>${step}</li>`).join('')}</ol></details>`
+    return `<details class="install-guide-item" ${key === current && ['ios','mac'].includes(key) ? 'open' : ''}><summary>${esc(name)}${key === current ? ' <small>(este dispositivo)</small>' : ''}</summary><ol>${steps.map(step => `<li>${step}</li>`).join('')}</ol></details>`
   }
   openDialog('Instalar Ideario App',`<div class="install-guide">
-    <p>La app instalada se abre desde su propio ícono, sin barra del navegador, y queda <strong>conectada al equipo</strong>: los cambios se ven en vivo y llegan las notificaciones.</p>
-    <p class="install-address">Dirección para abrir en cada dispositivo:<br><code>${esc(location.origin)}</code> <button class="btn" type="button" data-copy-address>Copiar</button></p>
-    ${order.map(guide).join('')}
+    <p>La app instalada queda <strong>conectada al equipo</strong>: los mismos datos, inicio con Google, cambios en vivo y notificaciones.</p>
+    <p class="install-address">Dirección del equipo (la pide la app la primera vez):<br><code>${esc(location.origin)}</code> <button class="btn" type="button" data-copy-address>Copiar</button></p>
+    ${downloads.map(([key,name,href,label,help]) => `<div class="install-download">
+      <a class="btn ${key === current || !['android','windows'].includes(current) ? 'primary' : ''}" href="${href}" download>${menuIcon('down')}<span>${esc(label)}</span></a>
+      <small>${help}</small>
+    </div>`).join('')}
+    ${installPrompt ? '<button class="btn" type="button" data-browser-install>Instalar desde este navegador</button>' : ''}
+    <p class="install-note">iPhone, iPad o Mac: no usan archivo, se instalan desde el navegador.</p>
+    ${order.filter(key => ['ios','mac'].includes(key)).map(guide).join('')}
     <p class="install-note">Después de instalarla, entra con Google y activa los avisos en <strong>Editar perfil → Notificaciones</strong>.</p>
   </div>`,'down')
   modal.querySelector('[data-copy-address]').onclick = async event => {
@@ -779,6 +780,13 @@ async function installApp() {
       await navigator.clipboard.writeText(location.origin)
       event.target.textContent = 'Copiada'
     } catch { notify('No se pudo copiar. Copia la dirección manualmente.') }
+  }
+  const browserInstall = modal.querySelector('[data-browser-install]')
+  if (browserInstall) browserInstall.onclick = async () => {
+    const prompt = installPrompt
+    installPrompt = null
+    browserInstall.remove()
+    try { await prompt?.prompt() } catch {}
   }
 }
 function pushSettings() {

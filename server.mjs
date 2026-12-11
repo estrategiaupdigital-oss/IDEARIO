@@ -76,6 +76,15 @@ createServer(async (req, res) => {
     })
     return res.end(req.method === 'HEAD' ? undefined : archive)
   }
+  // Instaladores de la app conectada: APK para Android y .exe para Windows.
+  const installer = { '/descargas/Ideario-App.apk':'application/vnd.android.package-archive', '/descargas/Ideario-App-Setup.exe':'application/vnd.microsoft.portable-executable' }[path]
+  if (installer && ['GET','HEAD'].includes(req.method)) {
+    let data
+    try { data = readFileSync(join(root,'public',path.slice(1))) } catch { return res.writeHead(404).end() }
+    res.writeHead(200,{ 'Content-Type':installer,'Content-Disposition':`attachment; filename="${path.split('/').pop()}"`,
+      'Content-Length':data.length,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff' })
+    return res.end(req.method === 'HEAD' ? undefined : data)
+  }
   if (/^\/c\/[A-Za-z0-9_-]{43}$/.test(path) && req.method === 'GET') {
     res.writeHead(200,{ 'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache','X-Content-Type-Options':'nosniff',
       'X-Robots-Tag':'noindex','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY' })
@@ -126,6 +135,13 @@ createServer(async (req, res) => {
     }
   }
   if (path === '/api/health') return json(res, 200, { ok:true })
+  // Permite que la app de Android (Ideario-App.apk) abra este servidor a pantalla completa, sin barra del navegador.
+  if (path === '/.well-known/assetlinks.json') {
+    const fingerprints = (process.env.IDEARIO_ANDROID_FINGERPRINTS || '8E:D2:FF:FD:6C:B2:15:B4:E8:B2:F3:6C:E0:5E:93:83:DC:24:47:87:AE:C7:56:08:19:52:56:8C:E7:8D:F6:00')
+      .split(',').map(value => value.trim()).filter(Boolean)
+    return json(res, 200, [{ relation:['delegate_permission/common.handle_all_urls'],
+      target:{ namespace:'android_app', package_name:'app.ideario.workspace', sha256_cert_fingerprints:fingerprints } }])
+  }
   // Copia de seguridad de todos los datos (solo administración): se descarga como un archivo JSON.
   if (path === '/api/backup' && req.method === 'GET') {
     if (!access.isAdmin(req)) return json(res, 403, { error:'Solo la administración puede descargar la copia.' })
