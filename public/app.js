@@ -2636,7 +2636,7 @@ function editForm(title, body, save, remove, submitLabel = remove ? 'Guardar cam
     submit(() => save(values,form))
   }
   form.querySelector('[data-remove]')?.addEventListener('click', () => {
-    if (confirm('¿Eliminar este elemento?')) submit(remove)
+    if (confirm(form.dataset.removeConfirm || '¿Eliminar este elemento?')) submit(remove)
   })
   return form
 }
@@ -2994,7 +2994,17 @@ function editEntity(kind, item) {
       }
       return change(data => upsert(data[kind],next,Boolean(item)))
     },
-    null, item ? 'Guardar cambios' : 'Crear')
+    // Eliminar integrante: también se quita de las tareas y recordatorios donde estaba asignado.
+    item && !project ? () => change(data => {
+      data.people = data.people.filter(person => person.id !== key)
+      for (const task of data.tasks) {
+        if (!assigneeIds(task).includes(key)) continue
+        task.people = assigneeIds(task).filter(personId => personId !== key)
+        task.person = task.people[0] || ''
+      }
+      for (const reminder of data.reminders ?? []) if (reminder.person === key) reminder.person = ''
+    }) : null, item ? 'Guardar cambios' : 'Crear')
+  if (item && !project) form.dataset.removeConfirm = `¿Eliminar a ${item.name} del equipo? Sus tareas quedarán sin esta persona asignada.`
   const previews = new Set()
   if (project) return
   const background = form.elements.profileBackground
