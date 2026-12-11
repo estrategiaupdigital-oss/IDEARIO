@@ -77,7 +77,7 @@ createServer(async (req, res) => {
     return res.end(req.method === 'HEAD' ? undefined : archive)
   }
   // Instaladores de la app conectada: APK para Android y .exe para Windows.
-  const installer = { '/descargas/Ideario-App.apk':'application/vnd.android.package-archive', '/descargas/Ideario-App-Setup.exe':'application/vnd.microsoft.portable-executable' }[path]
+  const installer = { '/descargas/Ideario-App.apk':'application/vnd.android.package-archive', '/descargas/Ideario-Windows.zip':'application/zip' }[path]
   if (installer && ['GET','HEAD'].includes(req.method)) {
     let data
     try { data = readFileSync(join(root,'public',path.slice(1))) } catch { return res.writeHead(404).end() }

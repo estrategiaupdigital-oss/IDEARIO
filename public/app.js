@@ -756,7 +756,7 @@ async function installApp() {
   const current = devicePlatform()
   const downloads = [
     ['android','Android','/descargas/Ideario-App.apk','Descargar APK para Android','Abre el archivo descargado y toca <strong>Instalar</strong>. Si el teléfono lo pide, permite instalar apps de esta fuente.'],
-    ['windows','Windows','/descargas/Ideario-App-Setup.exe','Descargar instalador para Windows','Abre el archivo, pulsa <strong>Siguiente</strong>, pega la dirección del equipo y pulsa <strong>Instalar</strong>. Si Windows muestra un aviso azul, pulsa <strong>Más información → Ejecutar de todas formas</strong>.']
+    ['windows','Windows','/descargas/Ideario-Windows.zip','Descargar instalador para Windows','Abre el ZIP descargado, abre <strong>Ideario-App-Setup.exe</strong>, pulsa <strong>Siguiente</strong>, pega la dirección del equipo y pulsa <strong>Instalar</strong>. Si Windows muestra un aviso azul, pulsa <strong>Más información → Ejecutar de todas formas</strong>.']
   ].sort((a,b) => (b[0] === current) - (a[0] === current))
   const order = ['ios','mac',...['android','windows']].filter(key => key in installSteps)
   const guide = key => {
