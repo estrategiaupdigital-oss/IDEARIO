@@ -9,17 +9,42 @@ import { join } from 'node:path'
 const PART = 700_000 // Firestore admite documentos de hasta 1 MB: los datos grandes se guardan en partes.
 const base64url = value => Buffer.from(value).toString('base64url')
 
+// Lee la cuenta de servicio aunque se haya copiado de forma imperfecta: el archivo JSON tal cual, con texto de más
+// alrededor, o copiado desde la vista "ordenada" del navegador (clave y "valor" en cada línea, sin llaves ni dos puntos).
+export function parseServiceAccount(text) {
+  const raw = String(text).replace(/^\uFEFF/,'').trim()
+  const attempts = [raw]
+  const start = raw.indexOf('{')
+  const end = raw.lastIndexOf('}')
+  if (start >= 0 && end > start) attempts.push(raw.slice(start,end + 1))
+  if (!raw.startsWith('{') && /^[A-Za-z0-9+/=\s]+$/.test(raw)) attempts.push(Buffer.from(raw,'base64').toString('utf8'))
+  let account
+  for (const attempt of attempts) {
+    try { account = JSON.parse(attempt); break } catch {}
+  }
+  if (!account) {
+    account = {}
+    const lines = raw.split(/\r?\n/)
+    for (let index = 0; index < lines.length; index++) {
+      const match = lines[index].match(/^\s*"?([A-Za-z0-9_]+)"?\s*:?\s*(".*)$/)
+      if (!match) continue
+      let value = match[2].replace(/,\s*$/,'').trimEnd()
+      // Un valor puede ocupar varias líneas (por ejemplo, la clave privada mostrada con saltos de línea reales).
+      while (!/[^\\]"$/.test(value) && index + 1 < lines.length) value += '\n' + lines[++index].replace(/,\s*$/,'').trimEnd()
+      try { account[match[1]] = JSON.parse(value.replace(/\n/g,'\\n')) } catch { account[match[1]] = value.replace(/^"|"$/g,'') }
+    }
+  }
+  if (typeof account.private_key === 'string' && !account.private_key.includes('\n')) account.private_key = account.private_key.replace(/\\n/g,'\n')
+  if (!account.client_email || !account.private_key?.includes('PRIVATE KEY') || !account.project_id) {
+    throw Error('La cuenta de servicio de Firebase está incompleta o mal copiada. Ábrela con el Bloc de notas y pégala completa, desde { hasta }.')
+  }
+  return account
+}
+
 function serviceAccount(env) {
-  try {
-    if (env.FIREBASE_SERVICE_ACCOUNT?.trim()) {
-      const raw = env.FIREBASE_SERVICE_ACCOUNT.trim()
-      return JSON.parse(raw.startsWith('{') ? raw : Buffer.from(raw,'base64').toString('utf8'))
-    }
-    for (const file of [env.GOOGLE_APPLICATION_CREDENTIALS,'/etc/secrets/firebase.json']) {
-      if (file && existsSync(file)) return JSON.parse(readFileSync(file,'utf8'))
-    }
-  } catch (error) {
-    throw Error('La cuenta de servicio de Firebase no es un JSON válido: ' + error.message)
+  if (env.FIREBASE_SERVICE_ACCOUNT?.trim()) return parseServiceAccount(env.FIREBASE_SERVICE_ACCOUNT)
+  for (const file of [env.GOOGLE_APPLICATION_CREDENTIALS,'/etc/secrets/firebase.json']) {
+    if (file && existsSync(file)) return parseServiceAccount(readFileSync(file,'utf8'))
   }
 }
 
