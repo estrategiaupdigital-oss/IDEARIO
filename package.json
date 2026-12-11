@@ -1,0 +1,16 @@
+{
+  "name": "ideario-app",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "cuenta": "node --env-file-if-exists=.env create-account.mjs"
+  },
+  "dependencies": {
+    "qrcode-generator": "2.0.4",
+    "web-push": "3.6.7"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

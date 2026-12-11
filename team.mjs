@@ -1,0 +1,313 @@
+// Conectividad del equipo: sincronización en vivo (SSE) y notificaciones push (Web Push).
+import { fileStore } from './store.mjs'
+import webpush from 'web-push'
+
+const statusLabels = { todo:'Por hacer', doing:'En progreso', review:'En revisión', done:'Completada' }
+const plain = value => String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim()
+const isDesigner = person => /disen|design/.test(plain(person?.role))
+const assigneeIds = task => Array.isArray(task?.people) ? task.people : task?.person ? [task.person] : []
+const statusName = (state,task) => state.taskStatuses?.find(option => option.id === task.statusOption)?.name ?? statusLabels[task.status] ?? 'Sin estado'
+const fieldLabels = {
+  title:'nombre', description:'descripción', copy:'copy', references:'referentes', due:'fecha de entrega',
+  publishOn:'fecha de publicación', format:'formato', priority:'prioridad', project:'proyecto',
+  notes:'observaciones', postType:'tipo de publicación'
+}
+const list = (items,limit = 3) => items.slice(0,limit).join(', ') + (items.length > limit ? ` y ${items.length - limit} más` : '')
+
+// Fechas de Colombia (mismo cálculo que el calendario de la app).
+const calendarObject = day => new Date(day + 'T12:00:00Z')
+const calendarISO = date => date.toISOString().slice(0,10)
+function calendarShift(day,amount) {
+  const date = calendarObject(day)
+  date.setUTCDate(date.getUTCDate() + amount)
+  return calendarISO(date)
+}
+const nextMonday = day => calendarShift(day,(8 - calendarObject(day).getUTCDay()) % 7)
+function easterSunday(year) {
+  const lunarCycle = year % 19
+  const century = Math.floor(year / 100)
+  const yearOfCentury = year % 100
+  const correction = Math.floor((century - Math.floor((century + 8) / 25) + 1) / 3)
+  const moon = (19 * lunarCycle + century - Math.floor(century / 4) - correction + 15) % 30
+  const weekday = (32 + 2 * (century % 4) + 2 * Math.floor(yearOfCentury / 4) - moon - yearOfCentury % 4) % 7
+  const adjustment = Math.floor((lunarCycle + 11 * moon + 22 * weekday) / 451)
+  const date = moon + weekday - 7 * adjustment + 114
+  return [year,Math.floor(date / 31),date % 31 + 1].map((n,i) => String(n).padStart(i ? 2 : 4,'0')).join('-')
+}
+function colombianDates(year) {
+  const date = value => String(year).padStart(4,'0') + '-' + value
+  const easter = easterSunday(year)
+  const fixed = [
+    ['01-01','Año Nuevo'], ['05-01','Día del Trabajo'], ['07-20','Independencia de Colombia'],
+    ['08-07','Batalla de Boyacá'], ['12-08','Inmaculada Concepción'], ['12-25','Navidad']
+  ].map(([day,title]) => [date(day),title])
+  const moved = [
+    ['01-06','Día de Reyes'], ['03-19','San José'], ['06-29','San Pedro y San Pablo'],
+    ['08-15','Asunción de la Virgen'], ['10-12','Día de la Diversidad Étnica y Cultural'],
+    ['11-01','Todos los Santos'], ['11-11','Independencia de Cartagena']
+  ].map(([day,title]) => [nextMonday(date(day)),title])
+  const religious = [
+    [-3,'Jueves Santo'], [-2,'Viernes Santo'], [43,'Ascensión del Señor'],
+    [64,'Corpus Christi'], [71,'Sagrado Corazón de Jesús']
+  ].map(([offset,title]) => [calendarShift(easter,offset),title])
+  const nthWeekday = (month,weekday,nth) => {
+    const start = date(month + '-01')
+    return calendarShift(start,(weekday - calendarObject(start).getUTCDay() + 7) % 7 + (nth - 1) * 7)
+  }
+  const observances = [
+    [date('03-08'),'Día Internacional de la Mujer'],
+    [calendarShift(nthWeekday('05',6,1),-7),'Día de la Niñez'],
+    [nthWeekday('05',0,2),'Día de la Madre'],
+    [date('06-05'),'Día Mundial del Medio Ambiente'],
+    [nthWeekday('09',6,3),'Día de Amor y Amistad'],
+    [date('12-07'),'Día de las Velitas']
+  ]
+  return [...fixed,...moved,...religious,...observances].map(([day,title]) => ({ day,title }))
+}
+
+// Menciones: @Nombre o @Nombre Apellido (sin importar mayúsculas ni tildes).
+export function mentionedPeople(text,people) {
+  const source = plain(text)
+  if (!source.includes('@')) return []
+  return people.filter(person => {
+    const full = plain(person.name)
+    const first = full.split(/\s+/)[0]
+    return [full,first].filter(Boolean).some(name => {
+      const at = source.indexOf('@' + name)
+      if (at < 0) return false
+      const next = source[at + name.length + 1]
+      return !next || !/[a-z0-9]/.test(next)
+    })
+  })
+}
+
+export function createTeam(storage,getState,env = process.env,store = fileStore(storage)) {
+  const timeZone = env.IDEARIO_TZ || 'America/Bogota'
+  const readJson = (name,fallback) => store.read(name,fallback)
+  const writeJson = (name,value) => store.write(name,value)
+
+  // Claves VAPID: se usan las del entorno o se generan una sola vez y se guardan junto a los datos.
+  const vapidFile = 'vapid'
+  let vapid = env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY
+    ? { publicKey:env.VAPID_PUBLIC_KEY.trim(),privateKey:env.VAPID_PRIVATE_KEY.trim() }
+    : readJson(vapidFile,null)
+  if (!vapid?.publicKey || !vapid?.privateKey) {
+    vapid = webpush.generateVAPIDKeys()
+    writeJson(vapidFile,vapid)
+  }
+  webpush.setVapidDetails(env.VAPID_SUBJECT || 'mailto:equipo@ideario.app',vapid.publicKey,vapid.privateKey)
+
+  const subsFile = 'push-subscriptions'
+  let subscriptions = readJson(subsFile,[])
+  const logFile = 'notification-log'
+  const log = readJson(logFile,{})
+  log.overdue ??= {}
+  log.completed ??= {}
+  const saveLog = () => writeJson(logFile,log)
+
+  const personByEmail = (state,email) => email ? state.people.find(person => plain(person.email) === plain(email)) : undefined
+
+  async function sendTo(emails,payload) {
+    const targets = new Set([...emails].map(plain).filter(Boolean))
+    if (!targets.size) return 0
+    const message = JSON.stringify(payload)
+    let sent = 0
+    const gone = new Set()
+    await Promise.all(subscriptions.filter(entry => targets.has(entry.email)).map(async entry => {
+      try {
+        await webpush.sendNotification(entry.subscription,message,{ TTL:86400,urgency:'normal' })
+        sent++
+      } catch (error) {
+        if ([404,410].includes(error?.statusCode)) gone.add(entry.subscription.endpoint)
+      }
+    }))
+    if (gone.size) {
+      subscriptions = subscriptions.filter(entry => !gone.has(entry.subscription.endpoint))
+      writeJson(subsFile,subscriptions)
+    }
+    return sent
+  }
+  // Envía a integrantes (por id), usando el correo guardado en su perfil del Equipo.
+  const notifyPeople = (state,people,payload) => sendTo(people.map(person => person.email),payload)
+
+  // Sincronización en vivo: cada pantalla abierta recibe la nueva revisión al instante.
+  const streams = new Set()
+  setInterval(() => { for (const res of streams) res.write(': ping\n\n') },25000).unref()
+  function broadcast(revision) {
+    for (const res of streams) res.write(`event: revision\ndata: ${revision}\n\n`)
+  }
+  // Otros avisos en vivo: comentarios y actividad de clientes.
+  function emit(name) {
+    for (const res of streams) res.write(`event: ${name}\ndata: ${Date.now()}\n\n`)
+  }
+  function stream(req,res) {
+    res.writeHead(200,{ 'Content-Type':'text/event-stream','Cache-Control':'no-store','Connection':'keep-alive','X-Accel-Buffering':'no' })
+    res.write(`retry: 3000\nevent: revision\ndata: ${getState().revision}\n\n`)
+    streams.add(res)
+    req.on('close',() => streams.delete(res))
+  }
+
+  // Reglas de notificación al guardar el espacio de trabajo.
+  function workspaceChanged(previous,next,actorUser) {
+    const actor = personByEmail(next,actorUser?.email)
+    const actorName = actor?.name || actorUser?.name || 'Alguien del equipo'
+    const designerActor = isDesigner(actor)
+    const people = next.people
+    const byId = new Map(people.map(person => [person.id,person]))
+    const before = new Map(previous.tasks.map(task => [task.id,task]))
+    const outbox = new Map() // persona -> [{ task, line, priority }]
+    const add = (person,task,line) => {
+      if (!person?.email || person.id === actor?.id) return
+      if (!outbox.has(person.id)) outbox.set(person.id,{ person,items:new Map() })
+      const items = outbox.get(person.id).items
+      if (!items.has(task.id)) items.set(task.id,{ task,lines:[] })
+      const lines = items.get(task.id).lines
+      if (!lines.includes(line)) lines.push(line)
+    }
+    for (const task of next.tasks) {
+      const old = before.get(task.id)
+      const current = assigneeIds(task).map(id => byId.get(id)).filter(Boolean)
+      const previousIds = new Set(old ? assigneeIds(old) : [])
+      for (const person of current) {
+        if (!previousIds.has(person.id) && isDesigner(person)) add(person,task,`${actorName} te puso como responsable`)
+      }
+      // Menciones nuevas en la descripción o el copy.
+      const mentionText = task => `${task?.description ?? ''}\n${task?.copy ?? ''}`
+      const mentionedBefore = new Set(old ? mentionedPeople(mentionText(old),people).map(person => person.id) : [])
+      for (const person of mentionedPeople(mentionText(task),people)) {
+        if (!mentionedBefore.has(person.id)) add(person,task,`${actorName} te mencionó`)
+      }
+      if (!old) continue
+      const changes = Object.keys(fieldLabels).filter(key => JSON.stringify(old[key] ?? '') !== JSON.stringify(task[key] ?? ''))
+      const statusChanged = old.status !== task.status || (old.statusOption ?? '') !== (task.statusOption ?? '')
+      for (const person of current) {
+        if (!isDesigner(person) || !previousIds.has(person.id)) continue
+        if (changes.length) add(person,task,`Ajuste de ${actorName}: ${list(changes.map(key => fieldLabels[key]))}`)
+        if (statusChanged && task.status !== 'done') add(person,task,`${actorName} cambió el estado a ${statusName(next,task)}`)
+      }
+      if (statusChanged && task.status === 'done' && old.status !== 'done') {
+        log.completed[task.id] = Date.now()
+        for (const person of people) add(person,task,`✅ Completada por ${actorName}`)
+      } else if (statusChanged && task.status !== 'done') {
+        delete log.completed[task.id]
+        if (designerActor) for (const person of people.filter(person => !isDesigner(person))) add(person,task,`${actorName} cambió el estado a ${statusName(next,task)}`)
+      }
+    }
+    saveLog()
+    for (const { person,items } of outbox.values()) {
+      const entries = [...items.values()]
+      const payload = entries.length === 1
+        ? { title:entries[0].task.title || 'Tarea',body:entries[0].lines.join(' · '),url:'/#brands',tag:'task-' + entries[0].task.id }
+        : { title:`${entries.length} tareas con novedades`,body:list(entries.map(entry => entry.task.title || 'Tarea')),url:'/#brands',tag:'tasks' }
+      notifyPeople(next,[person],payload).catch(() => {})
+    }
+  }
+
+  // Comentarios con @menciones.
+  function commentAdded(task,comment,state) {
+    const authorPerson = personByEmail(state,comment.email)
+    const mentioned = mentionedPeople(comment.text,state.people).filter(person => person.id !== authorPerson?.id)
+    if (!mentioned.length) return
+    notifyPeople(state,mentioned,{
+      title:`${comment.author} te mencionó`,
+      body:`${task.title || 'Tarea'}: ${comment.text.slice(0,140)}`,
+      url:'/#brands',tag:'comment-' + task.id
+    }).catch(() => {})
+  }
+
+  // Avisos programados: vencidas y fechas importantes (cada mañana) y resumen semanal (lunes).
+  const zoned = new Intl.DateTimeFormat('en-CA',{ timeZone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23',weekday:'short' })
+  function localNow(date = new Date()) {
+    const parts = Object.fromEntries(zoned.formatToParts(date).map(part => [part.type,part.value]))
+    return { day:`${parts.year}-${parts.month}-${parts.day}`,hour:Number(parts.hour),weekday:parts.weekday }
+  }
+  const everyone = state => state.people
+  async function scheduled(force = {}) {
+    const state = getState()
+    const { day,hour,weekday } = localNow()
+    const morningHour = Number(env.IDEARIO_NOTIFY_HOUR ?? 8)
+    if ((hour >= morningHour && log.morning !== day) || force.morning) {
+      log.morning = day
+      const open = state.tasks.filter(task => task.status !== 'done')
+      const overdue = open.filter(task => task.due && task.due < day && log.overdue[task.id] !== task.due)
+      for (const task of overdue) log.overdue[task.id] = task.due
+      for (const id of Object.keys(log.overdue)) if (!state.tasks.some(task => task.id === id && task.status !== 'done')) delete log.overdue[id]
+      saveLog()
+      if (overdue.length) await notifyPeople(state,everyone(state),{
+        title:overdue.length === 1 ? '⚠️ Tarea vencida' : `⚠️ ${overdue.length} tareas vencidas`,
+        body:list(overdue.map(task => task.title || 'Tarea')),url:'/#calendar',tag:'overdue'
+      })
+      const year = Number(day.slice(0,4))
+      const tomorrow = calendarShift(day,1)
+      const special = [...colombianDates(year),...colombianDates(year + 1)]
+      const lines = [
+        ...special.filter(entry => entry.day === day).map(entry => `Hoy: ${entry.title}`),
+        ...special.filter(entry => entry.day === tomorrow).map(entry => `Mañana: ${entry.title}`)
+      ]
+      const deliveries = open.filter(task => task.due === day)
+      const publications = state.tasks.filter(task => task.publishOn === day)
+      if (deliveries.length) lines.push(`Entregas de hoy: ${list(deliveries.map(task => task.title || 'Tarea'))}`)
+      if (publications.length) lines.push(`Publicaciones de hoy: ${list(publications.map(task => task.title || 'Tarea'))}`)
+      if (lines.length) await notifyPeople(state,everyone(state),{ title:'📅 Fechas importantes',body:lines.join('\n'),url:'/#calendar',tag:'dates-' + day })
+    }
+    if ((weekday === 'Mon' && hour >= morningHour && log.weekly !== day) || force.weekly) {
+      log.weekly = day
+      const weekAgo = Date.now() - 7 * 86_400_000
+      const completed = Object.values(log.completed).filter(at => at >= weekAgo).length
+      for (const [id,at] of Object.entries(log.completed)) if (at < Date.now() - 60 * 86_400_000) delete log.completed[id]
+      saveLog()
+      const open = state.tasks.filter(task => task.status !== 'done')
+      const overdue = open.filter(task => task.due && task.due < day).length
+      const weekEnd = calendarShift(day,6)
+      const dueThisWeek = open.filter(task => task.due && task.due >= day && task.due <= weekEnd).length
+      const publishing = state.tasks.filter(task => task.publishOn && task.publishOn >= day && task.publishOn <= weekEnd).length
+      await notifyPeople(state,everyone(state),{
+        title:'🗓️ Resumen semanal',
+        body:`${completed} completadas la semana pasada · ${open.length} pendientes · ${overdue} vencidas\nEsta semana: ${dueThisWeek} entregas y ${publishing} publicaciones`,
+        url:'/#home',tag:'weekly'
+      })
+    }
+  }
+  setInterval(() => scheduled().catch(() => {}),10 * 60_000).unref()
+  setTimeout(() => scheduled().catch(() => {}),15_000).unref()
+
+  async function handle(req,res,path,user,json,readBody) {
+    if (path === '/api/events' && req.method === 'GET') return stream(req,res)
+    if (path === '/api/push/key' && req.method === 'GET') {
+      return json(res,200,{ publicKey:vapid.publicKey,linked:Boolean(user?.email) })
+    }
+    if (!['/api/push/subscribe','/api/push/unsubscribe','/api/push/test'].includes(path)) return false
+    if (req.method !== 'POST') return json(res,405,{})
+    if (!user?.email) return json(res,401,{ error:'Inicia sesión con tu cuenta para recibir notificaciones.' })
+    try {
+      const body = await readBody(req)
+      const email = plain(user.email)
+      if (path === '/api/push/test') {
+        const sent = await sendTo([email],{ title:'Ideario App',body:'¡Las notificaciones funcionan en este dispositivo!',url:'/#home',tag:'test' })
+        return json(res,200,{ sent })
+      }
+      const endpoint = body.subscription?.endpoint
+      if (typeof endpoint !== 'string' || !endpoint.startsWith('https://')) return json(res,400,{ error:'Suscripción inválida.' })
+      subscriptions = subscriptions.filter(entry => entry.subscription.endpoint !== endpoint)
+      if (path === '/api/push/subscribe') {
+        const { keys } = body.subscription
+        if (typeof keys?.p256dh !== 'string' || typeof keys?.auth !== 'string') return json(res,400,{ error:'Suscripción inválida.' })
+        subscriptions.push({ email,subscription:{ endpoint,keys:{ p256dh:keys.p256dh,auth:keys.auth } },at:Date.now() })
+        subscriptions = subscriptions.slice(-200)
+      }
+      writeJson(subsFile,subscriptions)
+      return json(res,200,{ ok:true })
+    } catch {
+      return json(res,400,{ error:'No se pudo completar la solicitud.' })
+    }
+  }
+
+  // Aviso al equipo cuando un cliente comenta o modifica algo desde su enlace.
+  function clientActivity(entry) {
+    const state = getState()
+    const what = entry.type === 'comment' ? `${entry.kindLabel}: ${entry.value.slice(0,120)}` : `Cambió ${entry.fieldLabel.toLowerCase()}: ${entry.value.slice(0,100)}`
+    notifyPeople(state,state.people,{ title:`${entry.brandName} · ${entry.taskTitle || 'Publicación'}`,body:`${entry.author} — ${what}`,url:'/#brands',tag:'client-' + entry.task }).catch(() => {})
+  }
+
+  return { handle,broadcast,emit,stream,workspaceChanged,commentAdded,clientActivity,scheduled }
+}

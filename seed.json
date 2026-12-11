@@ -1,0 +1,213 @@
+{
+  "revision": 0,
+  "people": [
+    {
+      "id": "ana",
+      "name": "Ana García",
+      "color": "lavender"
+    },
+    {
+      "id": "diego",
+      "name": "Diego Ruiz",
+      "color": "blue"
+    },
+    {
+      "id": "lucia",
+      "name": "Lucía Martín",
+      "color": "rose"
+    },
+    {
+      "id": "mateo",
+      "name": "Mateo Silva",
+      "color": "green"
+    }
+  ],
+  "projects": [
+    {
+      "id": "web",
+      "name": "Sitio web",
+      "color": "lavender"
+    },
+    {
+      "id": "ops",
+      "name": "Operaciones",
+      "color": "green"
+    },
+    {
+      "id": "brand",
+      "name": "Marca",
+      "color": "rose"
+    },
+    {
+      "id": "launch",
+      "name": "Lanzamiento",
+      "color": "blue"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "0",
+      "title": "Auditar páginas existentes",
+      "description": "Revisar contenido y enlaces antes de la migración.",
+      "status": "todo",
+      "project": "web",
+      "person": "ana",
+      "priority": "Alta",
+      "due": "2026-12-12"
+    },
+    {
+      "id": "1",
+      "title": "Preparar agenda del equipo",
+      "description": "Definir los temas y responsables de la próxima reunión.",
+      "status": "todo",
+      "project": "ops",
+      "person": "diego",
+      "priority": "Media",
+      "due": "2026-12-13"
+    },
+    {
+      "id": "2",
+      "title": "Redactar guía de estilo",
+      "description": "Documentar voz, tono y ejemplos de uso.",
+      "status": "todo",
+      "project": "brand",
+      "person": "lucia",
+      "priority": "Baja",
+      "due": "2026-12-15"
+    },
+    {
+      "id": "3",
+      "title": "Diseñar la página de inicio",
+      "description": "Crear una propuesta para la nueva página principal.",
+      "status": "doing",
+      "project": "web",
+      "person": "lucia",
+      "priority": "Alta",
+      "due": "2026-12-11"
+    },
+    {
+      "id": "4",
+      "title": "Definir hitos del lanzamiento",
+      "description": "Alinear fechas y entregables con el equipo.",
+      "status": "doing",
+      "project": "launch",
+      "person": "mateo",
+      "priority": "Media",
+      "due": "2026-12-14"
+    },
+    {
+      "id": "5",
+      "title": "Revisar el flujo de registro",
+      "description": "Validar los pasos y recopilar comentarios.",
+      "status": "review",
+      "project": "web",
+      "person": "diego",
+      "priority": "Alta",
+      "due": "2026-12-12"
+    },
+    {
+      "id": "6",
+      "title": "Organizar recursos de marca",
+      "description": "Centralizar logotipos, tipografías y referencias.",
+      "status": "review",
+      "project": "brand",
+      "person": "ana",
+      "priority": "Media",
+      "due": "2026-12-15"
+    },
+    {
+      "id": "7",
+      "title": "Crear el espacio de trabajo",
+      "description": "Configurar las páginas y el tablero inicial.",
+      "status": "done",
+      "project": "ops",
+      "person": "mateo",
+      "priority": "Baja",
+      "due": "2026-12-07"
+    },
+    {
+      "id": "8",
+      "title": "Recopilar requisitos",
+      "description": "Reunir las necesidades del equipo para el nuevo sitio.",
+      "status": "done",
+      "project": "web",
+      "person": "ana",
+      "priority": "Media",
+      "due": "2026-12-08"
+    }
+  ],
+  "pages": [
+    {
+      "id": "guide",
+      "title": "Guía del equipo",
+      "blocks": [
+        {
+          "id": "g1",
+          "type": "heading",
+          "text": "Cómo trabajamos",
+          "checked": false
+        },
+        {
+          "id": "g2",
+          "type": "text",
+          "text": "Este espacio reúne los acuerdos, documentos y tareas de nuestro equipo.",
+          "checked": false
+        },
+        {
+          "id": "g3",
+          "type": "check",
+          "text": "Revisar el tablero antes de la reunión semanal",
+          "checked": false
+        }
+      ]
+    },
+    {
+      "id": "notes",
+      "title": "Notas de reuniones",
+      "blocks": [
+        {
+          "id": "n1",
+          "type": "heading",
+          "text": "Reunión semanal",
+          "checked": false
+        },
+        {
+          "id": "n2",
+          "type": "text",
+          "text": "Anota aquí los acuerdos y próximos pasos.",
+          "checked": false
+        }
+      ]
+    },
+    {
+      "id": "resources",
+      "title": "Recursos",
+      "blocks": [
+        {
+          "id": "r1",
+          "type": "heading",
+          "text": "Biblioteca del equipo",
+          "checked": false
+        },
+        {
+          "id": "r2",
+          "type": "table",
+          "headers": [
+            "Recurso",
+            "Categoría"
+          ],
+          "rows": [
+            [
+              "Guía de estilo",
+              "Marca"
+            ],
+            [
+              "Agenda semanal",
+              "Operaciones"
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

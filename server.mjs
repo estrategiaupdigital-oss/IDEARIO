@@ -1,0 +1,157 @@
+import { createServer } from 'node:http'
+import { readFileSync, mkdirSync, existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
+import { handleAssistant } from './assistant.mjs'
+import { createAccess } from './access.mjs'
+import { createTeam } from './team.mjs'
+import { createShares } from './shares.mjs'
+import { openStore } from './store.mjs'
+
+const root = fileURLToPath(new URL('.', import.meta.url))
+const storage = process.env.NEXO_DATA_DIR || join(root, 'data')
+mkdirSync(storage, { recursive: true })
+const store = await openStore(storage)
+const read = file => JSON.parse(readFileSync(file, 'utf8'))
+let state = store.read('workspace') ?? read(join(root, 'seed.json'))
+const team = createTeam(storage,() => state,process.env,store)
+const access = createAccess(storage,process.env,fetch,{ store,onComment:(task,comment,current) => {
+  team.commentAdded(task,comment,current)
+  team.emit('comments')
+  // Cuando el equipo responde en una publicación, sus comentarios de clientes quedan revisados.
+  if (comment.team) shares.markTask(task.id)
+} })
+const files = {
+  '/': ['index.html', 'text/html'],
+  '/style.css': ['style.css', 'text/css'],
+  '/app.js': ['app.js', 'text/javascript'],
+  '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'],
+  '/sw.js': ['sw.js', 'text/javascript'],
+  '/icon-192.png': ['icon-192.png', 'image/png'],
+  '/icon-512.png': ['icon-512.png', 'image/png'],
+  '/fonts/dm-sans.woff2': ['fonts/dm-sans.woff2', 'font/woff2'],
+  '/fonts/manrope.woff2': ['fonts/manrope.woff2', 'font/woff2'],
+  '/assistant-robot.webp': ['assistant-robot.webp', 'image/webp'],
+  '/share.js': ['share.js', 'text/javascript'],
+  '/share.css': ['share.css', 'text/css']
+}
+const json = (res, status, value) => res.writeHead(status, {
+  'Content-Type': 'application/json',
+  'Cache-Control': 'no-store'
+}).end(JSON.stringify(value))
+
+// Guarda un cambio hecho desde el servidor (por ejemplo, desde un cronograma compartido) sobre los mismos datos del panel.
+async function updateWorkspace(mutate,actor) {
+  const next = structuredClone(state)
+  mutate(next)
+  next.revision = state.revision + 1
+  store.write('workspace', next)
+  const previous = state
+  state = next
+  team.broadcast(state.revision)
+  try { team.workspaceChanged(previous,next,actor) } catch (error) { console.error('Notificaciones:',error) }
+  return state
+}
+const events = Object.assign(name => team.emit(name),{ stream:(req,res) => team.stream(req,res) })
+const shares = createShares({
+  store,origin:access.origin,getState:() => state,updateWorkspace,comments:access.comments,
+  isTeam:access.isTeam,userFor:access.userFor,readBody:access.readBody,json,events,
+  onActivity:entry => team.clientActivity(entry)
+})
+
+createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost')
+  const { pathname:path } = url
+  if (path === '/descargas/Ideario-App-Servidor.zip') {
+    if (!['GET','HEAD'].includes(req.method)) return res.writeHead(405,{ Allow:'GET, HEAD' }).end()
+    const encoded = read(join(root,'public','manifest.webmanifest')).ideario_server_zip
+    if (!encoded) return res.writeHead(404).end()
+    const archive = Buffer.from(encoded,'base64')
+    res.writeHead(200,{
+      'Content-Type':'application/zip',
+      'Content-Disposition':'attachment; filename="Ideario-App-Servidor.zip"',
+      'Content-Length':archive.length,
+      'Cache-Control':'no-store',
+      'X-Content-Type-Options':'nosniff'
+    })
+    return res.end(req.method === 'HEAD' ? undefined : archive)
+  }
+  if (/^\/c\/[A-Za-z0-9_-]{43}$/.test(path) && req.method === 'GET') {
+    res.writeHead(200,{ 'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache','X-Content-Type-Options':'nosniff',
+      'X-Robots-Tag':'noindex','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY' })
+    return res.end(readFileSync(join(root,'public','share.html')))
+  }
+  const sharedHandled = await shares.handle(req,res,url)
+  if (sharedHandled !== false) return
+  const handled = await access.handle(req,res,url,state,json,() => state)
+  if (handled !== false) return
+  if (path === '/api/workspace' || path === '/api/assistant') {
+    if (!access.isTeam(req)) return json(res,403,{ error:'Acceso reservado al equipo.' })
+    if (req.method !== 'GET' && !access.allowsMutation(req)) return json(res,403,{ error:'Origen no autorizado.' })
+  }
+  if (path === '/api/events' || path.startsWith('/api/push/')) {
+    if (!access.isTeam(req)) return json(res,403,{ error:'Acceso reservado al equipo.' })
+    if (req.method !== 'GET' && !access.allowsMutation(req)) return json(res,403,{ error:'Origen no autorizado.' })
+    const teamHandled = await team.handle(req,res,path,access.userFor(req),json,access.readBody)
+    if (teamHandled !== false) return
+  }
+  if (path === '/api/assistant') return handleAssistant(req,res,state,json)
+  if (path === '/api/workspace') {
+    if (req.method === 'GET') return json(res, 200, state)
+    if (req.method !== 'PUT') return json(res, 405, {})
+    if (!req.headers['content-type']?.startsWith('application/json')) return json(res, 415, {})
+    try {
+      const chunks = []
+      let size = 0
+      for await (const chunk of req) {
+        size += chunk.length
+        if (size > 8_000_000) return json(res, 413, {})
+        chunks.push(chunk)
+      }
+      const next = JSON.parse(Buffer.concat(chunks))
+      if (!['tasks', 'pages', 'people', 'projects'].every(key => Array.isArray(next?.[key]))) {
+        return json(res, 400, {})
+      }
+      if (next.revision !== state.revision) return json(res, 409, state)
+      next.revision++
+      store.write('workspace', next)
+      const previous = state
+      state = next
+      json(res, 200, state)
+      team.broadcast(state.revision)
+      try { team.workspaceChanged(previous,next,access.userFor(req)) } catch (error) { console.error('Notificaciones:',error) }
+      return
+    } catch (error) {
+      return json(res, error instanceof SyntaxError ? 400 : 500, {})
+    }
+  }
+  if (path === '/api/health') return json(res, 200, { ok:true })
+  // Copia de seguridad de todos los datos (solo administración): se descarga como un archivo JSON.
+  if (path === '/api/backup' && req.method === 'GET') {
+    if (!access.isAdmin(req)) return json(res, 403, { error:'Solo la administración puede descargar la copia.' })
+    const backup = { creada:new Date().toISOString(), almacenamiento:store.kind }
+    for (const name of ['workspace','client-access','client-shares','push-subscriptions','notification-log']) backup[name] = store.read(name)
+    res.writeHead(200, { 'Content-Type':'application/json', 'Cache-Control':'no-store',
+      'Content-Disposition':`attachment; filename="ideario-copia-${new Date().toISOString().slice(0,10)}.json"` })
+    return res.end(JSON.stringify(backup))
+  }
+  if (!Object.hasOwn(files, path)) return res.writeHead(404).end()
+  const [file, type] = files[path]
+  if (!existsSync(join(root,'public',file))) return res.writeHead(404).end()
+  res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' })
+  res.end(readFileSync(join(root, 'public', file)))
+}).listen(Number(process.env.PORT || 3000), '0.0.0.0', () => console.log('Ideario App listo'))
+
+// En Render gratis el servidor se duerme tras 15 minutos sin visitas: se visita a sí mismo para seguir
+// despierto y poder enviar notificaciones y avisos programados.
+const publicUrl = process.env.KEEP_AWAKE_URL || process.env.RENDER_EXTERNAL_URL
+if (publicUrl && process.env.KEEP_AWAKE !== 'no') {
+  setInterval(() => fetch(new URL('/api/health', publicUrl), { signal:AbortSignal.timeout(20000) }).catch(() => {}), 10 * 60_000).unref()
+}
+// Antes de apagarse, termina de guardar los cambios pendientes.
+for (const signal of ['SIGTERM','SIGINT']) {
+  process.once(signal, async () => {
+    await Promise.race([store.flush(), new Promise(resolve => setTimeout(resolve, 20000))])
+    process.exit(0)
+  })
+}

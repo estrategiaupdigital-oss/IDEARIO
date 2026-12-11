@@ -1,0 +1,16 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="app.ideario.workspace" android:versionCode="2" android:versionName="1.1.0">
+    <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35" />
+    <queries>
+        <package android:name="com.android.chrome" />
+    </queries>
+    <application android:label="Ideario App" android:icon="@drawable/ic_ideario"
+        android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false">
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
