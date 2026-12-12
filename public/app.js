@@ -847,10 +847,26 @@ function profileCard() {
 function editProfile() {
   const person = myPerson()
   const { name,role,photo } = myProfile()
+  queueMicrotask(() => {
+    const input = modal.querySelector('[data-profile-photo]')
+    if (input) input.onchange = () => {
+      const file = input.files[0]
+      const box = modal.querySelector('.profile-photo-preview')
+      if (file && box) box.innerHTML = `<img src="${URL.createObjectURL(file)}" alt="">`
+    }
+  })
   const form = editForm('Editar perfil',
     field('Nombre','name',name,'required maxlength="80"') +
     field('Cargo','role',role,'maxlength="80"') +
-    '<label>Foto de perfil <input type="file" accept="image/*" data-profile-photo></label>' +
+    `<div class="profile-head">
+      <label class="profile-photo-pick" title="Cambiar foto de perfil">
+        <span class="profile-photo-preview">${workspaceImage(photo) ? `<img src="${esc(workspaceImage(photo))}" alt="">` : `<span>${esc(initials(name || 'Mi perfil'))}</span>`}</span>
+        <span class="profile-photo-badge" aria-hidden="true">${menuIcon('edit')}</span>
+        <input type="file" accept="image/*" data-profile-photo aria-label="Foto de perfil">
+      </label>
+      <div class="profile-head-text"><strong>${esc(name || 'Mi perfil')}</strong><small>${esc(role || 'Toca la foto para cambiarla')}</small>
+        ${myStats().person ? `<span class="profile-head-stats"><b>${myStats().open}</b> abiertas · <b>${myStats().done}</b> completadas · <b>${myStats().percent}%</b></span>` : ''}</div>
+    </div>` +
     (photo ? '<label class="check profile-remove-photo"><input name="removePhoto" type="checkbox" value="yes"> Quitar foto actual</label>' : '') +
     pushSettings() +
     '<p class="profile-message" role="status"></p>',
@@ -1182,18 +1198,100 @@ function startLiveSync() {
 }
 
 function topTabs() {
-  const active = route.startsWith('brands/') ? 'brands' : route.split('/')[0]
+  const active = route.startsWith('brands/') ? 'brands' : route.startsWith('page/') ? 'more' : route.split('/')[0]
   const items = [['home','Resumen','house'],['brands','Marcas','brands'],['calendar','Calendario','calendar'],['timeline','Cronograma','clock'],['projects','Proyectos','projects'],['people','Equipo','people']]
+  const tab = ([key,label,icon]) => key === 'brands'
+    ? `<button type="button" class="top-tab top-tab-drop" popovertarget="tab-menu-brands" aria-haspopup="menu" data-dock="brands" ${active === key ? 'aria-current="page"' : ''} title="${label}">${menuIcon(icon)}<span class="top-tab-label">${label}</span><span class="top-tab-caret" aria-hidden="true">▾</span></button>`
+    : `<button type="button" class="top-tab" data-action="nav" data-id="${key}" data-dock="${key === 'people' || key === 'projects' ? 'more' : key}" ${active === key ? 'aria-current="page"' : ''} title="${label}">${menuIcon(icon)}<span class="top-tab-label">${label}</span></button>`
   return `<nav class="top-tabs" aria-label="Secciones">
-    ${items.map(([key,label,icon]) => `<button type="button" class="top-tab" data-action="nav" data-id="${key}" data-dock="${key === 'people' || key === 'projects' ? 'more' : key}" ${active === key ? 'aria-current="page"' : ''} title="${label}">${menuIcon(icon)}<span class="top-tab-label">${label}</span></button>`).join('')}
-  </nav>`
+    ${items.map(tab).join('')}
+    <button type="button" class="top-tab top-tab-drop" popovertarget="tab-menu-more" aria-haspopup="menu" ${active === 'more' ? 'aria-current="page"' : ''} title="Más">${menuIcon('page')}<span class="top-tab-label">Más</span><span class="top-tab-caret" aria-hidden="true">▾</span></button>
+  </nav>
+  ${topBrandsMenu()}
+  ${topMoreMenu()}`
 }
+
+// Lista de marcas que se despliega desde la pestaña Marcas (como la lista de antes).
+function topBrandsMenu() {
+  const entries = [...brandEntries()].sort(([,a],[,b]) => a.localeCompare(b,'es'))
+  if (showUnbranded(entries)) entries.push(['','Sin marca'])
+  const activeKey = route.startsWith('brands/') ? currentBrand()?.key : null
+  return `<div class="tab-menu" id="tab-menu-brands" popover role="menu" aria-label="Marcas">
+    <button type="button" class="tab-menu-item tab-menu-all" data-action="nav" data-id="brands">${menuIcon('brands')}<span>Todas las marcas</span><small>${entries.length}</small></button>
+    <div class="tab-menu-label">TUS MARCAS</div>
+    <div class="tab-menu-list">${entries.map(([key,name]) => {
+      const tasks = tasksForBrand(state,key)
+      const months = [...new Set([...tasks.map(monthOf),...savedBrandMonths(state,key)].filter(month => monthPattern.test(month)))].sort().slice(-4)
+      const photo = workspaceImage(state.brandProfiles?.find(entry => entry.key === key)?.photo)
+      return `<div class="tab-menu-brand">
+        <button type="button" class="tab-menu-item" data-action="nav" data-id="${esc(brandRoute(key))}" ${activeKey === key ? 'aria-current="page"' : ''}>
+          <span class="tab-menu-logo">${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(name))}</span><span>${esc(name)}</span><small>${tasks.length}</small>
+        </button>
+        ${months.length ? `<div class="tab-menu-months">${months.map(month => `<button type="button" data-action="brand-menu-month" data-id="${esc(JSON.stringify([key,month]))}">${esc(monthLabel(month).split(' de ')[0])}</button>`).join('')}</div>` : ''}
+      </div>`
+    }).join('') || '<p class="tab-menu-empty">Aún no hay marcas.</p>'}</div>
+    <button type="button" class="tab-menu-item tab-menu-new" data-action="new-sidebar-brand">${menuIcon('add')}<span>Nueva marca</span></button>
+  </div>`
+}
+
+// "Más": páginas del equipo y búsqueda.
+function topMoreMenu() {
+  return `<div class="tab-menu" id="tab-menu-more" popover role="menu" aria-label="Más">
+    <button type="button" class="tab-menu-item" data-action="search">${menuIcon('search')}<span>Buscar</span><small>Ctrl K</small></button>
+    <div class="tab-menu-label">PÁGINAS</div>
+    <div class="tab-menu-list">${state.pages.map(page => `<button type="button" class="tab-menu-item" data-action="nav" data-id="${esc('page/' + page.id)}" ${route === 'page/' + page.id ? 'aria-current="page"' : ''}>${menuIcon('page')}<span>${esc(page.title)}</span></button>`).join('')}</div>
+    <button type="button" class="tab-menu-item tab-menu-new" data-action="new-page">${menuIcon('add')}<span>Nueva página</span></button>
+  </div>`
+}
+
+// Cómo voy: cifras de la persona que entró.
+function myStats() {
+  const person = myPerson()
+  const today = localDay()
+  const weekEnd = calendarShift ? calendarShift(today,7) : today
+  const tasks = person ? state.tasks.filter(task => assigneeIds(task).includes(person.id)) : []
+  const done = tasks.filter(task => task.status === 'done').length
+  return {
+    person,total:tasks.length,done,open:tasks.length - done,
+    late:tasks.filter(task => isOverdue(task,today)).length,
+    week:tasks.filter(task => task.status !== 'done' && task.due && task.due >= today && task.due <= weekEnd).length,
+    percent:tasks.length ? Math.round(done / tasks.length * 100) : 0
+  }
+}
+
 function topAvatar() {
-  const { name,photo } = myProfile()
+  const { name,role,photo } = myProfile()
   const image = workspaceImage(photo)
-  return `<button type="button" class="top-avatar" data-action="edit-profile" aria-label="Mi perfil: ${esc(name || 'Editar perfil')}" title="${esc(name || 'Mi perfil')}">
-    ${image ? `<img src="${esc(image)}" alt="">` : `<span>${esc(initials(name || 'Mi perfil'))}</span>`}
-  </button>`
+  const stats = myStats()
+  const item = (action,icon,label) => `<button type="button" role="menuitem" data-action="${action}">${menuIcon(icon)}<span>${label}</span></button>`
+  const picture = image ? `<img src="${esc(image)}" alt="">` : `<span>${esc(initials(name || 'Mi perfil'))}</span>`
+  return `<button type="button" class="top-avatar top-account" popovertarget="account-menu" aria-haspopup="menu" aria-label="Mi cuenta: ${esc(name || 'Mi perfil')}" title="Mi cuenta">
+    <span class="top-account-photo">${picture}</span>
+    <span class="top-account-text"><small>${esc(role || 'Mi cuenta')}</small><strong>${esc(name || 'Mi perfil')}</strong></span>
+  </button>
+  <div class="account-menu" id="account-menu" popover role="menu" aria-label="Mi cuenta">
+    <div class="account-hero">
+      <div class="account-hero-photo">${picture}</div>
+      <div class="account-hero-text"><strong>${esc(name || 'Mi perfil')}</strong>${role ? `<small>${esc(role)}</small>` : ''}</div>
+    </div>
+    ${stats.person ? `<div class="account-stats">
+      <div class="account-progress"><span>Cómo vas</span><strong>${stats.percent}%</strong></div>
+      <div class="account-bar"><span style="width:${stats.percent}%"></span></div>
+      <dl>
+        <div><dt>Abiertas</dt><dd>${stats.open}</dd></div>
+        <div><dt>Completadas</dt><dd>${stats.done}</dd></div>
+        <div class="${stats.late ? 'is-late' : ''}"><dt>Vencidas</dt><dd>${stats.late}</dd></div>
+        <div><dt>Esta semana</dt><dd>${stats.week}</dd></div>
+      </dl>
+      ${stats.open ? `<button type="button" class="account-mine" data-action="person-tasks" data-id="${esc(stats.person.id)}">Ver mis tareas <span class="round-go" aria-hidden="true">↗</span></button>` : ''}
+    </div>` : '<p class="account-nocard">Tu correo aún no está en una tarjeta del Equipo, por eso no hay cifras tuyas.</p>'}
+    <div class="account-items">
+      ${item('edit-profile','people','Mi perfil y avisos')}
+      ${item('appearance','appearance','Apariencia')}
+      ${installOffered() ? item('install-app','down','Instalar app') : ''}
+      ${workspaceSession?.user ? item('logout','people','Cerrar sesión') : ''}
+    </div>
+  </div>`
 }
 
 function mobileNavigation() {
@@ -1307,13 +1405,14 @@ function render() {
           ${clientActivity.enabled ? `<button class="btn client-activity-button" type="button" data-action="client-activity" aria-label="Actividad de clientes${clientActivity.pending ? ': ' + clientActivity.pending + ' por revisar' : ''}" title="Actividad de clientes">
             ${menuIcon('chat')}<span class="top-action-label">Clientes</span>${clientActivity.pending ? `<span class="client-activity-badge">${clientActivity.pending > 99 ? '99+' : clientActivity.pending}</span>` : ''}
           </button>` : ''}
-          ${installOffered() ? `<button class="btn install-app-button" type="button" data-action="install-app" aria-label="Instalar app en este dispositivo" title="Instalar app en este dispositivo">
+          ${installOffered() ? `<button class="btn install-app-button legacy-action" type="button" data-action="install-app" aria-label="Instalar app en este dispositivo" title="Instalar app en este dispositivo">
             ${menuIcon('down')}<span class="top-action-label">Instalar app</span>
           </button>` : ''}
-          <button class="btn appearance-button" type="button" data-action="appearance" aria-label="Apariencia" title="Apariencia">
+          <button class="btn appearance-button legacy-action" type="button" data-action="appearance" aria-label="Apariencia" title="Apariencia">
             ${menuIcon('appearance')}<span class="top-action-label">Apariencia</span>
           </button>
           ${workspaceSession?.user ? topAvatar() : ''}
+          <button class="top-plus" type="button" data-action="new-task" aria-label="Nueva tarea" title="Nueva tarea">${menuIcon('plus')}</button>
           <button class="btn top-team" type="button" data-action="nav" data-id="people" aria-label="Ver equipo" title="Ver equipo">
             ${state.people.length ? `<span class="stack" aria-hidden="true">${state.people.slice(0,3).map(p => avatar(p,true)).join('')}</span>` : ''}
             ${menuIcon('people')}<span class="top-action-label">Equipo</span>
@@ -1628,6 +1727,101 @@ function renderWeeklyBrands(now, today, openBrands) {
   </section>`
 }
 
+// ===== Inicio nuevo: gráfica del mes, calendario pequeño, dona y marcas =====
+const homeTones = ['purple','sky','pink','green','gold','cyan','orchid','red']
+function homeBrandGroups() {
+  const groups = new Map()
+  const byProject = new Map()
+  for (const project of state.projects) {
+    const key = brandKey(project.brand)
+    if (!key) continue
+    if (!groups.has(key)) groups.set(key,{ key,name:project.brand.trim(),tasks:[] })
+    byProject.set(project.id,key)
+  }
+  for (const task of state.tasks) groups.get(byProject.get(task.project))?.tasks.push(task)
+  return [...groups.values()].sort((a,b) => b.tasks.length - a.tasks.length || a.name.localeCompare(b.name,'es'))
+}
+
+function renderHomeChart(today) {
+  const month = today.slice(0,7)
+  const days = new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate()
+  const brands = homeBrandGroups().slice(0,6)
+  const inMonth = state.tasks.filter(task => task.due?.startsWith(month))
+  const lines = brands.map(brand => {
+    let total = 0
+    return { ...brand,points:Array.from({ length:days },(_,i) => {
+      const day = month + '-' + String(i + 1).padStart(2,'0')
+      total += brand.tasks.filter(task => task.due === day).length
+      return total
+    }) }
+  })
+  const max = Math.max(1,...lines.map(line => line.points.at(-1)))
+  const W = 600, H = 170
+  const x = i => Math.round(i / (days - 1) * W)
+  const y = v => Math.round(H - 8 - v / max * (H - 24))
+  const todayX = x(Number(today.slice(8,10)) - 1)
+  return `<section class="dashboard-panel home-chart" aria-label="Entregas del mes">
+    <div class="home-chart-head">
+      <div><strong class="home-chart-total">${inMonth.length}</strong><span>${inMonth.length === 1 ? 'entrega' : 'entregas'} en ${esc(monthLabel(month))}</span></div>
+      <ul class="home-chart-legend">${lines.map((line,i) => `<li><span style="--tone:var(--palette-${homeTones[i]})"></span>${esc(line.name)}</li>`).join('')}</ul>
+    </div>
+    <svg class="home-chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      ${[0.25,0.5,0.75].map(f => `<line class="grid" x1="0" x2="${W}" y1="${Math.round(H * f)}" y2="${Math.round(H * f)}"/>`).join('')}
+      <line class="today" x1="${todayX}" x2="${todayX}" y1="0" y2="${H}"/>
+      ${lines.map((line,i) => `<polyline style="--tone:var(--palette-${homeTones[i]})" points="${line.points.map((v,d) => x(d) + ',' + y(v)).join(' ')}"/>`).join('')}
+    </svg>
+    ${lines.length ? '' : '<p class="dashboard-empty">Asigna marcas a los proyectos para ver la gráfica.</p>'}
+  </section>`
+}
+
+function renderHomeCalendar(today) {
+  const [year,month] = [Number(today.slice(0,4)),Number(today.slice(5,7))]
+  const first = new Date(year,month - 1,1)
+  const lead = (first.getDay() + 6) % 7
+  const days = new Date(year,month,0).getDate()
+  const busy = new Set(state.tasks.filter(task => task.status !== 'done' && task.due?.startsWith(today.slice(0,7))).map(task => Number(task.due.slice(8,10))))
+  const title = new Intl.DateTimeFormat('es',{ month:'long',year:'numeric' }).format(first)
+  return `<section class="dashboard-panel home-calendar" aria-label="Calendario de ${esc(title)}">
+    <div class="home-card-head"><h2>${esc(title.charAt(0).toUpperCase() + title.slice(1))}</h2><button class="home-add" type="button" data-action="nav" data-id="calendar" aria-label="Abrir calendario" title="Abrir calendario">${menuIcon('calendar')}</button></div>
+    <div class="home-cal-grid">
+      ${['L','M','X','J','V','S','D'].map(day => `<span class="home-cal-dow">${day}</span>`).join('')}
+      ${'<span></span>'.repeat(lead)}
+      ${Array.from({ length:days },(_,i) => i + 1).map(day => `<button type="button" data-action="nav" data-id="calendar" class="home-cal-day${day === Number(today.slice(8,10)) ? ' is-today' : ''}${busy.has(day) ? ' is-busy' : ''}" aria-label="${day}${busy.has(day) ? ', con entregas' : ''}">${day}</button>`).join('')}
+    </div>
+  </section>`
+}
+
+function homeDonut(parts,percent) {
+  const total = parts.reduce((sum,[,n]) => sum + n,0) || 1
+  let offset = 0
+  return `<div class="home-donut-ring"><svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+    <circle cx="50" cy="50" r="38" class="track"/>
+    ${parts.map(([key,n]) => {
+      const length = n / total * 100
+      const piece = `<circle cx="50" cy="50" r="38" pathLength="100" class="seg ${key}" stroke-dasharray="${Math.max(0,length - 1.5)} 100" stroke-dashoffset="${-offset}"/>`
+      offset += length
+      return n ? piece : ''
+    }).join('')}
+  </svg><span><strong>${percent}%</strong><small>completado</small></span></div>`
+}
+
+function renderHomeBrands(today) {
+  const brands = homeBrandGroups().slice(0,4)
+  if (!brands.length) return ''
+  return `<section class="home-brands" aria-label="Marcas">${brands.map((brand,i) => {
+    const done = brand.tasks.filter(task => task.status === 'done').length
+    const late = brand.tasks.filter(task => isOverdue(task,today)).length
+    const percent = brand.tasks.length ? Math.round(done / brand.tasks.length * 100) : 0
+    const photo = workspaceImage(state.brandProfiles?.find(entry => entry.key === brand.key)?.photo)
+    return `<button type="button" class="home-brand" data-action="open-brand" data-id="${esc(brandRoute(brand.key))}" style="--tone:var(--palette-${homeTones[i]})">
+      <span class="home-brand-logo">${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(brand.name))}</span>
+      <small>Marca</small><strong>${esc(brand.name)}</strong>
+      <span class="home-brand-count">${brand.tasks.length} ${brand.tasks.length === 1 ? 'tarea' : 'tareas'}</span>
+      <span class="home-brand-percent">${percent}%</span><small>${late ? late + ' vencida' + (late === 1 ? '' : 's') : 'avance'}</small>
+    </button>`
+  }).join('')}</section>`
+}
+
 function renderSummary(openBrands) {
   const now = new Date()
   const today = localDay(now)
@@ -1639,7 +1833,7 @@ function renderSummary(openBrands) {
   const total = tasks.length
   const percent = total ? Math.round(matching.done.length / total * 100) : 0
   const dates = tasks.filter(task => task.status !== 'done' && task.due)
-    .sort((a,b) => a.due.localeCompare(b.due)).slice(0,5)
+    .sort((a,b) => a.due.localeCompare(b.due)).slice(0,7)
   const nextPublication = tasks.filter(task => task.publishOn && task.publishOn >= today)
     .sort((a,b) => a.publishOn.localeCompare(b.publishOn))[0]
   const openTasks = tasks.filter(task => task.status !== 'done')
@@ -1648,41 +1842,60 @@ function renderSummary(openBrands) {
   const filtered = matching[summaryFilter] ?? tasks
   const date = new Intl.DateTimeFormat('es', { dateStyle: 'full' }).format(now)
 
-  return `<div class="overview">
-    ${renderAssistantHome({ date,today,total })}
-    <div class="dashboard-panels">
-      <section class="metrics" aria-label="Estadísticas de tareas">
-        ${metrics.map(([key,label,icon]) => `<button class="metric metric-${key}" data-action="summary-filter" data-id="${key}" aria-pressed="${summaryFilter === key}" aria-controls="summary-tasks">
-          ${menuIcon(icon)}<span class="metric-label">${label}</span><strong>${matching[key].length}</strong>
-          <span class="metric-arrow" aria-hidden="true">${menuIcon('chevron')}</span>
-        </button>`).join('')}
+  const next = dates.find(task => task.due >= today) || dates[0]
+  const daysLeft = next ? Math.round((Date.parse(next.due + 'T12:00:00') - Date.parse(today + 'T12:00:00')) / 864e5) : null
+  const first = (myProfile().name || '').split(' ')[0]
+  return `<div class="overview home-v3">
+    <h1 class="home-welcome">Hola de nuevo${first ? ` <span>${esc(first)}</span>` : ''}</h1>
+    <div class="home-fx">
+      <section class="fx-card fx-open">
+        <div class="fx-head"><h2>Tareas abiertas</h2><button class="fx-go" type="button" data-action="summary-filter" data-id="all" aria-label="Ver todas las tareas" title="Ver todas las tareas">${menuIcon('chevron')}</button></div>
+        <strong class="fx-big">${openTasks.length}<small> de ${total}</small></strong>
+        <p class="fx-sub">${matching.late.length} vencidas · ${unassigned} sin responsable</p>
       </section>
-      <div class="dashboard-work">
-        <section class="dashboard-panel dashboard-deadlines"><h2>Fechas límite</h2>
-          ${dates.length ? `<ul class="deadlines">${dates.map(task => {
+      <section class="fx-card fx-next">
+        <div class="fx-next-main">
+          <h2>Próxima entrega</h2>
+          ${next ? `<strong class="fx-big">${next.due.slice(8,10)}<small> ${esc(new Intl.DateTimeFormat('es',{ month:'short' }).format(new Date(next.due + 'T12:00:00')).replace('.',''))}</small></strong>
+          <button class="fx-next-task" type="button" data-action="edit-task" data-id="${esc(next.id)}">${esc(next.title)}</button>` : '<p class="fx-sub">Sin entregas con fecha.</p>'}
+        </div>
+        ${next ? `<div class="fx-days" aria-label="${daysLeft < 0 ? 'Vencida hace ' + -daysLeft + ' días' : 'Faltan ' + daysLeft + ' días'}">
+          <small>${daysLeft < 0 ? 'Días tarde' : 'Días'}</small>
+          <span aria-hidden="true">${Math.abs(daysLeft) + 1}</span><strong>${Math.abs(daysLeft)}</strong><span aria-hidden="true">${Math.max(0,Math.abs(daysLeft) - 1)}</span>
+        </div>` : ''}
+      </section>
+      ${renderAssistantHome({ date,today,total,percent })}
+      ${renderMonthBars(today)}
+      <section class="fx-card fx-table dashboard-deadlines">
+        <div class="fx-head"><h2>Fechas límite</h2><button class="fx-go" type="button" data-action="nav" data-id="calendar" aria-label="Abrir calendario" title="Abrir calendario">${menuIcon('chevron')}</button></div>
+        ${dates.length ? `<div class="fx-rows" role="table" aria-label="Fechas límite">
+          <div class="fx-row fx-row-head" role="row"><span role="columnheader">Tarea</span><span role="columnheader">Fecha</span><span role="columnheader">Responsable</span><span role="columnheader">Estado</span></div>
+          ${dates.map(task => {
             const late = isOverdue(task,today)
-            return `<li><button type="button" data-action="edit-task" data-id="${esc(task.id)}">
-              <span class="deadline-icon ${late ? 'late' : ''}" aria-hidden="true">${late ? '!' : '◷'}</span>
-              <span class="deadline-task"><strong>${esc(task.title)}</strong><small>${esc(assigneeNames(task))}</small></span>
-              <span class="${late ? 'late-date' : ''}">${task.due === today ? 'Hoy' : dateLabel(task.due)}</span>
-            </button></li>`
-          }).join('')}</ul>` : '<p class="empty-deadlines">No hay tareas abiertas con fecha límite.</p>'}
-        </section>
-        ${renderWeeklyBrands(now,today,openBrands)}
-      </div>
-      <div class="dashboard-side">
-        <section class="dashboard-panel dashboard-progress"><h2>Avance general</h2>
-          <div class="progress-layout">
-            <div class="progress-ring">
-              <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-                <circle cx="50" cy="50" r="45"></circle>
-                <circle cx="50" cy="50" r="45" pathLength="100" stroke-dasharray="${percent} 100"></circle>
-              </svg>
-              <span><strong>${percent}%</strong><small>completado</small></span>
-            </div>
-            <dl class="progress-states">${metrics.slice(0,4).map(([key,label]) => `<div><dt><span class="dot ${key}" aria-hidden="true"></span><span>${label}</span></dt><dd>${matching[key].length}</dd></div>`).join('')}</dl>
-          </div>
-        </section>
+            const stage = late ? 'late' : (metrics.some(([key]) => key === task.status) ? task.status : 'todo')
+            return `<button type="button" class="fx-row" role="row" data-action="edit-task" data-id="${esc(task.id)}">
+              <span role="cell" class="fx-task"><span class="home-deadline-icon ${stage}" aria-hidden="true">${late ? '!' : esc(initials(task.title))}</span><span><strong>${esc(task.title)}</strong><small>${esc(nameBy(state.projects,task.project)?.name || 'Sin proyecto')}</small></span></span>
+              <span role="cell">${task.due === today ? 'Hoy' : dateLabel(task.due)}</span>
+              <span role="cell">${esc(assigneeNames(task) || 'Sin responsable')}</span>
+              <span role="cell"><span class="fx-pill ${stage}"><i aria-hidden="true"></i>${late ? 'Vencida' : statusLabel(task.status)}</span></span>
+            </button>`
+          }).join('')}
+        </div>` : '<p class="empty-deadlines">No hay tareas abiertas con fecha límite.</p>'}
+      </section>
+      <section class="fx-card fx-states" aria-label="Tareas por estado">
+        <div class="fx-head"><h2>Por estado</h2></div>
+        <div class="home-bars-row">${metrics.map(([key,label]) => {
+          const height = Math.max(6,Math.round(matching[key].length / Math.max(1,...metrics.map(([id]) => matching[id].length)) * 100))
+          return `<button type="button" class="home-bar metric-${key}" data-action="summary-filter" data-id="${key}" aria-pressed="${summaryFilter === key}" aria-controls="summary-tasks" aria-label="${label}: ${matching[key].length}">
+            <strong>${matching[key].length}</strong><span class="home-bar-fill" style="height:${height}%"></span><small>${label}</small>
+          </button>`
+        }).join('')}</div>
+      </section>
+      ${renderHomeBrandUsage(today)}
+    </div>
+    <div class="home-extra">
+      ${renderWeeklyBrands(now,today,openBrands)}
+      <div class="home-extra-side">
         <section class="dashboard-panel dashboard-publishing"><h2>Próxima publicación</h2>
           ${nextPublication ? `<button class="dashboard-publish-task" type="button" data-action="edit-task" data-id="${esc(nextPublication.id)}">
             <span class="dashboard-publish-date">${nextPublication.publishOn === today ? 'Hoy' : dateLabel(nextPublication.publishOn)}</span>
@@ -2022,7 +2235,20 @@ function renderBrands() {
   renderedDay = today
   const person = nameBy(state.people,personFilter)
   return `<div class="intro"><div><h1>Marcas</h1><p>${person ? `Resumen de las tareas de ${esc(person.name)}.` : 'Consulta el avance de todas las tareas de cada marca.'}</p></div><div class="brand-overview-actions"><button class="btn" data-action="new-project">＋ Nuevo proyecto</button><button class="btn primary" data-action="new-sidebar-brand">＋ Nueva marca</button></div></div>
+    ${renderSectionKpis(entries.flatMap(([key]) => tasksForBrand(state,key).filter(task => !personFilter || assigneeIds(task).includes(personFilter))),today,[['Marcas',entries.filter(([key]) => key).length,'brands','purple']])}
     <div class="brand-overview-grid">${entries.map(([key,name]) => renderBrandOverview(key,name,today)).join('')}</div>`
+}
+
+// Fila de cifras grandes (como en el Resumen) para Marcas, el tablero de una marca y Equipo.
+function renderSectionKpis(tasks,today,extra = []) {
+  const open = tasks.filter(task => task.status !== 'done').length
+  const late = tasks.filter(task => isOverdue(task,today)).length
+  const done = tasks.filter(task => task.status === 'done').length
+  const percent = tasks.length ? Math.round(done / tasks.length * 100) : 0
+  const items = [...extra,['Tareas abiertas',open,'clock','sky'],['Vencidas',late,'alert','red'],['Avance',percent + '%','check','green']]
+  return `<div class="section-kpis">${items.map(([label,value,icon,tone]) => `<div class="section-kpi" style="--kpi:var(--palette-${tone});--kpi-ink:var(--palette-${tone}-ink,var(--palette-${tone}));--kpi-on:var(--on-palette-${tone})">
+    <span class="section-kpi-label">${menuIcon(icon)}${label}</span><strong>${value}</strong>
+  </div>`).join('')}</div>`
 }
 
 function renderBrandOverview(key, name, today) {
@@ -2062,7 +2288,7 @@ function renderBrandOverview(key, name, today) {
     </div>
     ${undated ? `<p class="brand-overview-undated">${undated} ${undated === 1 ? 'tarea abierta sin fecha de entrega' : 'tareas abiertas sin fecha de entrega'}</p>` : ''}`
     : '<p class="brand-overview-empty">El avance aparecerá cuando haya tareas en este tablero.</p>'}
-    <button class="btn" data-action="open-brand" data-id="${esc(brandRoute(key))}">Abrir tablero de ${esc(name)}</button>
+    <button class="btn brand-overview-open" data-action="open-brand" data-id="${esc(brandRoute(key))}"><span>Abrir tablero</span><span class="round-go" aria-hidden="true">↗</span><span class="sr-only"> de ${esc(name)}</span></button>
     </div>
   </article>`
 }
@@ -2425,11 +2651,13 @@ function renderBrandTasks(brand) {
         </div>
       </div>
       <div class="brand-cover-meta">
+        <button class="brand-back" type="button" data-action="nav" data-id="brands" aria-label="Volver a Marcas" title="Volver a Marcas">←</button>
         <div class="brand-kicker">TAREAS POR MARCA</div>
         <div class="brand-heading"><h1>${esc(brand.name)}</h1><button class="icon-btn brand-name-edit" type="button" data-action="rename-brand" aria-label="Cambiar nombre de la marca" title="Cambiar nombre de la marca">${menuIcon('edit')}</button></div>
         <p>${projects.length} ${projects.length === 1 ? 'proyecto' : 'proyectos'}</p>
       </div>
     </div>
+    ${renderSectionKpis(monthlyTasks,localDay(),[['Proyectos',projects.length,'projects','pink']])}
     <div class="brand-board-head">
       <div><h2>Tareas</h2><p aria-live="polite"><span class="brand-board-count">${brandTaskCount(tasks)}</span> · Selecciona una celda para editar.</p></div>
     </div>
@@ -2902,8 +3130,10 @@ const profileGradientStyle = slot => paletteSlots.includes(slot) ? `--person-mai
 const profileBackground = person => person?.profileBackground === 'gradient' || !workspaceImage(person?.cover) ? 'gradient' : 'cover'
 
 function renderPeople() {
+  const today = localDay()
   return `<div class="intro"><div><h1>Equipo</h1><p>Consulta quién se encarga de cada tarea.</p></div><div class="intro-actions">${loginEnabled() && workspaceSession.admin ? `<button class="btn" type="button" data-action="connection-status">${menuIcon('check')} Estado de la conexión</button>` : ''}<button class="btn primary" data-action="new-person">＋ Añadir integrante</button></div></div>
     ${loginEnabled() ? '<p class="people-access-note">Cada integrante entra con el <strong>correo de Google</strong> escrito en su tarjeta. Sin correo no puede entrar ni recibir avisos.</p>' : ''}
+    ${renderSectionKpis(state.tasks,today,[['Integrantes',state.people.length,'people','sky']]).replace('Tareas abiertas','Abiertas del equipo')}
     <div class="people-grid">${state.people.map(person => {
       const photo = workspaceImage(person.photo)
       const cover = profileBackground(person) === 'cover' ? workspaceImage(person.cover) : ''
@@ -2921,9 +3151,10 @@ function renderPeople() {
             <div><dt>Abiertas</dt><dd>${assigned.length - done}</dd></div>
             <div><dt>Completadas</dt><dd>${done}</dd></div>
           </dl>
+          <div class="person-card-progress" aria-label="${assigned.length ? Math.round(done / assigned.length * 100) : 0}% completado"><span style="width:${assigned.length ? Math.round(done / assigned.length * 100) : 0}%"></span></div>
         </div>
         <div class="person-card-actions">
-          <button class="btn" data-action="person-tasks" data-id="${esc(person.id)}">Ver tareas ${menuIcon('chevron')}</button>
+          <button class="btn" data-action="person-tasks" data-id="${esc(person.id)}">Ver tareas<span class="round-go" aria-hidden="true">↗</span></button>
         </div>
       </article>`
     }).join('') || '<p class="empty">Aún no hay integrantes.</p>'}</div>`
@@ -3905,7 +4136,19 @@ function toggleBrandFilter(trigger) {
   active?.focus()
 }
 
+document.addEventListener('toggle', event => {
+  const menu = event.target
+  if (!(menu instanceof HTMLElement) || !menu.matches('.tab-menu') || event.newState !== 'open') return
+  const tab = app.querySelector(`[popovertarget="${menu.id}"]`)
+  if (!tab) return
+  const box = tab.getBoundingClientRect()
+  menu.style.top = Math.round(box.bottom + 10) + 'px'
+  menu.style.left = Math.round(Math.max(12,Math.min(box.left,innerWidth - menu.offsetWidth - 12))) + 'px'
+},true)
+
 document.addEventListener('click', event => {
+  const picked = event.target.closest(':is(.account-menu,.tab-menu) [data-action]')
+  if (picked) picked.closest('[popover]')?.hidePopover?.()
   const filter = event.target.closest('[data-brand-filter]')
   if (filter) {
     toggleBrandFilter(filter)
@@ -4290,26 +4533,62 @@ function assistantSnapshot() {
   }
 }
 
-function renderAssistantHome({ date,today,total }) {
+function renderAssistantHome({ date,today,total,percent = 0 }) {
   const alerts = assistantSnapshot()
-  return `<section class="assistant-home" aria-labelledby="dashboard-title">
-    <div class="assistant-home-main">
-      <div class="dashboard-intro">
-        <time class="dashboard-date" datetime="${today}"><span aria-hidden="true"></span>${esc(date)}</time>
-        <h1 id="dashboard-title">Resumen del equipo</h1>
-        <p>${total} ${total === 1 ? 'tarea en el espacio' : 'tareas en el espacio'}</p>
-      </div>
-      <div class="assistant-home-body">
-        <h2>Asistente de Ideario</h2>
-        <p>${alerts.overdue.length} vencidas · ${alerts.today.length} ${alerts.today.length === 1 ? 'entrega' : 'entregas'} hoy · ${alerts.ready.length} recordatorios activos</p>
-        <div class="assistant-home-actions">
-          ${assistantDotLink()}
-          <button class="btn" type="button" data-assistant="open-alerts">${menuIcon('bell')} Ver avisos</button>
-          <button class="btn primary" type="button" data-action="new-task">${menuIcon('plus')} Nueva tarea</button>
-        </div>
-      </div>
+  return `<section class="assistant-home fx-card fx-robot" aria-labelledby="dashboard-title">
+    <div class="fx-head"><h2 id="dashboard-title">Avance del equipo</h2><time class="dashboard-date" datetime="${today}">${esc(date)}</time></div>
+    <strong class="fx-big">${percent}%</strong>
+    <div class="assistant-home-body">
+      <p>${alerts.overdue.length} vencidas · ${alerts.today.length} ${alerts.today.length === 1 ? 'entrega' : 'entregas'} hoy · ${alerts.ready.length} recordatorios activos</p>
     </div>
     <div class="assistant-home-art" title="Toca al asistente">${assistantFigure()}<span class="assistant-say" aria-hidden="true"></span></div>
+    <div class="assistant-home-actions">
+      ${assistantDotLink()}
+      <button class="btn" type="button" data-assistant="open-alerts">Ver avisos ${menuIcon('bell')}</button>
+      <button class="btn" type="button" data-action="new-task">Nueva tarea ${menuIcon('plus')}</button>
+    </div>
+  </section>`
+}
+
+// Barras por mes: total de entregas y completadas (como "Price analytics").
+function renderMonthBars(today) {
+  const month = today.slice(0,7)
+  const months = Array.from({ length:10 },(_,i) => offsetMonth(month,i - 7))
+  const data = months.map(m => {
+    const tasks = state.tasks.filter(task => monthOf(task) === m)
+    return [m,tasks.length,tasks.filter(task => task.status === 'done').length]
+  })
+  const max = Math.max(1,...data.map(([,n]) => n))
+  const now = data.find(([m]) => m === month)
+  const label = m => new Intl.DateTimeFormat('es',{ month:'short',timeZone:'UTC' }).format(new Date(m + '-01T12:00:00Z')).replace('.','')
+  return `<section class="fx-card fx-chart" aria-label="Entregas por mes">
+    <div class="fx-head"><h2>Entregas por mes</h2>
+      <div class="fx-chips"><span class="fx-chip"><i class="total"></i>Programadas</span><span class="fx-chip"><i class="done"></i>Completadas</span>
+      <button class="fx-go" type="button" data-action="nav" data-id="timeline" aria-label="Abrir cronograma" title="Abrir cronograma">${menuIcon('chevron')}</button></div>
+    </div>
+    <strong class="fx-big">${now[1]}<small> en ${esc(monthLabel(month).split(' de ')[0])}</small></strong>
+    <div class="fx-bars" role="img" aria-label="${data.map(([m,n,d]) => `${monthLabel(m)}: ${n} programadas, ${d} completadas`).join('; ')}">
+      ${data.map(([m,n,d]) => `<div class="fx-bar${m === month ? ' is-now' : ''}">
+        <span class="fx-bar-track"><span class="fx-bar-total" style="height:${Math.round(n / max * 100)}%"></span><span class="fx-bar-done" style="height:${Math.round(d / max * 100)}%"></span></span>
+        <small>${esc(label(m))}</small>
+      </div>`).join('')}
+    </div>
+  </section>`
+}
+
+// Marcas con su avance (como "Usage plan").
+function renderHomeBrandUsage(today) {
+  const brands = homeBrandGroups().slice(0,5)
+  return `<section class="fx-card fx-brands" aria-label="Marcas">
+    <div class="fx-head"><h2>Marcas</h2><button class="fx-go" type="button" data-action="nav" data-id="brands" aria-label="Ver marcas" title="Ver marcas">${menuIcon('chevron')}</button></div>
+    ${brands.length ? `<ul>${brands.map((brand,i) => {
+      const done = brand.tasks.filter(task => task.status === 'done').length
+      const percent = brand.tasks.length ? Math.round(done / brand.tasks.length * 100) : 0
+      return `<li><button type="button" data-action="open-brand" data-id="${esc(brandRoute(brand.key))}" style="--tone:var(--palette-${homeTones[i]})">
+        <span class="fx-brand-name">${esc(brand.name)}</span><span class="fx-brand-pct">${percent}%</span>
+        <span class="fx-brand-bar"><span style="width:${percent}%"></span></span>
+      </button></li>`
+    }).join('')}</ul>` : '<p class="dashboard-empty">Asigna marcas a los proyectos.</p>'}
   </section>`
 }
 
