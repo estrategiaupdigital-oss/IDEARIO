@@ -251,7 +251,6 @@ dialog footer{display:flex;justify-content:end;gap:8px;margin-top:13px}
 .danger{color:#a4264b;margin-right:auto}
 .result{display:flex;align-items:center;justify-content:space-between;gap:9px;width:100%;background:white;border:0;border-radius:6px;padding:9px;text-align:left}
 #results{margin-top:9px}
-.toast{position:fixed;bottom:23px;right:18px;padding:12px 15px;border-radius:8px;background:#242439;color:white;z-index:5}
 .mobile,.scrim{display:none}
 @media(max-width:1150px){:root{--sidebar:204px}.content,.top{padding-left:22px;padding-right:22px}.board{gap:8px}.lane{padding:7px}.card{padding:8px}}
 @media(max-width:980px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}.stat{padding:11px;gap:8px}.stat-icon{width:35px;height:35px}}
@@ -620,7 +619,6 @@ button.cal-event:hover{box-shadow:inset 0 0 0 1px currentColor}
 .assistant-task strong,.assistant-reminder strong{color:#302641;overflow-wrap:anywhere}
 .assistant-task small,.assistant-reminder small{display:block;color:#655c76;font-size:11px;margin-top:2px}
 .assistant-reminder .btn{min-height:24px;padding:4px 5px;font-size:10px}
-.toast{z-index:8}
 @media(max-width:500px){#assistant-bubble{right:12px;bottom:12px;width:56px;height:56px}#assistant-panel{right:12px;bottom:76px;max-height:calc(100dvh - 90px)}}
 
 .assistant-panel-art{width:54px;height:61px;flex:none}
@@ -694,7 +692,6 @@ button.cal-event:hover{box-shadow:inset 0 0 0 1px currentColor}
   #assistant-bubble{right:max(12px,env(safe-area-inset-right,0px));bottom:calc(var(--mobile-navigation) + 9px);width:52px;height:52px}
   #assistant-panel{right:max(9px,env(safe-area-inset-right,0px));bottom:calc(var(--mobile-navigation) + 67px);width:min(390px,calc(100vw - 18px));max-height:calc(100dvh - var(--mobile-navigation) - 80px)}
   .home-view #assistant-panel{bottom:calc(var(--mobile-navigation) + 8px);max-height:calc(100dvh - var(--mobile-navigation) - 24px)}
-  .toast{right:10px;bottom:calc(var(--mobile-navigation) + 68px);max-width:calc(100vw - 20px)}
   input:not([type=checkbox],[type=radio]),select,textarea,#assistant-shell input:not([type=checkbox],[type=radio]),#assistant-shell select,.filters select{font-size:16px}
   .btn{min-height:40px}
   dialog{padding:15px}
@@ -1463,7 +1460,8 @@ button[aria-current=page]>.menu-icon::before::before,.metric[aria-pressed=true]>
 .brand-task-filters #brandSort{--filter-fill:var(--palette-orchid);--filter-ink:var(--on-palette-orchid)}
 .brand-task-groups{display:grid;gap:8px}
 .brand-month-group{min-width:0;border:1px solid var(--line);border-radius:9px;background:var(--inset);overflow:hidden}
-.brand-month-group summary{display:flex;align-items:center;gap:7px;cursor:pointer;padding:7px 9px;font-size:12px;text-transform:capitalize;list-style:none}
+.brand-month-group summary{display:flex;align-items:center;gap:7px;cursor:pointer;padding:7px 9px;font-size:12px;list-style:none}
+.brand-month-group summary>strong::first-letter{text-transform:uppercase}
 .brand-month-group summary::before{content:"";width:5px;height:5px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(-45deg);margin-right:3px}
 .brand-month-group[open] summary::before{transform:rotate(45deg)}
 .brand-month-count{font-size:10px;padding:2px 5px;border-radius:5px;background:var(--raised);color:var(--muted);text-transform:none;font-weight:600}
@@ -1965,7 +1963,6 @@ button[aria-current=page]>.menu-icon::before::before,.metric[aria-pressed=true]>
   .content,.home-view .content,.calendar-content{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
   #assistant-bubble{bottom:max(14px,calc(env(safe-area-inset-bottom,0px) + 10px))}
   #assistant-panel{bottom:calc(max(14px,calc(env(safe-area-inset-bottom,0px) + 10px)) + 60px);max-height:calc(100dvh - 100px)}
-  .toast{bottom:calc(max(14px,env(safe-area-inset-bottom,0px)) + 62px)}
   /* Recuadros de cada marca: 3 arriba y 2 abajo para que no se corten las palabras */
   .brand-overview-metrics{grid-template-columns:repeat(6,minmax(0,1fr))}
   .brand-overview-metric{grid-column:span 2}
@@ -2064,17 +2061,14 @@ button[aria-current=page]>.menu-icon::before::before,.metric[aria-pressed=true]>
   :is(.btn,.nav,.metric,.icon-btn,.search,.cell-trigger,.sidebar-profile-shortcut){transition:transform .12s ease,background-color .16s ease,border-color .16s ease}
   :is(.btn,.nav,.metric,.search,.sidebar-profile-shortcut):active{transform:scale(.97)}
   .icon-btn:active{transform:scale(.9)}
-  /* Aviso emergente */
-  .toast:not([hidden]){animation:ui-toast-in .26s cubic-bezier(.2,.8,.2,1)}
   /* Secciones que se despliegan */
   details[open]>:not(summary){animation:ui-fade-down .22s ease both}
   /* Indicador de la sección activa */
-  .nav.active>.menu-icon{animation:ui-icon-pop .32s cubic-bezier(.3,1.4,.5,1)}
+  .nav.active>.menu-icon{animation:ui-icon-pop .32s cubic-bezier(.25,1,.5,1)}
 }
 @keyframes ui-dialog-in{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes ui-fade-in{from{opacity:0}to{opacity:1}}
 @keyframes ui-pop-in{from{opacity:0;transform:translateY(-6px) scale(.97)}to{opacity:1;transform:none}}
-@keyframes ui-toast-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes ui-fade-down{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
 @keyframes ui-icon-pop{0%{transform:scale(.8)}60%{transform:scale(1.12)}100%{transform:none}}
 
@@ -2144,3 +2138,279 @@ button[aria-current=page]>.menu-icon::before::before,.metric[aria-pressed=true]>
 .install-download{display:grid;gap:.35rem}
 .install-download .btn{justify-content:center;gap:.45rem;text-decoration:none}
 .install-download small{opacity:.8;line-height:1.4}
+
+/* ===== Avisos emergentes (estilo Sonner) ===== */
+.toaster{
+  position:fixed;inset:auto 20px 97px auto;z-index:20;width:min(356px,calc(100vw - 40px));height:auto;
+  display:flex;flex-direction:column;gap:8px;margin:0;padding:0;border:0;background:none;color:inherit;
+  overflow:visible;list-style:none;pointer-events:none
+}
+.toaster[hidden]{display:none}
+.toaster:popover-open{animation:none}
+.toast-item{
+  --tone:var(--accent-ink);--tone-bg:var(--accent-soft);
+  position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;
+  padding:10px 8px 10px 10px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);
+  box-shadow:0 12px 32px -10px #0f172a4d,0 2px 6px #0f172a14;font-size:13.5px;line-height:1.4;
+  pointer-events:auto;touch-action:none;user-select:none;cursor:grab
+}
+.toast-item.dragging{cursor:grabbing;transition:none}
+.toast-item:not(.dragging){transition:transform .2s cubic-bezier(.25,1,.5,1),opacity .2s ease}
+.toast-success{--tone:var(--positive);--tone-bg:var(--positive-bg)}
+.toast-error{--tone:var(--danger);--tone-bg:var(--danger-bg)}
+.toast-warning{--tone:var(--warning);--tone-bg:var(--warning-bg)}
+.toast-item>.menu-icon{width:30px;height:30px;padding:6px;border-radius:50%;background:var(--tone-bg);color:var(--tone)}
+.toast-item>p{margin:0;overflow-wrap:anywhere;font-weight:550}
+.toast-close{display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:9px;background:transparent;color:var(--muted);cursor:pointer}
+.toast-close .menu-icon{width:15px;height:15px}
+.toast-close:hover{background:var(--raised);color:var(--ink)}
+.toast-close:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
+:root[data-theme=dark] .toast-item{border-color:#3a3a3a;box-shadow:0 14px 36px -10px #000c,0 2px 6px #0006}
+@media(max-width:700px){
+  .toaster{inset:calc(var(--mobile-header,56px) + 8px) max(10px,env(safe-area-inset-right,0px)) auto max(10px,env(safe-area-inset-left,0px));width:auto;flex-direction:column-reverse}
+  .toast-item{cursor:default}
+}
+@media(prefers-reduced-motion:no-preference){
+  .toast-item:not(.shown,.leaving){animation:toast-in .32s cubic-bezier(.25,1,.5,1) both}
+  .toast-item.nudge.shown{animation:toast-nudge .36s cubic-bezier(.25,1,.5,1)}
+  .toast-item.leaving{animation:toast-out .22s cubic-bezier(.65,0,.35,1) forwards;pointer-events:none}
+  .toast-item.leaving[data-leave=right]{animation-name:toast-out-right}
+  .toast-item.leaving[data-leave=left]{animation-name:toast-out-left}
+  .toast-item.leaving[data-leave=up]{animation-name:toast-out-up}
+  @media(max-width:700px){.toast-item:not(.shown,.leaving){animation-name:toast-in-top}}
+}
+@keyframes toast-in{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes toast-in-top{from{opacity:0;transform:translateY(-16px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes toast-nudge{0%{transform:none}35%{transform:scale(1.03)}100%{transform:none}}
+@keyframes toast-out{to{opacity:0;transform:scale(.96)}}
+@keyframes toast-out-right{from{transform:translateX(var(--drag-x,0px))}to{opacity:0;transform:translateX(calc(100% + 40px))}}
+@keyframes toast-out-left{from{transform:translateX(var(--drag-x,0px))}to{opacity:0;transform:translateX(calc(-100% - 40px))}}
+@keyframes toast-out-up{from{transform:translateY(var(--drag-y,0px))}to{opacity:0;transform:translateY(-140%)}}
+
+/* Barra superior en celulares angostos: logo a la izquierda y botones a la derecha,
+   sin el nombre de la sección (ya está como título de la página), para que nada tape el logo */
+@media(max-width:520px){
+  .top{grid-template-columns:auto minmax(0,1fr)}
+  .top-section{display:none}
+}
+@container (max-width:440px){
+  .top-brand{width:82px}
+  .top-actions .btn{width:33px;min-height:33px}
+}
+
+/* ===== Pulido de interfaz (guía impeccable) ===== */
+/* Superficies del navegador con los colores de Ideario */
+::selection{background:color-mix(in srgb,var(--accent) 38%,transparent);color:var(--ink)}
+input,textarea,[contenteditable]{caret-color:var(--accent-ink)}
+html{scrollbar-color:color-mix(in srgb,var(--muted) 45%,transparent) transparent}
+/* Foco visible también en enlaces, desplegables y zonas navegables con teclado */
+a:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+/* Números alineados en fechas y contadores */
+.cell-trigger,.count,.brand-month-count,.cal-mini-grid,.brand-overview-metric dd{font-variant-numeric:tabular-nums}
+/* Títulos sin palabras sueltas al final */
+h1,h2,h3{text-wrap:balance}
+/* Marcas: "Vencidas" o "Completadas" en 0 no se pintan como alerta */
+:root .brand-overview-metric.is-zero{background:var(--raised);color:var(--muted)}
+/* Modo oscuro: etiquetas de eventos del calendario legibles */
+:root[data-theme=dark] .cal-day-events .cal-event-type{color:color-mix(in srgb,var(--event-bg) 55%,#fff)}
+:root[data-theme=dark] .client-activity-badge{background:#d02c56}
+/* Celular: estados y formatos de la tabla sin cortarse */
+@media(max-width:430px){
+  .task-list-table .task-pill .menu-icon{display:none}
+  .task-list-table .task-pill{padding-inline:7px}
+}
+/* Tablets y laptops pequeñas: botones de arriba solo con ícono para no tapar el logo */
+@container (max-width:1060px){
+  .top-actions .top-action-label{display:none}
+  .top-actions .btn{padding-inline:9px}
+}
+
+/* =====================================================================
+   Ideario Pro: acabado refinado (guía impeccable "quieter" + "polish").
+   Mismos colores, logo, robot y distribución; el color fuerte queda para
+   lo que informa (estados, botones principales) y las superficies grandes
+   pasan a tonos suaves de la misma paleta.
+   ===================================================================== */
+:root{
+  --pro-radius:14px;
+  --pro-shadow:0 1px 2px #1018280d,0 1px 3px #1018280a;
+  --pro-shadow-hover:0 4px 14px -4px #10182824;
+}
+:root[data-theme=dark]{
+  --pro-shadow:0 1px 2px #0006;
+  --pro-shadow-hover:0 6px 18px -6px #000a;
+}
+
+/* Tipografía: escala más contenida y espaciado de letras dentro del rango legible */
+h1{font-weight:750;letter-spacing:-.035em}
+.dashboard-intro h1{font-size:clamp(28px,2.9vw,42px)}
+.content>.intro h1,.content .intro h1{font-size:clamp(26px,2.5vw,36px)}
+
+/* Paneles: planos, con borde fino y una sombra mínima (sin brillo ni rayado) */
+:root :is(
+  .assistant-home,.dashboard-panel,.metric,.timeline-panel,.timeline-card,.timeline-board-stats>div,
+  .project-panel,.cal-side-main,.calendar-board,.cal-quick,.cal-side-details,.brand-overview-card,
+  .collection>.item,.document .block,dialog,#assistant-panel
+){background-image:none}
+:root :is(.dashboard-panel,.metric,.timeline-panel,.project-panel,.calendar-board,.cal-side-details,.brand-overview-card,.collection>.item){
+  box-shadow:var(--pro-shadow)
+}
+
+/* Tarjetas de color (asistente del inicio, avance, próxima publicación, calendario lateral,
+   avance de proyectos y del cronograma): tono suave de su color con texto oscuro */
+:root .assistant-home{--card-ink:var(--palette-orchid-ink)}
+:root :is(.dashboard-progress,.timeline-snapshot,.projects-completion){--card-ink:var(--palette-green-ink)}
+:root .dashboard-publishing{--card-ink:var(--palette-gold-ink)}
+:root .cal-side-main{--card-ink:var(--palette-sky-ink)}
+:root :is(.collection>.item:nth-child(3n+1),.projects-stats>.project-panel:first-child){--card-ink:var(--palette-pink-ink)}
+:root .document .block:has(.block-body>h2){--card-ink:var(--palette-purple-ink)}
+:root :is(
+  .assistant-home,.dashboard-progress,.dashboard-publishing,.timeline-page .timeline-snapshot,
+  .cal-side-main,.collection>.item:nth-child(3n+1),.document .block:has(.block-body>h2),
+  .projects-stats>.project-panel:first-child,.projects-completion
+){
+  --card-on-accent:var(--card-ink);
+  --card-detail:color-mix(in srgb,var(--card-accent) 30%,var(--surface));
+  background-color:color-mix(in srgb,var(--card-accent) 13%,var(--surface));
+  border-color:color-mix(in srgb,var(--card-accent) 34%,var(--line));
+  color:var(--ink)
+}
+:root :is(.assistant-home,.dashboard-progress,.dashboard-publishing,.timeline-snapshot,.collection>.item:nth-child(3n+1)) :is(p,small){color:var(--muted)}
+:root :is(.dashboard-progress,.dashboard-publishing,.projects-completion,.timeline-snapshot,.projects-stats>.project-panel:first-child) :is(h2,h3,strong,dd){color:var(--ink)}
+:root .assistant-home .dashboard-date{color:var(--muted)}
+:root .assistant-home .dashboard-date>span{background:var(--card-ink);box-shadow:0 0 0 4px var(--card-detail)}
+.assistant-home-actions>.btn.primary{background:var(--card-ink);color:var(--surface)}
+.assistant-home-actions>.btn:not(.primary){color:var(--card-ink);border-color:color-mix(in srgb,var(--card-ink) 30%,transparent);background:var(--surface)}
+.assistant-home-actions>.btn:hover,.assistant-home-actions>.btn.primary:hover{
+  color:var(--surface);background:color-mix(in srgb,var(--card-ink) 88%,#000);border-color:transparent
+}
+:root .dashboard-publish-date{background:var(--card-detail);color:var(--card-ink)}
+:root .calendar-aside .cal-mini-grid>.cal-picked,
+:root .calendar-aside .cal-mini-grid>.cal-picked:hover{background:var(--card-ink);color:var(--surface)}
+:root .calendar-aside .cal-mini :is(.cal-mini-head,.cal-mini-head strong,.cal-mini-head h2){color:var(--ink)}
+
+/* Portadas de marca: tono suave y menos altas cuando no hay imagen */
+:root :is(.brand-overview-cover:not(.unassigned),.brand-cover-hero){
+  background-color:color-mix(in srgb,var(--palette-purple) 24%,var(--surface))
+}
+.brand-cover-hero{height:clamp(104px,12vw,168px)}
+.brand-overview-cover{height:clamp(84px,9vw,118px)}
+@media(max-width:700px){
+  .brand-cover-hero{height:clamp(76px,22vw,112px)}
+  .brand-overview-cover{height:clamp(60px,16vw,90px)}
+}
+
+/* Recuadros de Marcas: color suave con número en color, en vez de bloques saturados */
+:root .brand-overview-metric.done{background:color-mix(in srgb,var(--palette-green) 20%,var(--surface));color:var(--palette-green-ink)}
+:root .brand-overview-metric.late{background:color-mix(in srgb,var(--palette-red) 16%,var(--surface));color:var(--palette-red-ink)}
+:root .brand-overview-metric.is-zero{background:var(--raised);color:var(--muted)}
+
+/* Filtros de la tabla: botones neutros con un punto del color de cada filtro */
+.brand-filter-toggle{
+  justify-content:flex-start;background:var(--surface);color:var(--ink);border-color:var(--line);font-weight:650
+}
+.brand-filter-toggle::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--filter-fill)}
+.brand-filter-toggle>.menu-icon{margin-inline-start:auto;color:var(--muted)}
+.brand-filter-toggle:hover{border-color:color-mix(in srgb,var(--filter-fill) 55%,var(--line));background:color-mix(in srgb,var(--filter-fill) 8%,var(--surface))}
+
+/* Barra lateral: tarjeta de perfil más compacta */
+.menu-profile{aspect-ratio:5/6;min-height:180px;border-width:3px;border-radius:18px}
+
+/* Botones: estados de hover consistentes y sombra suave en el principal */
+.btn.primary{box-shadow:0 1px 2px #10182814}
+.btn.primary:hover{filter:brightness(.96)}
+
+/* Burbuja del asistente: sombra neutra en lugar de halo de color */
+#assistant-bubble{box-shadow:0 6px 18px -4px #10182833}
+#assistant-bubble:hover,#assistant-bubble:focus-visible{box-shadow:0 8px 22px -4px #10182844}
+
+/* Calendario (vista día/semana): borde completo y fondo suave en vez de franja lateral */
+.cal-day-events .cal-event{border:1px solid color-mix(in srgb,var(--event-ink) 30%,var(--line));border-inline-start-width:1px}
+/* Actividad de clientes: cita con fondo suave en vez de franja lateral */
+.client-activity blockquote{border-left:0;border:1px solid var(--line);background:var(--inset)}
+/* Celular: filtros de dos en dos para que los nombres no se corten */
+@media(max-width:700px){
+  .brand-filter{flex:1 1 40%}
+  .brand-filter:has(#brandMonth){flex-basis:100%}
+  .brand-filter-toggle{gap:6px;padding-inline:9px}
+}
+
+/* Pantalla de acceso (equipo y clientes): tarjeta centrada y botones de ancho completo */
+.access-shell:not(.client-schedule){
+  background:radial-gradient(120% 80% at 50% 0%,color-mix(in srgb,var(--accent) 12%,var(--canvas)),var(--canvas) 70%)
+}
+.access-signin{
+  width:min(100%,420px);justify-items:stretch;gap:12px;padding:34px 30px 30px;border-radius:20px;
+  box-shadow:0 1px 2px #1018280d,0 20px 48px -20px #1018282e;text-align:center
+}
+.access-signin .top-brand{justify-self:center;width:140px;margin-bottom:6px}
+.access-signin h1{font-size:26px;letter-spacing:-.03em}
+.access-signin>p{color:var(--muted);margin:-4px 0 8px}
+.access-signin>.btn,.client-entry-form .btn{justify-content:center;min-height:46px;border-radius:12px;font-size:14px;font-weight:700;text-decoration:none}
+.access-signin>.btn:not(.primary){background:var(--surface);border:1px solid var(--line);color:var(--ink)}
+.access-signin>.btn:not(.primary):hover{background:var(--raised)}
+.access-google{gap:10px}
+.access-google svg{width:19px;height:19px;flex:none;padding:2px;border-radius:50%;background:#fff;box-sizing:content-box}
+.access-divider{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px}
+.access-divider::before,.access-divider::after{content:"";flex:1;height:1px;background:var(--line)}
+.client-entry-form{display:grid;gap:12px;text-align:start}
+.client-entry-form label{display:grid;gap:6px;font-size:12.5px;font-weight:650;color:var(--muted)}
+.client-entry-form input{min-height:44px;border-radius:11px}
+:root[data-theme=dark] .access-signin{box-shadow:0 1px 2px #0008,0 24px 60px -24px #000}
+
+/* ===== Diseño unificado (impeccable + sonner) ===== */
+/* Avisos con acción, como en sonner: un botón corto junto al mensaje */
+.toast-item.has-action{grid-template-columns:auto minmax(0,1fr) auto auto}
+.toast-action{
+  min-height:30px;padding:0 12px;border:0;border-radius:9px;background:var(--ink);color:var(--surface);
+  font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap
+}
+.toast-action:hover{background:color-mix(in srgb,var(--ink) 84%,var(--surface))}
+.toast-action:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+
+/* Perfil del menú sin foto: tarjeta compacta en tono suave en lugar del bloque oscuro */
+.menu-profile:not(:has(.menu-profile-image)){
+  aspect-ratio:auto;min-height:0;flex-direction:column;align-items:center;gap:10px;padding:18px 0 0;
+  border-color:var(--raised);background:color-mix(in srgb,var(--palette-purple) 13%,var(--surface));color:var(--ink)
+}
+.menu-profile:not(:has(.menu-profile-image)) .menu-profile-initials{
+  position:static;transform:none;width:58px;height:58px;font-size:20px;box-shadow:0 1px 3px #0f172a1f
+}
+.menu-profile:not(:has(.menu-profile-image)) .menu-profile-meta{justify-items:center;padding:0 12px 13px;text-align:center;background:none}
+.menu-profile:not(:has(.menu-profile-image)) .menu-profile-meta::before{display:none}
+.menu-profile:not(:has(.menu-profile-image)) .menu-profile-meta small{color:var(--muted)}
+.menu-profile:not(:has(.menu-profile-image)) .menu-profile-edit{
+  justify-self:center;margin-top:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink)
+}
+.menu-profile:not(:has(.menu-profile-image)) .menu-profile-edit:hover{background:var(--raised);color:var(--ink)}
+.menu-profile:not(:has(.menu-profile-image)) .menu-profile-edit:focus-visible{outline-color:var(--accent-ink)}
+
+/* Tarjetas del equipo sin portada: tono suave del color de cada persona, texto oscuro */
+.person-card:not(:has(.person-card-cover)){
+  min-height:236px;color:var(--ink);
+  background:
+    radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--person-second) 26%,transparent),transparent 62%),
+    color-mix(in srgb,var(--person-main) 17%,var(--surface));
+  border-color:color-mix(in srgb,var(--person-main) 30%,var(--line))
+}
+.person-card:not(:has(.person-card-cover))::before{display:none}
+.person-card:not(:has(.person-card-cover)) :is(.person-card-role,.person-card-stats dt){color:var(--muted)}
+.person-card:not(:has(.person-card-cover)) .person-card-stats>div+div{border-color:color-mix(in srgb,var(--ink) 16%,transparent)}
+.person-card:not(:has(.person-card-cover)) .person-card-info .avatar{border-color:var(--surface);box-shadow:0 1px 3px #0f172a24}
+.person-card:not(:has(.person-card-cover)) :is(.person-card-edit.icon-btn,.person-card-actions .btn){
+  border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);background:var(--surface);color:var(--ink)
+}
+.person-card:not(:has(.person-card-cover)) :is(.person-card-edit.icon-btn,.person-card-actions .btn):hover{background:var(--raised);color:var(--ink)}
+.person-card:not(:has(.person-card-cover)) :is(.btn,.icon-btn):focus-visible{outline-color:var(--accent-ink)}
+
+/* Cifras del cronograma: superficie neutra y el color solo en el ícono, como en el Resumen */
+:root .timeline-page .timeline-board-stats>div{background:var(--surface)}
+:root .timeline-page .timeline-board-stats dd{color:var(--ink)}
+:root .timeline-page .timeline-board-stats>.late:not(.is-zero) dd{color:var(--stage-ink)}
+:root .timeline-page .timeline-board-stats>.is-zero dd{color:var(--muted)}
+
+/* Resumen semanal: los conteos en cero pasan a segundo plano */
+.brand-week-counts>.is-zero{opacity:.55}
+
+/* Ritmo del asistente del inicio: más aire sobre el subtítulo que debajo */
+.assistant-home-body{padding-top:6px}

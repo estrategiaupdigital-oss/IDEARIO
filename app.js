@@ -452,15 +452,128 @@ function syncSidebar() {
 }
 mobileLayout.addEventListener('change',syncSidebar)
 let saving = false
-let toastTimer
+// Avisos emergentes (estilo Sonner): con ícono según el tipo, hasta 3 apilados,
+// se pausan al pasar el mouse y se cierran con la X o deslizándolos.
+const toastIcon = { success:'check',error:'alert',warning:'alert',info:'bell' }
+const toastTimers = new Map()
+let toastPaused = false
+const toastType = message => /^(No se pudo|Error)/i.test(message) ? 'error'
+  : /^(Elige|Escribe|Completa|Guarda o cancela|Espera|Cada formato)|no puede/i.test(message) ? 'warning'
+  : /(actualizad|cread|eliminad|copiad|generad|revocad|activad|programad|quitad|trasladad|duplicad|instalad)/i.test(message) ? 'success'
+  : 'info'
 
-function notify(message) {
-  toast.textContent = message
+function raiseToaster() {
   toast.hidden = false
-  animateEntrance(toast,{ y:8,scale:1,duration:220 })
-  clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => { toast.hidden = true }, 3500)
+  if (typeof toast.showPopover !== 'function') return
+  try {
+    // Por encima de una ventana abierta: se vuelve a abrir para quedar al frente.
+    if (toast.matches(':popover-open') && modal.open) toast.hidePopover()
+    if (!toast.matches(':popover-open')) toast.showPopover()
+  } catch {}
 }
+
+function startToastTimer(item) {
+  clearTimeout(toastTimers.get(item))
+  if (toastPaused) return
+  toastTimers.set(item,setTimeout(() => dismissToast(item),Number(item.dataset.duration)))
+}
+
+function dismissToast(item, direction = '') {
+  if (!item.isConnected || item.classList.contains('leaving')) return
+  clearTimeout(toastTimers.get(item))
+  toastTimers.delete(item)
+  item.classList.add('leaving')
+  if (direction) item.dataset.leave = direction
+  const remove = () => {
+    item.remove()
+    if (!toast.children.length) {
+      toast.hidden = true
+      try { if (toast.matches(':popover-open')) toast.hidePopover() } catch {}
+    }
+  }
+  if (reducedMotion.matches) remove()
+  else { item.addEventListener('animationend',remove,{ once:true }); setTimeout(remove,400) }
+}
+
+function notify(message, type = toastType(String(message)), options = {}) {
+  message = String(message)
+  const same = [...toast.children].find(item => item.dataset.message === message && !item.classList.contains('leaving'))
+  if (same) {
+    same.classList.remove('nudge'); void same.offsetWidth; same.classList.add('nudge')
+    startToastTimer(same)
+    raiseToaster()
+    return
+  }
+  const item = document.createElement('li')
+  item.className = `toast-item toast-${type in toastIcon ? type : 'info'}`
+  item.dataset.message = message
+  item.dataset.duration = type === 'error' || type === 'warning' ? 6000 : 4000
+  item.setAttribute('role',type === 'error' ? 'alert' : 'status')
+  item.innerHTML = `${menuIcon(toastIcon[type] || 'bell')}<p>${esc(message)}</p>
+    ${options.action ? `<button class="toast-action" type="button">${esc(options.action.label)}</button>` : ''}
+    <button class="toast-close" type="button" aria-label="Cerrar aviso">${menuIcon('close')}</button>`
+  if (options.action) {
+    item.classList.add('has-action')
+    item.dataset.duration = 8000
+    item.querySelector('.toast-action').addEventListener('click',() => { dismissToast(item); options.action.run() })
+  }
+  item.addEventListener('animationend',event => { if (event.target === item && !item.classList.contains('leaving')) item.classList.add('shown') })
+  toast.append(item)
+  const active = [...toast.children].filter(entry => !entry.classList.contains('leaving'))
+  active.slice(0,Math.max(0,active.length - 3)).forEach(entry => dismissToast(entry))
+  raiseToaster()
+  startToastTimer(item)
+}
+
+toast.addEventListener('click',event => {
+  const close = event.target.closest('.toast-close')
+  if (close) dismissToast(close.closest('.toast-item'))
+})
+const pauseToasts = paused => {
+  toastPaused = paused
+  for (const item of toast.children) paused ? clearTimeout(toastTimers.get(item)) : startToastTimer(item)
+}
+toast.addEventListener('pointerenter',event => { if (event.pointerType === 'mouse') pauseToasts(true) })
+toast.addEventListener('pointerleave',event => { if (event.pointerType === 'mouse') pauseToasts(false) })
+toast.addEventListener('focusin',() => pauseToasts(true))
+toast.addEventListener('focusout',event => { if (!toast.contains(event.relatedTarget)) pauseToasts(false) })
+// Deslizar para cerrar: a los lados en cualquier pantalla y hacia arriba en el celular.
+toast.addEventListener('pointerdown',event => {
+  const item = event.target.closest('.toast-item')
+  if (!item || event.target.closest('.toast-close,.toast-action') || event.button > 0) return
+  const start = { x:event.clientX,y:event.clientY }
+  let axis = ''
+  item.setPointerCapture(event.pointerId)
+  const move = moveEvent => {
+    const dx = moveEvent.clientX - start.x, dy = moveEvent.clientY - start.y
+    if (!axis && Math.hypot(dx,dy) > 6) axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
+    if (!axis) return
+    item.classList.add('dragging')
+    // Hacia abajo solo cede un poco: no es una dirección para cerrar.
+    item.style.transform = axis === 'x' ? `translateX(${dx}px)` : `translateY(${dy < 0 ? dy : dy / 6}px)`
+    item.style.opacity = String(1 - Math.min(.6,Math.abs(axis === 'x' ? dx : Math.min(dy,0)) / 260))
+  }
+  const end = upEvent => {
+    item.removeEventListener('pointermove',move)
+    item.removeEventListener('pointerup',end)
+    item.removeEventListener('pointercancel',end)
+    const dx = upEvent.clientX - start.x, dy = upEvent.clientY - start.y
+    item.classList.remove('dragging')
+    const upward = axis === 'y' && dy < -36 && mobileLayout.matches
+    if ((axis === 'x' && Math.abs(dx) > 70) || upward) {
+      item.style.setProperty('--drag-x',axis === 'x' ? dx + 'px' : '0px')
+      item.style.setProperty('--drag-y',axis === 'y' ? dy + 'px' : '0px')
+      item.style.transform = ''
+      dismissToast(item,axis === 'x' ? (dx > 0 ? 'right' : 'left') : 'up')
+    } else {
+      item.style.transform = ''
+      item.style.opacity = ''
+    }
+  }
+  item.addEventListener('pointermove',move)
+  item.addEventListener('pointerup',end)
+  item.addEventListener('pointercancel',end)
+})
 
 async function refresh() {
   lastRefresh = Date.now()
@@ -1338,7 +1451,7 @@ function renderWeeklyBrands(now, today, openBrands) {
       return `<details class="brand-week" data-brand-key="${esc(key)}" ${openBrands.has(key) ? 'open' : ''}>
         <summary>
           <span class="brand-week-name"><strong>${esc(group.name)}</strong><span class="brand-health ${status[0]}">${status[1]}</span></span>
-          <span class="brand-week-counts">${metrics.map(([id,label]) => `<span><strong>${counts[id]}</strong> ${label}</span>`).join('')}</span>
+          <span class="brand-week-counts">${metrics.map(([id,label]) => `<span${counts[id] ? '' : ' class="is-zero"'}><strong>${counts[id]}</strong> ${label}</span>`).join('')}</span>
         </summary>
         ${tasks.length ? renderList(tasks,today) : '<p class="brand-week-empty">Esta marca no tiene entregas registradas para el período.</p>'}
       </details>`
@@ -1528,7 +1641,7 @@ function renderTimelineStats(tasks,today) {
   }
   return `<dl class="timeline-board-stats">${metrics.map(([stage,label,icon]) => {
     const total = stage === 'todo'
-    return `<div class="${stage}">
+    return `<div class="${stage}${counts[stage] ? '' : ' is-zero'}">
       <dt>${menuIcon(total ? 'page' : icon)}<span>${total ? 'Tareas' : label}</span></dt>
       <dd>${counts[stage]}</dd>
     </div>`
@@ -1772,7 +1885,7 @@ function renderBrandOverview(key, name, today) {
       <progress value="${counts.done}" max="${tasks.length}" aria-label="Avance de ${esc(name)}"></progress>
     </div>
     <dl class="brand-overview-metrics">
-      ${metrics.map(([status,label]) => `<div class="brand-overview-metric ${status}"><dt>${label}</dt><dd>${counts[status]}</dd></div>`).join('')}
+      ${metrics.map(([status,label]) => `<div class="brand-overview-metric ${status}${counts[status] ? '' : ' is-zero'}"><dt>${label}</dt><dd>${counts[status]}</dd></div>`).join('')}
     </dl>
     <div class="brand-overview-next">
       <div><span>Próxima entrega</span>${upcoming ? `<button class="text-btn" data-action="edit-task" data-id="${esc(upcoming.id)}">${esc(upcoming.title)}</button>` : '<strong>Sin entregas programadas</strong>'}</div>
@@ -2916,7 +3029,13 @@ function editTask(task, initialStatus, presetDue, taskBrand = currentBrand()) {
   const projectChoices = brand?.key ? projects.map(p => [p.id,p.name]) : entities(projects,'Sin proyecto')
   const selectedProject = task?.project ?? (projectFilter || (brand?.key ? projects[0]?.id : ''))
   const selectedPeople = task ? assigneeIds(task) : personFilter ? [personFilter] : []
-  const planningMonth = task ? task.planningMonth : brand && monthPattern.test(brandMonth()) ? brandMonth() : ''
+  // Una tarea nueva siempre queda en un mes del tablero (el que se está viendo o el actual),
+  // para que aparezca en la tabla del mes y en el cronograma compartido con el cliente.
+  const planningMonth = task ? task.planningMonth
+    : brand && monthPattern.test(brandMonth()) ? brandMonth()
+    : presetDue ? presetDue.slice(0,7)
+    : route === 'timeline' && monthPattern.test(timelineMonth) ? timelineMonth
+    : localDay().slice(0,7)
   editForm(task ? 'Editar tarea' : 'Nueva tarea',`<div class="task-editor-body">
     ${field('Nombre de la tarea','title',task?.title,'required maxlength="150"')}
     <fieldset class="task-editor-section"><legend>Organización</legend>
@@ -4007,7 +4126,7 @@ function renderAssistantHome({ date,today,total }) {
       </div>
       <div class="assistant-home-body">
         <h2>Asistente de Ideario</h2>
-        <p>${alerts.overdue.length} vencidas · ${alerts.today.length} entregas hoy · ${alerts.ready.length} recordatorios activos</p>
+        <p>${alerts.overdue.length} vencidas · ${alerts.today.length} ${alerts.today.length === 1 ? 'entrega' : 'entregas'} hoy · ${alerts.ready.length} recordatorios activos</p>
         <div class="assistant-home-actions">
           ${assistantDotLink()}
           <button class="btn" type="button" data-assistant="open-alerts">${menuIcon('bell')} Ver avisos</button>
@@ -4074,7 +4193,7 @@ function renderAssistantShell(announce = false) {
     if (pending.length) {
       pending.forEach(reminder => announcedReminders.add(reminder.id))
       reactAssistant('alert')
-      notify(pending.length === 1 ? 'Recordatorio: ' + pending[0].title : 'Tienes ' + pending.length + ' recordatorios activos.')
+      notify(pending.length === 1 ? 'Recordatorio: ' + pending[0].title : 'Tienes ' + pending.length + ' recordatorios activos.','info')
     }
   }
 }
@@ -4253,7 +4372,7 @@ async function signOut() {
   try {
     await accessRequest('/api/logout','POST')
     location.assign('/')
-  } catch (error) { notify(error.message) }
+  } catch (error) { notify(error.message,'error') }
 }
 
 function renderLogin() {
@@ -4270,8 +4389,8 @@ function renderLogin() {
       <label>Contraseña<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
       <button class="btn primary" type="submit">Iniciar sesión</button><p class="access-message" role="status"></p>
     </form>` : ''}
-    ${mode === 'google' ? '<a class="btn primary" href="/auth/google">Continuar con Google</a>' : ''}
-    ${loginEnabled() ? '<a class="btn" href="/?cliente=1">Entrar con código de cliente</a>' : ''}
+    ${mode === 'google' ? `<a class="btn primary access-google" href="/auth/google"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continuar con Google</a>` : ''}
+    ${loginEnabled() ? '<span class="access-divider">o</span><a class="btn" href="/?cliente=1">Entrar con código de cliente</a>' : ''}
   </section></main>`
   const form = app.querySelector('[data-team-entry]')
   if (!form) return
@@ -4480,7 +4599,7 @@ async function loadClientActivity(live = false) {
     const result = await accessRequest('/api/client-activity')
     clientActivity = { enabled:true,...result }
     const newest = result.activity[0]
-    if (live && newest && newest.id !== latest && !newest.reviewed) notify(`${newest.brandName}: ${activitySummary(newest)}`)
+    if (live && newest && newest.id !== latest && !newest.reviewed) notify(`${newest.brandName}: ${activitySummary(newest)}`,'info')
     if (before !== result.pending || live) {
       if (modal.open && modal.querySelector('.client-activity')) renderClientActivityList()
       if (!inlineEdit && !modal.open && !dragging) render()
@@ -4659,7 +4778,7 @@ async function startWorkspace() {
     if (Notification.permission === 'granted') subscribePush().catch(() => {})
     else if (Notification.permission === 'default' && !localStorage.getItem('ideario-push-hint')) {
       localStorage.setItem('ideario-push-hint','1')
-      setTimeout(() => notify('Activa las notificaciones en Editar perfil para recibir avisos en este dispositivo.'),2500)
+      setTimeout(() => notify('Activa las notificaciones en Editar perfil para recibir avisos en este dispositivo.','info',{ action:{ label:'Activar',run:editProfile } }),2500)
     }
   }
   setInterval(() => {
@@ -4671,7 +4790,7 @@ async function startWorkspace() {
         if (state && route === 'home') {
           const homeSummary = app.querySelector('.assistant-home-body p')
           const snapshot = assistantSnapshot()
-          if (homeSummary) homeSummary.textContent = `${snapshot.overdue.length} vencidas · ${snapshot.today.length} entregas hoy · ${snapshot.ready.length} recordatorios activos`
+          if (homeSummary) homeSummary.textContent = `${snapshot.overdue.length} vencidas · ${snapshot.today.length} ${snapshot.today.length === 1 ? 'entrega' : 'entregas'} hoy · ${snapshot.ready.length} recordatorios activos`
         }
       })
     }
