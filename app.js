@@ -1,0 +1,4726 @@
+const app = document.querySelector('#app')
+const modal = document.querySelector('#modal')
+const toast = document.querySelector('#toast')
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+const entranceAnimations = new WeakMap()
+function animateEntrance(element, { x = 0, y = 9, scale = .99, opacity = .56, duration = 250 } = {}) {
+  duration = Math.min(duration,160)
+  opacity = Math.max(opacity,.8)
+  y = Math.min(y,6)
+  if (reducedMotion.matches || typeof element?.animate !== 'function') return
+  entranceAnimations.get(element)?.cancel()
+  const animation = element.animate([
+    { opacity, transform:`translate(${x}px,${y}px) scale(${scale})` },
+    { opacity:1, transform:'none' }
+  ], { id:'ideario-entrance', duration,easing:'cubic-bezier(.2,.75,.24,1)' })
+  entranceAnimations.set(element,animation)
+}
+
+function renderWithMotion(selector, x = 0) {
+  render()
+  animateEntrance(app.querySelector(selector),{ x,y:x ? 0 : 5,scale:1,opacity:.73,duration:220 })
+}
+const desktopView = new URLSearchParams(location.search).get('vista') === 'escritorio'
+if (desktopView) {
+  document.documentElement.classList.add('desktop-view')
+  document.querySelector('meta[name="viewport"]').content = 'width=1280, viewport-fit=cover'
+  const sheet = document.querySelector('#workspace-style').sheet
+  if (sheet) {
+    for (const rule of sheet.cssRules) {
+      if (rule instanceof CSSMediaRule && /max-width/i.test(rule.media.mediaText)) rule.media.mediaText = 'not all'
+    }
+  }
+}
+
+const paletteSlots = ['gold','sky','green','red','cyan','pink','purple','orchid','cream','neutral-100']
+const shadeNames = ['Muy claro','Claro suave','Claro','Medio claro','Medio','Medio oscuro','Oscuro','Oscuro profundo','Muy oscuro']
+const rgb = hex => [1,3,5].map(start => parseInt(hex.slice(start,start+2),16))
+const mixColor = (color,target,amount) => color.map(value => Math.round(value + (target - value) * amount))
+const tintHex = (hex,amount) => '#' + mixColor(rgb(hex),255,amount)
+  .map(value => value.toString(16).padStart(2,'0')).join('').toUpperCase()
+const shadeSteps = [.95,.84,.70,.56,.42,.29,.17,.08,0]
+const scalePalettes = {
+  poppy: ['Amapola','#FF3D00'],
+  cerise: ['Cereza','#F51D7E'],
+  violet: ['Violeta','#A200F2'],
+  imperial: ['Púrpura','#651DFF'],
+  crayola: ['Azul Crayola','#2979FF'],
+  azure: ['Azul celeste','#009DFF'],
+  gunmetal: ['Gris acero','#38454C'],
+  aqua: ['Turquesa','#00BCD4'],
+  amazonite: ['Amazonita','#00BFA5'],
+  harlequin: ['Arlequín','#64DD17'],
+  chrome: ['Amarillo cromo','#FFAB00'],
+  blaze: ['Naranja intenso','#FF6F00'],
+  chestnut: ['Castaño','#915039']
+}
+const mixPalettes = {
+  garnet: ['Granate','#C94F4E','#713046','#582133','#430D27'],
+  tropical: ['Tropical','#107A8A','#2CB977','#83E85A','#3B5441'],
+  sorbet: ['Sorbete','#FFF691','#FF8B5C','#F6587B','#E31748'],
+  peony: ['Peonía','#E97DC8','#F090D8','#F2A1E4','#F6E8E7'],
+  clay: ['Arcilla','#E7B4B3','#3F3B3A','#575151','#FDB062'],
+  emerald: ['Esmeralda','#DEE0EC','#E9C100','#0B8457','#11316C'],
+  ochre: ['Ocre','#FEFEB8','#E6C173','#C86F5D','#A03231'],
+  ink: ['Tinta y rojo','#F5ECED','#D72324','#3E3536','#000000'],
+  coast: ['Costa','#000000','#226089','#4592AE','#E3C4A8'],
+  glacier: ['Glaciar','#3D6DB9','#01D1FF','#00FFF1','#FAFBF6'],
+  lagoon: ['Laguna','#1E6261','#2D767F','#B4F2F1','#ECFFFB'],
+  iris: ['Iris','#A66CC1','#A7ACEC','#ACE7EF','#CEFFF0'],
+  coral: ['Coral','#FF5959','#FAD05A','#49BEB6','#075F63'],
+  ice: ['Hielo','#E8FFE8','#A7FFF3','#74F9FE','#00E1FF'],
+  opal: ['Ópalo','#34B5C4','#5BD2E9','#C59BEF','#F6BFE8'],
+  candy: ['Caramelo','#FBB1B0','#F0F696','#97F7D2','#F4B5FC']
+}
+const teamworkPalettes = {
+  'teamwork-pink': ['Rosa Teamwork','#F6C7E4','#FF93D7','#FF1BA7','#FF5CBD','#83145C','60'],
+  'teamwork-slate': ['Pizarra Teamwork','#757691','#454962','#1C1C35','#35364F','#0D1021','60'],
+  'teamwork-purple': ['Morado','#D4C5F8','#A98CF3','#895CF5','#6135DB','#403170','80'],
+  'teamwork-indigo': ['Índigo','#C3CBF8','#8C9DF0','#6D83E6','#435ACB','#2C3890','80'],
+  'teamwork-blue': ['Azul','#A5DFF8','#62C0EF','#469BEC','#3788E4','#2956A3','80'],
+  'teamwork-teal': ['Verde azulado','#B4EFEF','#82E7E9','#1CC7D5','#0091A5','#00586A','80'],
+  'teamwork-green': ['Verde','#B5F6DE','#8CF0C0','#7BDEA5','#54C38F','#4B8974','80'],
+  'teamwork-yellow': ['Amarillo','#FFEBB4','#FFD66C','#FFC638','#FFB41D','#D19252','80'],
+  'teamwork-orange': ['Naranja','#FFCDB5','#FF9E77','#FF7643','#F65322','#A82218','80'],
+  'teamwork-red': ['Rojo','#F8A5BE','#FF819F','#F12A60','#C8093F','#900519','80'],
+  'teamwork-brown': ['Marrón','#E4B589','#CF7C40','#C46318','#B34B00','#6D3612','80']
+}
+const teamworkNeutral = {
+  label:'Neutros',
+  group:'teamwork',
+  colors:['#F7F8FA','#F4F5F8','#EDF0F4','#E7EAF0','#DFE4ED','#D6DEE7','#CAD4DF','#C3C8D9','#AFB5C8','#A4AAC0'],
+  names:Array.from({ length:10 },(_,index) => `Tono ${(index + 1) * 10}`),
+  baseIndex:6,
+  timelineIndexes:[0,2,4,6,9]
+}
+const referenceSpectrum = {
+  group:'mixes',
+  colors:['#FEC35B','#5A8FEC','#68D552','#FD6F57','#59CFF2','#F95CA6','#9258F1','#DE5BED','#4BDAB8'],
+  names:['Amarillo','Azul','Verde','Coral','Celeste','Rosa','Morado','Fucsia','Turquesa'],
+  order:[0,3,5,7,6,1,4,8,2],
+  timelineIndexes:[6,1,5,2,3]
+}
+const appearancePalettes = {
+  nexo: {
+    label:'Ideario',
+    group:'brand',
+    colors:['#FFC800','#86D2DB','#3FF18B','#FF240E','#00E8FC','#FF3E96','#752A9E','#D890D3','#FFEDE6'],
+    names:['Amarillo','Azul cielo','Verde','Rojo','Cian','Rosa','Morado','Orquídea','Crema'],
+    order:[0,6,1,7,3,2,4,5,8]
+  },
+  ...Object.fromEntries(Object.entries(scalePalettes).map(([key,[label,base]]) => [
+    key,{ label,group:'scales',colors:shadeSteps.map(step => tintHex(base,step)),names:shadeNames }
+  ])),
+  ...Object.fromEntries(Object.entries(mixPalettes).map(([key,[label,...colors]]) => [
+    key,{ label,group:'mixes',colors,names:colors.map((_,index) => 'Color ' + (index + 1)) }
+  ])),
+  ...Object.fromEntries(Object.entries(teamworkPalettes).map(([key,[label,tint20,tint40,base,middle,deep,level]]) => [
+    key,{
+      label,group:'teamwork',colors:[tint20,tint40,base,middle,deep],
+      names:['Tono 20','Tono 40','Base','Tono ' + level,'Tono 100'],
+      order:level === '60' ? [0,1,3,2,4] : undefined,baseIndex:2
+    }
+  ])),
+  'teamwork-neutral':teamworkNeutral,
+  spectrum:{ ...referenceSpectrum,label:'Espectro' },
+  'spectrum-pastel':{ ...referenceSpectrum,label:'Espectro pastel',colors:referenceSpectrum.colors.map(color => tintHex(color,.52)) }
+}
+const paletteGroups = { brand:'Ideario', scales:'Escalas de color', mixes:'Combinaciones', teamwork:'Teamwork' }
+const previousPalettes = {
+  ocean:'glacier', forest:'tropical', sunset:'sorbet', plum:'garnet', raspberry:'cerise', papaya:'poppy',
+  tangerine:'blaze', amber:'chrome', lime:'harlequin', leaf:'tropical', mint:'amazonite', turquoise:'aqua',
+  petrol:'lagoon', lavender:'iris', cherry:'cerise', mineral:'gunmetal', coffee:'chestnut'
+}
+const paletteColor = (palette,index) => palette.colors[index % palette.colors.length]
+const paletteOrder = palette => palette.order ?? palette.colors.map((_,index) => index)
+const normalizedAccent = () => {
+  const index = paletteSlots.indexOf(appearance.accent)
+  return index < 0 ? appearance.accent : paletteSlots[index % appearancePalettes[appearance.palette].colors.length]
+}
+const appearanceModes = { light:'Claro', dark:'Oscuro negro', system:'Sistema' }
+const appearance = { mode:'dark', palette:'nexo', accent:'section', customColor:'#7C5CFC' }
+const hexColor = value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)
+const idearioLetters = [
+  ['i-cap','gold'],['d','purple'],['e','sky'],['a','orchid'],['r','red'],['i','green'],['o','cyan']
+]
+const idearioLogo = `<svg class="top-brand" viewBox="195 573 1285 388" role="img" aria-label="Ideario App" focusable="false" fill-rule="evenodd">
+  <g class="ideario-shadow" transform="translate(33 34)" aria-hidden="true">
+    ${idearioLetters.map(([letter]) => `<use href="#ideario-${letter}"/>`).join('')}
+  </g>
+  <g class="ideario-lettering" aria-hidden="true">
+    ${idearioLetters.map(([letter,color]) => `<use href="#ideario-${letter}" fill="var(--palette-${color})"/>`).join('')}
+  </g>
+</svg>`
+const logoLetters = () => app.querySelectorAll('.ideario-lettering use')
+function animateIdearioLogo(previousColors = []) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  logoLetters().forEach((letter,index) => {
+    if (typeof letter.animate !== 'function') return
+    letter.getAnimations?.().forEach(animation => animation.cancel())
+    const color = getComputedStyle(letter).fill
+    letter.animate([
+      { fill:previousColors[index] ?? color, transform:'translateY(0)' },
+      { fill:`color-mix(in srgb,${color} 48%,white)`, transform:'translateY(-23px)', offset:.42 },
+      { fill:color, transform:'translateY(0)' }
+    ], { duration:640,delay:index * 75,easing:'ease-in-out',fill:'backwards' })
+  })
+}
+const sectionColors = { home:'gold', brands:'purple', calendar:'cyan', timeline:'green', projects:'pink', people:'sky', page:'orchid' }
+const appearanceSection = view => (view.split('/')[0] === 'tasks' ? 'brands' : view.split('/')[0]) || 'home'
+const systemTheme = matchMedia('(prefers-color-scheme: dark)')
+try {
+  const saved = JSON.parse(localStorage.getItem('nexo-appearance'))
+  if (Object.hasOwn(appearanceModes,saved?.mode)) appearance.mode = saved.mode
+  const palette = Object.hasOwn(previousPalettes,saved?.palette) ? previousPalettes[saved.palette] : saved?.palette
+  if (Object.hasOwn(appearancePalettes,palette)) appearance.palette = palette
+  if (paletteSlots.includes(saved?.accent) || saved?.accent === 'custom') appearance.accent = saved.accent
+  if (hexColor(saved?.customColor)) appearance.customColor = saved.customColor
+  appearance.accent = normalizedAccent()
+} catch {
+  // Appearance remains usable when storage is unavailable.
+}
+
+function luminance(values) {
+  return values.map(value => value / 255)
+    .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4)
+    .reduce((total,value,i) => total + value * [.2126,.7152,.0722][i],0)
+}
+
+function contrast(a,b) {
+  const l1 = luminance(a)
+  const l2 = luminance(b)
+  return (Math.max(l1,l2) + .05) / (Math.min(l1,l2) + .05)
+}
+
+const onColor = color => contrast(color,[0,0,0]) >= contrast(color,[255,255,255]) ? '#000000' : '#ffffff'
+
+function readableAccent(accent,dark) {
+  const background = dark ? [46,46,46] : [223,225,218]
+  const target = dark ? 255 : 0
+  let legible = accent
+  for (let step = 1; contrast(legible,background) < 5 && step <= 20; step++) {
+    legible = mixColor(accent,target,step / 20)
+  }
+  return `rgb(${legible.join(' ')})`
+}
+
+const timelinePaletteSlots = {
+  todo:'purple', doing:'cyan', review:'pink', done:'green', late:'red'
+}
+const timelinePaletteIndexes = {
+  scales:[3,5,6,7,8],
+  mixes:[null,0,1,2,3],
+  teamwork:[0,1,2,3,4]
+}
+
+let lastPalette
+function saveAppearance() {
+  try { localStorage.setItem('nexo-appearance',JSON.stringify(appearance)) } catch {}
+  applyAppearance()
+}
+
+function applyAppearance(view = location.hash.slice(1)) {
+  const root = document.documentElement
+  const dark = appearance.mode === 'dark' || (appearance.mode === 'system' && systemTheme.matches)
+  const palette = appearancePalettes[appearance.palette]
+  const slot = sectionColors[appearanceSection(view)] || 'gold'
+  const defaultIndex = palette.baseIndex ?? (palette.group === 'scales' ? palette.colors.length - 1 : paletteSlots.indexOf(slot))
+  const accentIndex = appearance.accent === 'section' ? defaultIndex : paletteSlots.indexOf(appearance.accent)
+  const accent = appearance.accent === 'custom' ? rgb(appearance.customColor) : rgb(paletteColor(palette,accentIndex))
+  root.dataset.theme = dark ? 'dark' : 'light'
+  root.style.setProperty('--accent',`rgb(${accent.join(' ')})`)
+  root.style.setProperty('--on-accent',onColor(accent))
+  root.style.setProperty('--accent-ink',readableAccent(accent,dark))
+  const paletteKey = `${appearance.palette}/${dark}`
+  if (lastPalette !== paletteKey) {
+    for (const [i,name] of paletteSlots.entries()) {
+      const color = rgb(paletteColor(palette,i))
+      root.style.setProperty('--palette-' + name,`rgb(${color.join(' ')})`)
+      root.style.setProperty('--palette-' + name + '-ink',readableAccent(color,dark))
+      root.style.setProperty('--on-palette-' + name,onColor(color))
+    }
+    const timelineIndexes = palette.timelineIndexes ?? timelinePaletteIndexes[palette.group]
+    for (const [index,[stage,name]] of Object.entries(timelinePaletteSlots).entries()) {
+      const paletteIndex = timelineIndexes ? timelineIndexes[index] : paletteSlots.indexOf(name)
+      const color = paletteIndex === null
+        ? mixColor(rgb(palette.colors[0]),128,.72)
+        : rgb(palette.colors[paletteIndex])
+      root.style.setProperty('--timeline-' + stage,`rgb(${color.join(' ')})`)
+      root.style.setProperty('--timeline-' + stage + '-ink',readableAccent(color,dark))
+    }
+    lastPalette = paletteKey
+  }
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#000000' : '#f0f1ec'
+}
+
+function editAppearance() {
+  const { palette } = appearance
+  const activeGroup = appearancePalettes[palette].group
+  const previousColors = Array.from(logoLetters(),letter => getComputedStyle(letter).fill)
+  const choices = (key,items) => Object.entries(items).map(([value,label]) =>
+    `<button type="button" class="btn" data-theme-${key}="${value}" aria-pressed="${appearance[key] === value}">${label}</button>`
+  ).join('')
+  const previewSide = mode => `<span class="appearance-preview-side" data-preview-mode="${mode}">
+    <span class="appearance-preview-window"><i></i><i></i><i></i></span>
+  </span>`
+  openDialog('Apariencia', `<div class="appearance-panel">
+    <fieldset class="appearance-display"><legend>Modo de pantalla</legend>
+      <div class="appearance-modes">
+        ${['system','light','dark'].map(mode => `<button type="button" class="appearance-mode" data-theme-mode="${mode}" aria-pressed="${appearance.mode === mode}">
+          <span class="appearance-mode-preview" aria-hidden="true">
+            ${mode === 'system' ? previewSide('light') + previewSide('dark') : previewSide(mode)}
+            <span class="appearance-mode-check">${menuIcon('check')}</span>
+          </span>
+          <span>${appearanceModes[mode]}</span>
+        </button>`).join('')}
+      </div>
+    </fieldset>
+    <section class="appearance-settings" aria-labelledby="appearance-colors-heading">
+      <h3 id="appearance-colors-heading">Colores</h3>
+      <div class="appearance-settings-list">
+        <details class="appearance-setting">
+          <summary>${menuIcon('palette')}<span>Tema de color</span><span class="appearance-setting-value" data-current-palette></span>${menuIcon('chevron')}</summary>
+          <div class="appearance-setting-body">
+            <div class="appearance-palette-groups" role="group" aria-label="Familias de paletas">${Object.entries(paletteGroups).map(([key,label]) =>
+              `<button type="button" class="btn" data-palette-group="${key}" aria-controls="appearance-palettes-${key}" aria-pressed="${activeGroup === key}">${label}</button>`
+            ).join('')}</div>
+            ${Object.keys(paletteGroups).map(group => `<div class="appearance-palettes" id="appearance-palettes-${group}" data-palette-panel="${group}" ${activeGroup === group ? '' : 'hidden'}>
+              ${Object.entries(appearancePalettes).filter(([,scheme]) => scheme.group === group).map(([key,scheme]) => `<button type="button" class="btn" data-theme-palette="${key}" aria-pressed="${appearance.palette === key}">
+                <span class="appearance-preview" aria-hidden="true">${paletteOrder(scheme).map(index => `<span style="background:${scheme.colors[index]}"></span>`).join('')}</span>
+                ${scheme.label}
+              </button>`).join('')}
+            </div>`).join('')}
+          </div>
+        </details>
+        <details class="appearance-setting">
+          <summary>${menuIcon('appearance')}<span>Color de acento</span><span class="appearance-setting-value" data-current-accent></span>${menuIcon('chevron')}</summary>
+          <div class="appearance-setting-body">
+            <div class="appearance-swatches"></div>
+            <div class="appearance-custom">
+              <input type="color" aria-label="Elegir color personalizado" value="${appearance.customColor}">
+              <input type="text" aria-label="Código hexadecimal del acento" value="${appearance.customColor}" maxlength="7" spellcheck="false" autocomplete="off">
+              ${choices('accent',{ custom:'Personalizado' })}
+            </div>
+          </div>
+        </details>
+        <button type="button" class="appearance-setting-link" data-action="edit-task-colors">
+          ${menuIcon('label')}<span>Colores de etiquetas</span>${menuIcon('chevron')}
+        </button>
+      </div>
+    </section>
+  </div><footer><button type="button" class="btn primary" data-appearance-done>Listo</button></footer>`,'appearance')
+  const swatches = modal.querySelector('.appearance-swatches')
+  const currentPalette = modal.querySelector('[data-current-palette]')
+  const currentAccent = modal.querySelector('[data-current-accent]')
+  const automaticAccent = scheme => scheme.baseIndex !== undefined || scheme.group === 'scales' ? 'Color base' : 'Por sección'
+  const updateAccentButtons = () => {
+    const scheme = appearancePalettes[appearance.palette]
+    const { accent,customColor } = appearance
+    currentPalette.textContent = scheme.label
+    currentAccent.textContent = accent === 'custom' ? customColor :
+      accent === 'section' ? automaticAccent(scheme) : scheme.names[paletteSlots.indexOf(accent)]
+    modal.querySelectorAll('[data-theme-accent]').forEach(option => {
+      option.setAttribute('aria-pressed',String(option.dataset.themeAccent === accent))
+    })
+  }
+  const updateSwatches = () => {
+    const scheme = appearancePalettes[appearance.palette]
+    const automatic = automaticAccent(scheme)
+    swatches.innerHTML = choices('accent',{ section:automatic }) + paletteOrder(scheme).map(index => {
+      const key = paletteSlots[index]
+      const name = scheme.names[index]
+      const title = `${name} · ${scheme.colors[index]}`
+      return `<button type="button" class="btn" data-theme-accent="${key}" aria-pressed="${appearance.accent === key}" aria-label="${name}" title="${title}">
+        <span class="appearance-swatch" style="--swatch:var(--palette-${key});--swatch-ink:var(--on-palette-${key})" aria-hidden="true">${menuIcon('check')}</span>
+      </button>`
+    }).join('')
+    updateAccentButtons()
+  }
+  updateSwatches()
+  const groupButtons = modal.querySelectorAll('[data-palette-group]')
+  const groupPanels = modal.querySelectorAll('[data-palette-panel]')
+  groupButtons.forEach(button => {
+    button.onclick = () => {
+      groupButtons.forEach(option => option.setAttribute('aria-pressed',String(option === button)))
+      groupPanels.forEach(panel => { panel.hidden = panel.dataset.palettePanel !== button.dataset.paletteGroup })
+    }
+  })
+  const picker = modal.querySelector('.appearance-custom input[type="color"]')
+  const hexInput = modal.querySelector('.appearance-custom input[type="text"]')
+  const updateCustomColor = value => {
+    appearance.customColor = value.toUpperCase()
+    appearance.accent = 'custom'
+    picker.value = appearance.customColor
+    saveAppearance()
+    updateAccentButtons()
+  }
+  picker.addEventListener('input',() => {
+    hexInput.value = picker.value.toUpperCase()
+    hexInput.removeAttribute('aria-invalid')
+    updateCustomColor(picker.value)
+  })
+  hexInput.addEventListener('input',() => {
+    const value = hexInput.value.startsWith('#') ? hexInput.value : '#' + hexInput.value
+    const valid = hexColor(value)
+    hexInput.setAttribute('aria-invalid',String(!valid))
+    if (valid) updateCustomColor(value)
+  })
+  hexInput.addEventListener('blur',() => {
+    hexInput.value = appearance.customColor
+    hexInput.removeAttribute('aria-invalid')
+  })
+  const selectAccent = event => {
+    const button = event.target.closest('[data-theme-accent]')
+    if (!button) return
+    appearance.accent = button.dataset.themeAccent
+    saveAppearance()
+    updateAccentButtons()
+  }
+  swatches.onclick = selectAccent
+  modal.querySelector('.appearance-custom').onclick = selectAccent
+  for (const key of ['mode','palette']) {
+    const buttons = modal.querySelectorAll(`[data-theme-${key}]`)
+    buttons.forEach(button => {
+      button.onclick = () => {
+        appearance[key] = button.getAttribute(`data-theme-${key}`)
+        if (key === 'palette') appearance.accent = normalizedAccent()
+        saveAppearance()
+        if (key === 'palette') updateSwatches()
+        buttons.forEach(option => option.setAttribute('aria-pressed',String(option === button)))
+      }
+    })
+  }
+  modal.addEventListener('close',() => {
+    if (palette !== appearance.palette) animateIdearioLogo(previousColors)
+  }, { once:true })
+  modal.querySelector('[data-appearance-done]').onclick = () => modal.close()
+}
+
+applyAppearance()
+systemTheme.addEventListener('change',() => { if (appearance.mode === 'system') applyAppearance() })
+
+const statuses = [
+  ['todo', 'Por hacer'], ['doing', 'En progreso'], ['review', 'En revisión'], ['done', 'Completadas']
+]
+const types = { text: 'Párrafo', heading: 'Encabezado', image: 'Imagen', check: 'Casilla de tarea', table: 'Base de datos' }
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+const id = () => crypto.randomUUID()
+const nameBy = (items, key) => items.find(item => item.id === key)
+let state
+const normalizeRoute = value => value === 'tasks' ? 'brands' : value.replace(/^tasks\/brand\//,'brands/')
+const monthPattern = /^[0-9]{4}-(0[1-9]|1[0-2])$/
+function workspaceLocation() {
+  const [path,query] = location.hash.slice(1).split('?')
+  const next = normalizeRoute(path || 'home')
+  const month = new URLSearchParams(query).get('mes')
+  return { next, month: next.startsWith('brands/') && (monthPattern.test(month) || month === 'all' || month === 'undated') ? month : '' }
+}
+let route = workspaceLocation().next
+let brandsMenuOpen = route === 'brands' || route.startsWith('brands/')
+const expandedBrandMenus = new Map()
+let summaryFilter = 'all'
+let renderedDay
+let calendarRenderedDay
+let calendarUndatedOpen = false
+let selectedMonth = workspaceLocation().month || sessionStorage.getItem('nexo-month') || ''
+function chooseMonth(month) {
+  selectedMonth = month
+  sessionStorage.setItem('nexo-month',month)
+}
+let personFilter = ''
+let projectFilter = ''
+let mobileMenu = false
+const mobileLayout = matchMedia('(max-width: 700px)')
+let sidebarCollapsed = false
+try {
+  // En tablet el menú empieza plegado (franja de iconos) para dejar más espacio; el botón lo despliega.
+  const savedSidebar = localStorage.getItem('nexo-sidebar')
+  sidebarCollapsed = savedSidebar ? savedSidebar === 'compact' : matchMedia('(max-width: 1100px)').matches
+} catch {}
+function syncSidebar() {
+  // En el celular la barra lateral queda como una franja de iconos; al abrir el menú se muestra completa.
+  const phone = !desktopView && mobileLayout.matches
+  const compact = phone ? !mobileMenu : sidebarCollapsed
+  document.documentElement.classList.toggle('sidebar-compact',compact)
+  const toggle = app.querySelector('[data-action="sidebar-toggle"]')
+  if (toggle) {
+    const label = compact ? 'Expandir menú' : 'Plegar menú'
+    toggle.setAttribute('aria-expanded',String(!compact))
+    toggle.setAttribute('aria-label',label)
+    toggle.title = label
+  }
+}
+mobileLayout.addEventListener('change',syncSidebar)
+let saving = false
+let toastTimer
+
+function notify(message) {
+  toast.textContent = message
+  toast.hidden = false
+  animateEntrance(toast,{ y:8,scale:1,duration:220 })
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => { toast.hidden = true }, 3500)
+}
+
+async function refresh() {
+  lastRefresh = Date.now()
+  const response = await fetch('/api/workspace')
+  if (response.status === 403 && loginEnabled()) {
+    location.assign('/')
+    return
+  }
+  if (!response.ok) throw Error()
+  const latest = await response.json()
+  if (inlineEdit) return
+  if ((state?.revision ?? -1) < latest.revision && !saving) {
+    state = latest
+    render()
+  } else if (!saving && ((['home','brands'].includes(route) && renderedDay !== localDay()) ||
+    (['calendar','timeline'].includes(route) && calendarRenderedDay !== calendarToday()))) {
+    render()
+  }
+}
+
+async function change(update) {
+  if (saving) return false
+  const savedRoute = route
+  saving = true
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const draft = structuredClone(state)
+      update(draft)
+      const response = await fetch('/api/workspace', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft)
+      })
+      if (response.status === 409) {
+        state = await response.json()
+        continue
+      }
+      if (!response.ok) throw Error()
+      const doneBefore = state.tasks.filter(task => task.status === 'done').length
+      const tasksBefore = state.tasks.length
+      state = await response.json()
+      render()
+      const doneAfter = state.tasks.filter(task => task.status === 'done').length
+      if (doneAfter > doneBefore) reactAssistant('celebrate')
+      else if (state.tasks.length > tasksBefore) reactAssistant('reply')
+      if (route === savedRoute) animateEntrance(app.querySelector('.content'),{ y:4,scale:1,opacity:.82,duration:180 })
+      return true
+    }
+    throw Error()
+  } catch {
+    notify('No se pudo guardar el cambio. Inténtalo de nuevo.')
+    return false
+  } finally {
+    saving = false
+  }
+}
+
+// Orden de las secciones: decide si la pantalla nueva entra desde la derecha o desde la izquierda.
+const routeOrder = ['home','brands','calendar','timeline','projects','people']
+function routePosition(value) {
+  const base = value.startsWith('brands/') ? 'brands' : value
+  const index = routeOrder.indexOf(base)
+  if (index >= 0) return index
+  const page = state?.pages.findIndex(item => 'page/' + item.id === value) ?? -1
+  return routeOrder.length + Math.max(page,0)
+}
+// Entrada de pantalla: desliza el contenido según la dirección y muestra en cascada los bloques visibles.
+function animateNavigation(from, to) {
+  const content = app.querySelector('.content')
+  if (!content || reducedMotion.matches || typeof content.animate !== 'function') return
+  const direction = routePosition(to) >= routePosition(from) ? 1 : -1
+  const easing = 'cubic-bezier(.2,.8,.2,1)'
+  content.animate([{ transform:`translateX(${direction * 16}px)` },{ transform:'none' }],{ duration:280,easing })
+  const limit = innerHeight
+  const blocks = []
+  for (const element of content.children) {
+    const box = element.getBoundingClientRect()
+    if (box.top > limit || blocks.length >= 12) break
+    if (box.height > limit * .6 && element.children.length > 1) {
+      for (const child of element.children) {
+        const inner = child.getBoundingClientRect()
+        if (inner.height && inner.top < limit && blocks.length < 12) blocks.push(child)
+      }
+    } else if (box.height) blocks.push(element)
+  }
+  blocks.forEach((element,index) => element.animate(
+    [{ opacity:0,transform:'translateY(12px) scale(.985)' },{ opacity:1,transform:'none' }],
+    { duration:260,delay:index * 30,easing,fill:'backwards' }
+  ))
+}
+
+function go(next, { showSidebar = false, month } = {}) {
+  const navigated = route !== next
+  const previousRoute = route
+  route = next
+  if (month) chooseMonth(month)
+  if (next === 'brands' || next.startsWith('brands/')) brandsMenuOpen = true
+  const brand = currentBrand()
+  if (brand) expandedBrandMenus.set(brand.key,true)
+  mobileMenu = showSidebar
+  projectFilter = ''
+  personFilter = ''
+  brandSearch = ''
+  brandStatusFilter = ''
+  location.hash = brand ? brandAddress(brand.key,brandMonth()) : next
+  render()
+  window.scrollTo(0, 0)
+  requestAnimationFrame(() => {
+    if (route !== next) return
+    if (navigated) {
+      animateNavigation(previousRoute,next)
+      if (assistantMotion === 'idle') reactAssistant('hop')
+    }
+    app.querySelectorAll('.nav.active,.mobile-nav [aria-current="page"]').forEach(item => item.classList.add('nav-flash'))
+  })
+}
+window.addEventListener('hashchange', () => {
+  if (!state || workspaceSession.role !== 'team') return
+  const { next,month } = workspaceLocation()
+  if (next !== route || (month && brandMonth() !== month)) go(next,{ month })
+})
+const findPage = (data = state) => nameBy(data.pages, route.startsWith('page/') ? route.slice(5) : '')
+const initials = name => name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()
+const avatar = (person, small = false) => person
+  ? `<span class="avatar ${esc(person.color)} ${small ? 'small' : ''}" title="${esc(person.name)}">${esc(initials(person.name))}</span>` : ''
+const iconShapes = {
+  house:'<path d="m3 11 9-8 9 8M5.5 9v10a1 1 0 0 0 1 1H10v-5h4v5h3.5a1 1 0 0 0 1-1V9"/>',
+  home:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+  brands:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/>',
+  month:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M3 15h18M11 10v10"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  dots:'<path d="M5 12h.1m6.9 0h.1m6.9 0h.1"/>',
+  duplicate:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  trash:'<path d="M3 6h18M9 6V4h6v2M6 6l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M10 10v6m4-6v6"/>',
+  link:'<path d="m10 13 4-4m-6 6-1 1a3 3 0 0 1-4-4l4-4a3 3 0 0 1 4 0m2 6a3 3 0 0 0 4 0l4-4a3 3 0 0 0-4-4l-1 1"/>',
+  external:'<path d="M13 4h7v7m0-7-9 9m7 0v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/>',
+  timeline:'<path d="M4 3v18"/><rect x="7" y="4" width="9" height="4" rx="2"/><rect x="9" y="10" width="12" height="4" rx="2"/><rect x="7" y="16" width="9" height="4" rx="2"/>',
+  projects:'<rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1M3 13h18m-11 0v2h4v-2"/>',
+  people:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 5a3 3 0 0 1 0 6m5 9v-2a4 4 0 0 0-3-4"/>',
+  page:'<rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6m-6 4h6m-6 4h4"/>',
+  search:'<circle cx="10.7" cy="10.7" r="6.1"/><path d="m15.3 15.3 4.2 4.2"/>',
+  menu:'<rect x="3" y="5" width="18" height="5" rx="2.5"/><rect x="3" y="14" width="18" height="5" rx="2.5"/><path d="M8 7.5h.1m7.9 9h.1"/>',
+  edit:'<path d="m14.5 5.5 4 4M5 19l4.5-1 10-10a2.8 2.8 0 1 0-4-4l-10 10z"/>',
+  palette:'<path d="M12 3a9 9 0 0 0 0 18h1a1.7 1.7 0 0 0 1.2-2.9 1.6 1.6 0 0 1 1.2-2.7H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3Z"/><path d="M7.5 11h.1M10 7.5h.1m4 0h.1m3 3h.1"/>',
+  image:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.3"/><path d="m4 17 5-4 3 3 4-5 4 5"/>',
+  label:'<path d="M4 5h7l9 9-6 6-9-9z"/><path d="M8 8h.1"/>',
+  appearance:'<path d="M3 7h6m4 0h8M3 17h10m4 0h4"/><circle cx="11" cy="7" r="2"/><circle cx="15" cy="17" r="2"/>',
+  add:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8m-4-4h8"/>',
+  close:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="m9 9 6 6m0-6-6 6"/>',
+  left:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="m13.5 8-4 4 4 4"/>',
+  right:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="m10.5 8 4 4-4 4"/>',
+  more:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 12h.1m3.9 0h.1m3.9 0h.1"/>',
+  bell:'<path d="M9.5 20a2.5 2.5 0 0 0 5 0m-9-3h13l-1.5-2.5V10a5 5 0 0 0-10 0v4.5z"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  progress:'<path d="M12 3a9 9 0 1 0 9 9h-9Z"/><path d="M16 3.9a9 9 0 0 1 4.1 4.1"/>',
+  review:'<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/>',
+  check:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="m8 12 2.5 2.5L16 9"/>',
+  alert:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v5m0 3h.1"/>',
+  chevron:'<path d="m10 6 6 6-6 6"/>',
+  up:'<path d="M12 20V4m-6 6 6-6 6 6"/>',
+  down:'<path d="M12 4v16m-6-6 6 6 6-6"/>',
+  drag:'<path d="M9 5h.1m5.9 0h.1M9 12h.1m5.9 0h.1M9 19h.1m5.9 0h.1"/>'
+}
+const menuIcon = name => `<span class="ico menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false">${iconShapes[name]}</svg></span>`
+const nav = (key, label, action = 'nav') => {
+  const icon = key.startsWith('brands/') ? 'brands' : key.startsWith('page/') ? 'page' : key
+  return `<button class="nav ${route === key ? 'active' : ''}" data-action="${action}" data-id="${esc(key)}" aria-label="${esc(label)}" title="${esc(label)}" ${route === key ? 'aria-current="page"' : ''}>${menuIcon(icon)}<span>${esc(label)}</span></button>`
+}
+const options = (items, selected) => items.map(([value, label]) => `<option value="${esc(value)}" ${value === selected ? 'selected' : ''}>${esc(label)}</option>`).join('')
+const entities = (items, empty) => [['', empty], ...items.map(item => [item.id, item.name])]
+const dateLabelFormat = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' })
+const dateLabel = value => value ? dateLabelFormat.format(new Date(value + 'T12:00:00')) : 'Sin fecha'
+
+let sidebarProfile = { name:'', role:'', photo:'' }
+try {
+  const saved = JSON.parse(localStorage.getItem('nexo-profile'))
+  if (typeof saved?.name === 'string') sidebarProfile.name = saved.name.slice(0,80)
+  if (typeof saved?.role === 'string') sidebarProfile.role = saved.role.slice(0,80)
+  if (typeof saved?.photo === 'string') sidebarProfile.photo = saved.photo
+} catch {
+  // The profile can still be edited for this session.
+}
+
+// Integrante del Equipo que corresponde a la cuenta con la que se inició sesión.
+const plainText = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
+function myPerson() {
+  const email = plainText(workspaceSession.user?.email)
+  return email && state ? state.people.find(person => plainText(person.email) === email) : undefined
+}
+function myProfile() {
+  const person = myPerson()
+  return person ? { name:person.name,role:person.role || '',photo:person.photo || '' } : sidebarProfile
+}
+
+function profileCard() {
+  const { name,role,photo } = myProfile()
+  const image = workspaceImage(photo)
+  const letters = esc(initials(name || 'Mi perfil'))
+  return `<button class="sidebar-profile-shortcut" data-action="edit-profile" type="button" aria-label="Editar perfil" title="Editar perfil">
+    ${image ? `<img src="${esc(image)}" alt="">` : letters}
+  </button>
+  <section class="menu-profile" aria-label="Mi perfil">
+    ${image ? `<img class="menu-profile-image" src="${esc(image)}" alt="">` : `<span class="menu-profile-initials" aria-hidden="true">${letters}</span>`}
+    <div class="menu-profile-meta">
+      <strong>${esc(name || 'Mi perfil')}</strong>${role ? `<small>${esc(role)}</small>` : ''}
+      <button class="btn menu-profile-edit" data-action="edit-profile" type="button" aria-label="Editar perfil">${menuIcon('edit')} Editar</button>
+    </div>
+  </section>`
+}
+
+function editProfile() {
+  const person = myPerson()
+  const { name,role,photo } = myProfile()
+  const form = editForm('Editar perfil',
+    field('Nombre','name',name,'required maxlength="80"') +
+    field('Cargo','role',role,'maxlength="80"') +
+    '<label>Foto de perfil <input type="file" accept="image/*" data-profile-photo></label>' +
+    (photo ? '<label class="check profile-remove-photo"><input name="removePhoto" type="checkbox" value="yes"> Quitar foto actual</label>' : '') +
+    pushSettings() +
+    '<p class="profile-message" role="status"></p>',
+    async (values,form) => {
+      const message = form.querySelector('.profile-message')
+      const photoFile = form.querySelector('[data-profile-photo]').files[0]
+      let nextPhoto = values.removePhoto ? '' : photo
+      try {
+        if (photoFile) nextPhoto = await cropWorkspaceImage(photoFile,person ? null : .8,person ? 480 : 320)
+      } catch {
+        message.textContent = 'Elige una imagen compatible de hasta 20 MB.'
+        return false
+      }
+      if (person) {
+        // Con sesión iniciada, el perfil es la tarjeta del Equipo: el cambio se ve en todos los dispositivos.
+        const saved = await change(data => {
+          const target = nameBy(data.people,person.id)
+          if (!target) throw Error('Integrante eliminado')
+          target.name = values.name
+          target.role = values.role
+          if (nextPhoto !== photo) {
+            target.photo = nextPhoto
+            target.photoFrame = null
+          }
+        })
+        if (saved) notify('Perfil actualizado.')
+        return saved
+      }
+      const next = { name:values.name,role:values.role,photo:nextPhoto }
+      try { localStorage.setItem('nexo-profile',JSON.stringify(next)) }
+      catch {
+        message.textContent = 'No se pudo guardar el perfil en este navegador.'
+        return false
+      }
+      sidebarProfile = next
+      render()
+      const profileButton = document.documentElement.classList.contains('sidebar-compact')
+        ? '.sidebar-profile-shortcut' : '.menu-profile-edit'
+      app.querySelector(profileButton)?.focus({ preventScroll:true })
+      notify('Perfil actualizado.')
+      return true
+    }, null,'Guardar perfil')
+  const photoInput = form.querySelector('[data-profile-photo]')
+  photoInput.addEventListener('change', () => {
+    if (photoInput.files.length && form.elements.removePhoto) form.elements.removePhoto.checked = false
+  })
+  setupPushSettings(form)
+}
+
+// Notificaciones push (app instalada desde Chrome/Safari/Edge).
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !window.IDEARIO_PREVIEW
+const appleDevice = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+const installedApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
+
+// Instalar la app en el dispositivo (Android, iPhone/iPad, Windows y Mac) conectada al servidor del equipo.
+let installPrompt = null
+const devicePlatform = () => appleDevice() ? 'ios' : /Android/i.test(navigator.userAgent) ? 'android'
+  : /Mac/i.test(navigator.platform || navigator.userAgent) ? 'mac' : 'windows'
+const installOffered = () => !window.IDEARIO_PREVIEW && !installedApp()
+window.addEventListener('beforeinstallprompt',event => {
+  event.preventDefault()
+  installPrompt = event
+})
+window.addEventListener('appinstalled',() => {
+  installPrompt = null
+  if (modal.open && modal.querySelector('.install-guide')) modal.close()
+  notify('Ideario App quedó instalada. Ábrela desde su ícono y activa las notificaciones en Editar perfil.')
+  if (state && !inlineEdit && !modal.open && !dragging) render()
+})
+const installSteps = {
+  android:['Android','Abre esta dirección en <strong>Chrome</strong>.','Toca el menú <strong>⋮</strong> (arriba a la derecha).','Elige <strong>Instalar app</strong> o <strong>Agregar a la pantalla principal</strong> y confirma.','Abre <strong>Ideario App</strong> desde su ícono.'],
+  ios:['iPhone y iPad','Abre esta dirección en <strong>Safari</strong>.','Toca el botón <strong>Compartir</strong> (el cuadro con la flecha hacia arriba).','Elige <strong>Agregar a pantalla de inicio</strong> y luego <strong>Agregar</strong>.','Abre <strong>Ideario App</strong> desde su ícono. Desde ahí se pueden activar las notificaciones.'],
+  windows:['Windows','Abre esta dirección en <strong>Microsoft Edge</strong> o <strong>Google Chrome</strong>.','En Edge: menú <strong>⋯</strong> → <strong>Aplicaciones</strong> → <strong>Instalar este sitio como aplicación</strong>. En Chrome: toca el ícono de instalar en la barra de direcciones o menú <strong>⋮</strong> → <strong>Transmitir, guardar y compartir</strong> → <strong>Instalar página como app</strong>.','Confirma con <strong>Instalar</strong>. Queda en el menú Inicio y puedes anclarla a la barra de tareas.'],
+  mac:['Mac','Abre esta dirección en <strong>Safari</strong>, <strong>Chrome</strong> o <strong>Edge</strong>.','En Safari: menú <strong>Archivo</strong> → <strong>Agregar al Dock</strong>. En Chrome: ícono de instalar en la barra de direcciones o menú <strong>⋮</strong> → <strong>Transmitir, guardar y compartir</strong> → <strong>Instalar página como app</strong>.','Confirma. Queda en el Dock y en la carpeta Aplicaciones.']
+}
+async function installApp() {
+  const current = devicePlatform()
+  const downloads = [
+    ['android','Android','/descargas/Ideario-App.apk','Descargar APK para Android','Abre el archivo descargado y toca <strong>Instalar</strong>. Si el teléfono lo pide, permite instalar apps de esta fuente.'],
+    ['windows','Windows','/descargas/Ideario-Windows.zip','Descargar instalador para Windows','Abre el ZIP descargado, abre <strong>Ideario-App-Setup.exe</strong>, pulsa <strong>Siguiente</strong>, pega la dirección del equipo y pulsa <strong>Instalar</strong>. Si Windows muestra un aviso azul, pulsa <strong>Más información → Ejecutar de todas formas</strong>.']
+  ].sort((a,b) => (b[0] === current) - (a[0] === current))
+  const order = ['ios','mac',...['android','windows']].filter(key => key in installSteps)
+  const guide = key => {
+    const [name,...steps] = installSteps[key]
+    return `<details class="install-guide-item" ${key === current && ['ios','mac'].includes(key) ? 'open' : ''}><summary>${esc(name)}${key === current ? ' <small>(este dispositivo)</small>' : ''}</summary><ol>${steps.map(step => `<li>${step}</li>`).join('')}</ol></details>`
+  }
+  openDialog('Instalar Ideario App',`<div class="install-guide">
+    <p>La app instalada queda <strong>conectada al equipo</strong>: los mismos datos, inicio con Google, cambios en vivo y notificaciones.</p>
+    <p class="install-address">Dirección del equipo (la pide la app la primera vez):<br><code>${esc(location.origin)}</code> <button class="btn" type="button" data-copy-address>Copiar</button></p>
+    ${downloads.map(([key,name,href,label,help]) => `<div class="install-download">
+      <a class="btn ${key === current || !['android','windows'].includes(current) ? 'primary' : ''}" href="${href}" download>${menuIcon('down')}<span>${esc(label)}</span></a>
+      <small>${help}</small>
+    </div>`).join('')}
+    ${installPrompt ? '<button class="btn" type="button" data-browser-install>Instalar desde este navegador</button>' : ''}
+    <p class="install-note">iPhone, iPad o Mac: no usan archivo, se instalan desde el navegador.</p>
+    ${order.filter(key => ['ios','mac'].includes(key)).map(guide).join('')}
+    <p class="install-note">Después de instalarla, entra con Google y activa los avisos en <strong>Editar perfil → Notificaciones</strong>.</p>
+  </div>`,'down')
+  modal.querySelector('[data-copy-address]').onclick = async event => {
+    try {
+      await navigator.clipboard.writeText(location.origin)
+      event.target.textContent = 'Copiada'
+    } catch { notify('No se pudo copiar. Copia la dirección manualmente.') }
+  }
+  const browserInstall = modal.querySelector('[data-browser-install]')
+  if (browserInstall) browserInstall.onclick = async () => {
+    const prompt = installPrompt
+    installPrompt = null
+    browserInstall.remove()
+    try { await prompt?.prompt() } catch {}
+  }
+}
+function pushSettings() {
+  if (!workspaceSession.user?.email) return ''
+  return `<section class="profile-notifications" data-push-settings>
+    <strong>Notificaciones</strong>
+    <p data-push-status>Revisando este dispositivo…</p>
+    <div class="profile-notification-actions">
+      <button class="btn" type="button" data-push-enable hidden>Activar en este dispositivo</button>
+      <button class="btn" type="button" data-push-test hidden>Enviar prueba</button>
+    </div>
+  </section>`
+}
+function pushKeyBytes(key) {
+  const base64 = (key + '='.repeat((4 - key.length % 4) % 4)).replace(/-/g,'+').replace(/_/g,'/')
+  return Uint8Array.from(atob(base64),char => char.charCodeAt(0))
+}
+async function subscribePush() {
+  const registration = await navigator.serviceWorker.ready
+  const { publicKey } = await accessRequest('/api/push/key')
+  const key = pushKeyBytes(publicKey)
+  let subscription = await registration.pushManager.getSubscription()
+  const current = subscription?.options?.applicationServerKey
+  if (subscription && current && btoa(String.fromCharCode(...new Uint8Array(current))) !== btoa(String.fromCharCode(...key))) {
+    await subscription.unsubscribe()
+    subscription = null
+  }
+  subscription ??= await registration.pushManager.subscribe({ userVisibleOnly:true,applicationServerKey:key })
+  await accessRequest('/api/push/subscribe','POST',{ subscription:subscription.toJSON() })
+}
+function setupPushSettings(form) {
+  const section = form.querySelector('[data-push-settings]')
+  if (!section) return
+  const status = section.querySelector('[data-push-status]')
+  const enable = section.querySelector('[data-push-enable]')
+  const test = section.querySelector('[data-push-test]')
+  async function update() {
+    enable.hidden = test.hidden = true
+    if (!pushSupported()) {
+      status.textContent = appleDevice() && !installedApp()
+        ? 'En iPhone o iPad primero añade Ideario a la pantalla de inicio (Compartir → Añadir a pantalla de inicio) y ábrela desde ese icono.'
+        : 'Este navegador no admite notificaciones.'
+      return
+    }
+    if (Notification.permission === 'denied') {
+      status.textContent = 'Las notificaciones están bloqueadas para Ideario. Permítelas en los ajustes del navegador o del teléfono.'
+      return
+    }
+    const registration = await navigator.serviceWorker.ready
+    const active = Notification.permission === 'granted' && await registration.pushManager.getSubscription()
+    status.textContent = active
+      ? 'Activas en este dispositivo: te avisaremos de menciones, tareas y fechas importantes.'
+      : 'Recibe avisos de menciones, tareas completadas o vencidas, cambios y el resumen semanal.'
+    enable.hidden = Boolean(active)
+    test.hidden = !active
+  }
+  enable.addEventListener('click', async () => {
+    enable.disabled = true
+    try {
+      if (await Notification.requestPermission() !== 'granted') throw Object.assign(Error('No se concedió el permiso de notificaciones.'),{ spanish:true })
+      await subscribePush()
+      notify('Notificaciones activadas en este dispositivo.')
+    } catch (error) {
+      status.textContent = error.spanish ? error.message : 'No se pudieron activar las notificaciones en este dispositivo. Revisa que el navegador las permita e inténtalo de nuevo.'
+      enable.disabled = false
+      return
+    }
+    enable.disabled = false
+    update().catch(() => {})
+  })
+  test.addEventListener('click', async () => {
+    test.disabled = true
+    try {
+      const { sent } = await accessRequest('/api/push/test','POST',{})
+      status.textContent = sent ? 'Prueba enviada. Debería llegar en unos segundos.' : 'No hay dispositivos activos para tu cuenta.'
+    } catch (error) {
+      status.textContent = error.message
+    }
+    test.disabled = false
+  })
+  update().catch(() => { status.textContent = 'No se pudo revisar el estado de las notificaciones.' })
+}
+
+// Al iniciar sesión con Google: enlaza la cuenta con su integrante del Equipo y actualiza la foto.
+async function linkTeamProfile() {
+  const user = workspaceSession.user
+  if (!user?.email || !state) return
+  let person = myPerson()
+  if (!person && workspaceSession.mode === 'google') {
+    const name = plainText(user.name)
+    const first = name.split(/\s+/)[0]
+    const unlinked = state.people.filter(entry => !entry.email)
+    person = unlinked.find(entry => plainText(entry.name) === name) ||
+      (first && unlinked.filter(entry => plainText(entry.name).split(/\s+/)[0] === first).length === 1
+        ? unlinked.find(entry => plainText(entry.name).split(/\s+/)[0] === first) : undefined)
+    const personId = person?.id || id()
+    const created = !person
+    if (!await change(data => {
+      const target = nameBy(data.people,personId)
+      if (target) target.email = user.email
+      else if (created) data.people.push({ id:personId,name:user.name || user.email,color:'lavender',email:user.email })
+      else throw Error('Integrante eliminado')
+    })) return
+    person = myPerson()
+  }
+  if (!person || !user.photo || person.googlePhoto === user.photo) return
+  const response = await fetch('/api/profile-photo',{ cache:'no-store' })
+  if (!response.ok) return
+  const photo = await cropWorkspaceImage(await response.blob(),null,480)
+  await change(data => {
+    const target = nameBy(data.people,person.id)
+    if (!target) return
+    target.photo = photo
+    target.photoFrame = null
+    target.googlePhoto = user.photo
+  })
+}
+
+// Sincronización en vivo: el servidor avisa cada cambio y la app lo trae al instante.
+let liveSync = false
+let liveRevision = -1
+let lastRefresh = 0
+function startLiveSync() {
+  if (window.IDEARIO_PREVIEW || typeof EventSource !== 'function') return
+  try {
+    const source = new EventSource('/api/events')
+    source.addEventListener('revision', event => {
+      liveSync = true
+      liveRevision = Number(event.data)
+      if (liveRevision > (state?.revision ?? -1) && !saving && !modal.open && !dragging && !inlineEdit) refresh().catch(() => {})
+    })
+    source.addEventListener('error', () => { liveSync = false })
+    source.addEventListener('activity', () => loadClientActivity(true))
+    source.addEventListener('comments', () => liveComments?.())
+  } catch {}
+}
+
+function mobileNavigation() {
+  const active = route.startsWith('brands/') ? 'brands' : route
+  const items = [['home','Inicio','house'],['brands','Marcas','brands'],['calendar','Calendario','calendar'],['timeline','Cronograma','clock']]
+  const more = !items.some(([key]) => key === active)
+  return `<nav class="mobile-nav" aria-label="Navegación móvil">
+    ${items.map(([key,label,icon]) => `<button type="button" data-action="nav" data-id="${key}" aria-label="${label}" title="${label}"
+      ${active === key ? 'aria-current="page"' : ''}><span class="mobile-nav-item">${menuIcon(icon)}<span class="mobile-nav-label">${label}</span></span></button>`).join('')}
+    <button type="button" data-action="menu" aria-label="Más" title="Más" aria-controls="workspace-sidebar"
+      aria-expanded="${mobileMenu}" ${more ? 'aria-current="true"' : ''}>
+      <span class="mobile-nav-item">${menuIcon('menu')}<span class="mobile-nav-label">Más</span></span>
+    </button>
+  </nav>`
+}
+
+function brandNavigation(activeBrand) {
+  const entries = [...brandEntries()].sort(([,a],[,b]) => a.localeCompare(b,'es'))
+  if (showUnbranded(entries)) entries.push(['','Sin marca'])
+  return `<div class="sidebar-brands">
+    <div class="sidebar-brands-head">
+      ${nav('brands','Marcas')}
+      ${brandRowAction('plus','new-sidebar-brand','', 'Añadir marca')}
+      <button type="button" class="sidebar-brands-toggle" data-action="toggle-brand-menu" aria-label="Lista de marcas" aria-expanded="${brandsMenuOpen}" aria-controls="sidebar-brand-list">${menuIcon('chevron')}</button>
+    </div>
+    <ul id="sidebar-brand-list" class="sidebar-brand-list" ${brandsMenuOpen ? '' : 'hidden'}>
+      ${brandsMenuOpen ? entries.map(([key,name],index) => {
+        const active = activeBrand?.key === key
+        const expanded = expandedBrandMenus.get(key) ?? active
+        const planned = tasksForBrand(state,key).map(monthOf)
+        const months = new Set([...planned,...savedBrandMonths(state,key)].filter(month => monthPattern.test(month)))
+        const undated = planned.includes('')
+        const showYear = new Set([...months].map(month => month.slice(0,4))).size > 1
+        const items = [...months].sort().map(month => {
+          const label = monthLabel(month)
+          return [month,label,showYear ? label.replace(' de ',' ') : label.split(' de ')[0]]
+        })
+        if (undated) items.push(['undated','Sin mes','Sin mes'])
+        return `<li>
+          <div class="sidebar-brand-row sidebar-brand-heading">
+            <button type="button" class="sidebar-brand-name" data-action="toggle-brand-months" data-id="${esc(key)}" aria-expanded="${expanded}" aria-controls="sidebar-brand-months-${index}" title="${esc(name)}">${menuIcon('chevron')}<span>${esc(name)}</span></button>
+            ${brandRowAction('plus','add-brand-month',key,'Añadir mes a ' + name)}
+            ${brandRowAction('dots','sidebar-brand-options',JSON.stringify([key]),'Opciones de ' + name)}
+          </div>
+          <ul class="sidebar-brand-months" id="sidebar-brand-months-${index}" aria-label="${esc(name)}" ${expanded ? '' : 'hidden'}>
+            ${items.map(([month,label,shortLabel]) => {
+              const entry = JSON.stringify([key,month])
+              return `<li class="sidebar-brand-row">
+                <button type="button" class="nav sidebar-brand-month" data-action="brand-menu-month" data-id="${esc(entry)}" title="${esc(label)}" aria-label="${esc(label)}" ${active && brandMonth() === month ? 'aria-current="page"' : ''}>${menuIcon('month')}<span>${esc(shortLabel)}</span></button>
+                ${brandRowAction('plus','add-brand-month-task',entry,'Añadir tarea a ' + label)}
+                ${brandRowAction('dots','sidebar-brand-options',entry,'Opciones de ' + label)}
+              </li>`
+            }).join('')}
+          </ul>
+        </li>`
+      }).join('') : ''}
+    </ul>
+  </div>`
+}
+
+function brandRowAction(icon,action,value,label) {
+  const popup = icon === 'dots' ? 'aria-expanded="false" aria-controls="brand-options"' : ''
+  return `<button type="button" class="sidebar-brand-control" data-action="${action}" data-id="${esc(value)}" aria-label="${esc(label)}" title="${esc(label)}" ${popup}>${menuIcon(icon)}</button>`
+}
+
+function render() {
+  app.querySelector(':is(.date-popover,.brand-filter-panel):popover-open')?.hidePopover()
+  applyAppearance(route)
+  inlineEdit?.cleanup?.()
+  inlineEdit = null
+  document.body.classList.toggle('home-view', route === 'home')
+  const page = findPage()
+  const brand = currentBrand()
+  const sidebarScroll = app.querySelector('.sidebar-body')?.scrollTop
+  const title = brand?.name || page?.title || ({ home: 'Resumen', brands: 'Marcas', calendar: 'Calendario', timeline: 'Cronograma', projects: 'Proyectos', people: 'Equipo' })[route] || 'Página'
+  const oldTimelineBoard = app.querySelector('.timeline-board-scroll')
+  const openBrands = new Set([...app.querySelectorAll('.brand-week[open]')].map(el => el.dataset.brandKey))
+  app.innerHTML = `
+    <aside id="workspace-sidebar" class="sidebar ${mobileMenu ? 'open' : ''}" aria-label="Menú del espacio de trabajo">
+      <div class="sidebar-toolbar">
+        <button class="icon-btn sidebar-toggle" type="button" data-action="sidebar-toggle" aria-controls="workspace-sidebar" aria-label="Plegar menú">${menuIcon('left')}</button>
+        <button class="icon-btn sidebar-close" type="button" data-action="menu" aria-label="Cerrar menú">${menuIcon('close')}</button>
+      </div>
+      <div class="sidebar-body">
+      ${profileCard()}
+      <button class="search" data-action="search" aria-label="Buscar" title="Buscar">${menuIcon('search')}<span>Buscar</span><kbd>Ctrl K</kbd></button>
+      <div class="section-label">ESPACIO DE TRABAJO</div>
+      ${nav('home', 'Resumen')}${brandNavigation(brand)}${nav('calendar', 'Calendario')}${nav('timeline', 'Cronograma')}${nav('projects', 'Proyectos')}${nav('people', 'Equipo')}
+      <div class="section-label page-label">PÁGINAS <button class="icon-btn" data-action="new-page" aria-label="Nueva página">${menuIcon('add')}</button></div>
+      ${state.pages.map(p => nav('page/' + p.id, p.title)).join('')}
+      <button class="nav new-page" data-action="new-page" aria-label="Nueva página" title="Nueva página">${menuIcon('add')}<span>Nueva página</span></button>
+      ${workspaceSession.user ? `<button class="nav" type="button" data-action="logout" aria-label="Cerrar sesión" title="Cerrar sesión">${menuIcon('people')}<span>Cerrar sesión</span></button>` : ''}
+      </div>
+      <div class="sidebar-foot"><span class="workspace-mark" aria-hidden="true"><svg viewBox="195 619 142 305" focusable="false"><use href="#ideario-i-cap"/></svg></span><div><strong>Mi espacio</strong><small>${state.people.length} integrantes</small></div></div>
+    </aside>
+    ${mobileMenu ? '<button class="scrim" data-action="menu" aria-label="Cerrar menú"></button>' : ''}
+    <main>
+      <header class="top">
+        <strong class="top-section" title="${esc(title)}">${esc(title)}</strong>
+        ${idearioLogo}
+        <div class="top-actions">
+          ${clientActivity.enabled ? `<button class="btn client-activity-button" type="button" data-action="client-activity" aria-label="Actividad de clientes${clientActivity.pending ? ': ' + clientActivity.pending + ' por revisar' : ''}" title="Actividad de clientes">
+            ${menuIcon('bell')}<span class="top-action-label">Clientes</span>${clientActivity.pending ? `<span class="client-activity-badge">${clientActivity.pending > 99 ? '99+' : clientActivity.pending}</span>` : ''}
+          </button>` : ''}
+          ${installOffered() ? `<button class="btn install-app-button" type="button" data-action="install-app" aria-label="Instalar app en este dispositivo" title="Instalar app en este dispositivo">
+            ${menuIcon('down')}<span class="top-action-label">Instalar app</span>
+          </button>` : ''}
+          <button class="btn appearance-button" type="button" data-action="appearance" aria-label="Apariencia" title="Apariencia">
+            ${menuIcon('appearance')}<span class="top-action-label">Apariencia</span>
+          </button>
+          <button class="btn top-team" type="button" data-action="nav" data-id="people" aria-label="Ver equipo" title="Ver equipo">
+            ${state.people.length ? `<span class="stack" aria-hidden="true">${state.people.slice(0,3).map(p => avatar(p,true)).join('')}</span>` : ''}
+            ${menuIcon('people')}<span class="top-action-label">Equipo</span>
+          </button>
+        </div>
+      </header>
+      <div class="content ${route === 'calendar' ? 'calendar-content' : ''}">${route === 'calendar' ? renderCalendar() : route === 'timeline' ? renderTimeline() : brand ? renderBrandTasks(brand) : page ? renderPage(page) : route === 'projects' ? renderProjects() : route === 'people' ? renderPeople() : route === 'home' ? renderSummary(openBrands) : route === 'brands' || route.startsWith('brands/') ? renderBrands() : '<h1>Página no disponible</h1>'}</div>
+    </main>
+    <div id="brand-options" class="brand-options" popover></div>`
+  syncSidebar()
+  if (sidebarScroll) app.querySelector('.sidebar-body').scrollTop = sidebarScroll
+  const newTimelineBoard = app.querySelector('.timeline-board-scroll')
+  if (oldTimelineBoard && newTimelineBoard && oldTimelineBoard.dataset.brand === newTimelineBoard.dataset.brand) {
+    newTimelineBoard.scrollLeft = oldTimelineBoard.scrollLeft
+  }
+  renderAssistantShell(true)
+}
+
+const metrics = [
+  ['todo', 'Pendientes', 'clock'],
+  ['doing', 'En progreso', 'progress'],
+  ['review', 'En revisión', 'review'],
+  ['done', 'Completadas', 'check'],
+  ['late', 'Vencidas', 'alert']
+]
+const statusLabel = status => statuses.find(([key]) => key === status)?.[1] || 'Sin estado'
+function localDay(date = new Date()) {
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((part, i) => String(part).padStart(i ? 2 : 4, '0')).join('-')
+}
+const isOverdue = (task, today) => task.status !== 'done' && Boolean(task.due) && task.due < today
+
+const brandKey = name => name?.trim().replace(/\s+/g,' ').normalize('NFC').toLocaleLowerCase('es') || ''
+
+const brandEntries = () => new Map(state.projects.filter(project => brandKey(project.brand))
+  .map(project => [brandKey(project.brand),project.brand.trim()]))
+const brandRoute = key => 'brands/' + encodeURIComponent(key)
+const brandAddress = (key,month) => brandRoute(key) + '?mes=' + month
+const savedBrandMonths = (data,key) => (data.brandMonths ?? []).filter(entry => entry.key === key).map(entry => entry.month)
+// "Sin marca" solo aparece cuando tiene tareas o meses guardados (o si todavía no hay marcas).
+const showUnbranded = entries => !entries.length || tasksForBrand(state,'').length > 0 || savedBrandMonths(state,'').length > 0
+function rememberBrandMonth(data,key,month) {
+  const months = data.brandMonths ??= []
+  if (!months.some(entry => entry.key === key && entry.month === month)) months.push({ key,month })
+}
+function forgetBrandMonth(data,key,month) {
+  data.brandMonths = (data.brandMonths ?? []).filter(entry => entry.key !== key || entry.month !== month)
+}
+function brandForKey(key) {
+  const name = key ? brandEntries().get(key) : 'Sin marca'
+  return name ? { key,name } : null
+}
+function currentBrand() {
+  if (route === brandRoute('')) return { key:'', name:'Sin marca' }
+  if (!route.startsWith('brands/')) return null
+  for (const [key,name] of brandEntries()) {
+    if (route === brandRoute(key)) return { key,name }
+  }
+  return null
+}
+const assigneeIds = task => task.people ?? (task.person ? [task.person] : [])
+const assignees = task => assigneeIds(task).map(id => nameBy(state.people,id)).filter(Boolean)
+const assigneeNames = task => assignees(task).map(person => person.name).join(', ') || 'Sin asignar'
+
+const calendarTodayFormat = new Intl.DateTimeFormat('sv-SE', { timeZone:'America/Bogota' })
+const calendarToday = () => calendarTodayFormat.format(new Date())
+let calendarDate = ''
+let calendarQuickDraft = {}
+let calendarFiltersOpen = false
+let calendarView = !desktopView && matchMedia('(max-width: 700px)').matches ? 'day' : 'week'
+const calendarHidden = new Set()
+const calendarKinds = [
+  ['delivery','Entregas'], ['publication','Publicaciones'], ['holiday','Festivos'], ['observance','Fechas importantes']
+]
+const calendarISO = date => date.toISOString().slice(0,10)
+const calendarObject = day => new Date(day + 'T12:00:00Z')
+function calendarShift(day, amount) {
+  const date = calendarObject(day)
+  date.setUTCDate(date.getUTCDate() + amount)
+  return calendarISO(date)
+}
+const weekStart = day => calendarShift(day,-((calendarObject(day).getUTCDay() + 6) % 7))
+const nextMonday = day => calendarShift(day,(8 - calendarObject(day).getUTCDay()) % 7)
+const calendarFormats = new Map()
+const calendarFormat = (day, options) => {
+  const key = JSON.stringify(options)
+  if (!calendarFormats.has(key)) calendarFormats.set(key,new Intl.DateTimeFormat('es-CO', { ...options, timeZone:'UTC' }))
+  return calendarFormats.get(key).format(calendarObject(day))
+}
+
+function easterSunday(year) {
+  const lunarCycle = year % 19
+  const century = Math.floor(year / 100)
+  const yearOfCentury = year % 100
+  const correction = Math.floor((century - Math.floor((century + 8) / 25) + 1) / 3)
+  const moon = (19 * lunarCycle + century - Math.floor(century / 4) - correction + 15) % 30
+  const weekday = (32 + 2 * (century % 4) + 2 * Math.floor(yearOfCentury / 4) - moon - yearOfCentury % 4) % 7
+  const adjustment = Math.floor((lunarCycle + 11 * moon + 22 * weekday) / 451)
+  const date = moon + weekday - 7 * adjustment + 114
+  return [year,Math.floor(date / 31),date % 31 + 1].map((n,i) => String(n).padStart(i ? 2 : 4,'0')).join('-')
+}
+
+function colombianDates(year) {
+  const date = value => String(year).padStart(4,'0') + '-' + value
+  const easter = easterSunday(year)
+  const fixed = [
+    ['01-01','Año Nuevo'], ['05-01','Día del Trabajo'], ['07-20','Independencia de Colombia'],
+    ['08-07','Batalla de Boyacá'], ['12-08','Inmaculada Concepción'], ['12-25','Navidad']
+  ].map(([day,title]) => [date(day),title])
+  const moved = [
+    ['01-06','Día de Reyes'], ['03-19','San José'], ['06-29','San Pedro y San Pablo'],
+    ['08-15','Asunción de la Virgen'], ['10-12','Día de la Diversidad Étnica y Cultural'],
+    ['11-01','Todos los Santos'], ['11-11','Independencia de Cartagena']
+  ].map(([day,title]) => [nextMonday(date(day)),title])
+  const religious = [
+    [-3,'Jueves Santo'], [-2,'Viernes Santo'], [43,'Ascensión del Señor'],
+    [64,'Corpus Christi'], [71,'Sagrado Corazón de Jesús']
+  ].map(([offset,title]) => [calendarShift(easter,offset),title])
+  const nthWeekday = (month, weekday, nth) => {
+    const start = date(month + '-01')
+    return calendarShift(start,(weekday - calendarObject(start).getUTCDay() + 7) % 7 + (nth-1)*7)
+  }
+  const observances = [
+    [date('03-08'),'Día Internacional de la Mujer'],
+    [calendarShift(nthWeekday('05',6,1),-7),'Día de la Niñez'],
+    [nthWeekday('05',0,2),'Día de la Madre'],
+    [date('06-05'),'Día Mundial del Medio Ambiente'],
+    [nthWeekday('09',6,3),'Día de Amor y Amistad'],
+    [date('12-07'),'Día de las Velitas']
+  ]
+  return [...fixed,...moved,...religious].map(([day,title]) => ({ day,title,kind:'holiday' }))
+    .concat(observances.map(([day,title]) => ({ day,title,kind:'observance' })))
+}
+
+function monthDays(anchor) {
+  const month = anchor.slice(0,7)
+  const first = weekStart(month + '-01')
+  const last = calendarShift(offsetMonth(month,1) + '-01',-1)
+  const days = []
+  for (let day = first; day <= calendarShift(weekStart(last),6); day = calendarShift(day,1)) days.push(day)
+  return days
+}
+
+function calendarCard(event, compact = false) {
+  const { task, kind, title, late } = event
+  const label = { delivery:late ? 'Entrega vencida' : 'Entrega', publication:'Publicación', holiday:'Festivo nacional', observance:'Fecha importante' }[kind]
+  const meta = task && (nameBy(state.projects,task.project)?.brand || nameBy(state.projects,task.project)?.name)
+  const people = task ? assignees(task) : []
+  const content = `<span class="cal-event-type">${label}</span><strong>${esc(title)}</strong>
+    ${!compact && meta ? `<small>${esc(meta)}</small>` : ''}
+    ${!compact && people.length ? `<span class="cal-avatars">${people.slice(0,3).map(person => avatar(person,true)).join('')}${people.length > 3 ? `<small>+${people.length-3}</small>` : ''}</span>` : ''}`
+  return task
+    ? `<button class="cal-event cal-${kind} ${late ? 'cal-late' : ''}" data-action="edit-task" data-id="${esc(task.id)}">${content}</button>`
+    : `<div class="cal-event cal-${kind}">${content}</div>`
+}
+
+function renderCalendar() {
+  const today = calendarToday()
+  calendarRenderedDay = today
+  const anchor = calendarDate || today
+  const month = anchor.slice(0,7)
+  const miniDays = monthDays(anchor)
+  const monday = weekStart(anchor)
+  const days = calendarView === 'month' ? miniDays : calendarView === 'day' ? [anchor]
+    : Array.from({ length:7 }, (_,i) => calendarShift(monday,i))
+  const undated = state.tasks.filter(task => task.status !== 'done' && !task.due)
+  const events = []
+  for (const task of state.tasks) {
+    if (task.due && task.status !== 'done') events.push({ day:task.due, kind:'delivery', title:task.title, task, late:isOverdue(task,today) })
+    if (task.publishOn) events.push({ day:task.publishOn, kind:'publication', title:task.title, task })
+  }
+  const years = new Set(days.concat(miniDays).map(day => Number(day.slice(0,4))))
+  for (const year of years) events.push(...colombianDates(year))
+  const visible = events.filter(event => !calendarHidden.has(event.kind))
+  const eventsByDay = new Map()
+  for (const event of visible) {
+    if (!eventsByDay.has(event.day)) eventsByDay.set(event.day,[])
+    eventsByDay.get(event.day).push(event)
+  }
+  const nextDelivery = visible.filter(event => event.kind === 'delivery' && event.day >= today)
+    .sort((a,b) => a.day.localeCompare(b.day))[0]
+  const dayLabel = day => calendarFormat(day,{ day:'numeric', month:'long', weekday:'long', year:'numeric' })
+  const weekLabel = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom']
+  return `<div class="calendar-shell">
+    <section class="calendar-board" aria-label="Agenda">
+      <div class="cal-toolbar"><div><h1>${monthLabel(month)}</h1>
+        <p>${calendarView === 'week' ? `${dateLabel(days[0])} – ${dateLabel(days.at(-1))}` : calendarView === 'day' ? dayLabel(anchor) : 'Calendario mensual'}</p></div>
+        <div class="cal-tools"><div class="toggle" aria-label="Vista de calendario">
+          ${[['month','Mes'],['week','Semana'],['day','Día']].map(([key,label]) => `<button class="${calendarView === key ? 'selected' : ''}" data-action="cal-view" data-id="${key}" aria-pressed="${calendarView === key}">${label}</button>`).join('')}
+        </div><div class="cal-nav">
+          <button class="icon-btn" data-action="cal-step" data-id="-1" aria-label="Período anterior">${menuIcon('left')}</button>
+          <button class="btn" data-action="cal-select" data-id="${today}">Hoy</button>
+          <button class="icon-btn" data-action="cal-step" data-id="1" aria-label="Período siguiente">${menuIcon('right')}</button>
+        </div><button class="btn primary cal-board-add" data-action="cal-new" data-id="${anchor}">${menuIcon('plus')} Nueva tarea</button></div>
+      </div>
+      <div class="cal-scroll" tabindex="0" role="region" aria-label="Fechas y eventos del calendario">
+        <div class="cal-grid cal-view-${calendarView}">
+          ${calendarView === 'month' ? weekLabel.map(day => `<div class="cal-month-label">${day}</div>`).join('') : ''}
+          ${days.map(day => `<section class="cal-day ${day === today ? 'cal-current' : ''} ${calendarView === 'month' && day.slice(0,7) !== month ? 'cal-outside' : ''}" aria-label="${dayLabel(day)}">
+            <div class="cal-day-head"><button data-action="cal-day" data-id="${day}" aria-label="Abrir ${dayLabel(day)}">${calendarView === 'month' ? '' : `<small>${calendarFormat(day,{ weekday:'short' })}</small>`}<strong>${Number(day.slice(8))}</strong></button><button class="icon-btn" data-action="cal-new" data-id="${day}" aria-label="Añadir tarea para ${dayLabel(day)}">${menuIcon('add')}</button></div>
+            <div class="cal-day-events">${(eventsByDay.get(day) || []).map(event => calendarCard(event,calendarView === 'month')).join('')}</div>
+          </section>`).join('')}
+        </div>
+      </div>
+    </section>
+    <aside class="calendar-aside" aria-label="Fecha y tareas">
+      <div class="cal-side-main">
+        <div class="cal-mini" aria-label="Calendario mensual">
+          <div class="cal-mini-head"><strong>${monthLabel(month)}</strong>
+            <span><button class="icon-btn" data-action="cal-mini-step" data-id="-1" aria-label="Mes anterior">${menuIcon('left')}</button><button class="icon-btn" data-action="cal-mini-step" data-id="1" aria-label="Mes siguiente">${menuIcon('right')}</button></span>
+          </div>
+          <div class="cal-mini-grid">${weekLabel.map(day => `<span>${day}</span>`).join('')}
+            ${miniDays.map(day => `<button class="${day === anchor ? 'cal-picked' : ''} ${day === today ? 'cal-today' : ''} ${day.slice(0,7) !== month ? 'cal-outside' : ''}" data-action="cal-select" data-id="${day}" aria-label="${dayLabel(day)}" aria-pressed="${day === anchor}" ${day === today ? 'aria-current="date"' : ''}>${Number(day.slice(8))}${eventsByDay.has(day) ? '<i aria-hidden="true"></i>' : ''}</button>`).join('')}
+          </div>
+        </div>
+      </div>
+      <div class="cal-side-details">
+        <details class="cal-filters" ${calendarFiltersOpen ? 'open' : ''}>
+          <summary>${menuIcon('appearance')} Mostrar en el calendario</summary>
+          <fieldset class="cal-legend" aria-label="Tipos de eventos">
+            ${calendarKinds.map(([kind,label]) => `<label><input type="checkbox" data-cal-kind="${kind}" ${calendarHidden.has(kind) ? '' : 'checked'}><span class="cal-dot cal-${kind}"></span>${label}</label>`).join('')}
+          </fieldset>
+        </details>
+        ${nextDelivery ? `<section class="cal-next"><h3>Próxima entrega</h3><p>${calendarFormat(nextDelivery.day,{ day:'numeric',month:'long' })}</p>${calendarCard(nextDelivery,true)}</section>` : ''}
+        <details class="cal-undated" ${calendarUndatedOpen ? 'open' : ''}><summary>Pendientes sin fecha de entrega <strong>${undated.length}</strong></summary>
+          ${undated.length ? undated.map(task => calendarCard({ task,title:task.title,kind:'delivery' },true)).join('') : '<p>Todas las tareas pendientes tienen fecha de entrega.</p>'}
+        </details>
+      </div>
+    </aside>
+  </div>`
+}
+
+function stepCalendar(offset, unit = calendarView) {
+  const anchor = calendarDate || calendarToday()
+  calendarDate = unit === 'month' ? shiftDate(anchor,offset) : calendarShift(anchor,offset * (unit === 'week' ? 7 : 1))
+  renderWithMotion('.cal-grid',Math.sign(offset) * 12)
+}
+
+app.addEventListener('submit',async event => {
+  const form = event.target.closest('[data-cal-quick]')
+  if (!form) return
+  event.preventDefault()
+  const { title,due,project } = Object.fromEntries(new FormData(form))
+  const name = title.trim()
+  if (!name) {
+    form.elements.title.focus()
+    notify('Escribe un nombre para la tarea.')
+    return
+  }
+  const submit = form.querySelector('[type="submit"]')
+  submit.disabled = true
+  const task = { id:id(),title:name,due,project,status:'todo',priority:'Media',people:[],person:'',description:'' }
+  const saved = await change(data => {
+    if (project && !nameBy(data.projects,project)) throw Error('El proyecto ya no está disponible.')
+    data.tasks.push(task)
+  })
+  submit.disabled = false
+  if (!saved) return
+  calendarQuickDraft = {}
+  if (route === 'calendar') {
+    calendarDate = due
+    renderWithMotion('.cal-grid')
+    app.querySelector('[data-cal-quick] input[name="title"]')?.focus({ preventScroll:true })
+  }
+  notify('Tarea creada.')
+})
+
+function renderWeeklyBrands(now, today, openBrands) {
+  const monday = new Date(now)
+  monday.setDate(now.getDate() - (now.getDay() + 6) % 7)
+  const sunday = new Date(monday)
+  sunday.setDate(monday.getDate() + 6)
+  const start = localDay(monday)
+  const end = localDay(sunday)
+  const groups = new Map()
+  const brandsByProject = new Map()
+  for (const project of state.projects) {
+    const key = brandKey(project.brand)
+    if (!groups.has(key)) groups.set(key, { name: project.brand?.trim() || 'Sin marca', tasks: [] })
+    brandsByProject.set(project.id,key)
+  }
+  for (const task of state.tasks) {
+    const inWeek = task.due >= start && task.due <= end
+    if (!inWeek && !isOverdue(task,today)) continue
+    const key = brandsByProject.get(task.project) || ''
+    if (!groups.has(key)) groups.set(key, { name: 'Sin marca', tasks: [] })
+    groups.get(key).tasks.push(task)
+  }
+  const entries = [...groups].sort(([a],[b]) => a && b ? a.localeCompare(b,'es') : Number(!a) - Number(!b))
+  return `<section class="dashboard-panel weekly-brands" aria-labelledby="weekly-title">
+    <div class="dashboard-task-head"><div><h2 id="weekly-title">Resumen semanal por marca</h2>
+      <p>${dateLabel(start)} – ${dateLabel(end)} · Entregas de la semana y tareas vencidas de semanas anteriores</p></div>
+      <button class="btn" data-action="nav" data-id="brands">Gestionar marcas</button>
+    </div>
+    ${entries.length ? entries.map(([key, group]) => {
+      const counts = Object.fromEntries(metrics.map(([id]) => [
+        id, group.tasks.filter(task => id === 'late' ? isOverdue(task,today) : task.status === id).length
+      ]))
+      const status = counts.late ? ['late','Con retraso']
+        : !group.tasks.length ? ['neutral','Sin entregas']
+        : counts.done === group.tasks.length ? ['done','Completada']
+        : counts.review ? ['review','En revisión'] : ['doing','Al día']
+      const tasks = group.tasks.sort((a,b) => a.due.localeCompare(b.due))
+      return `<details class="brand-week" data-brand-key="${esc(key)}" ${openBrands.has(key) ? 'open' : ''}>
+        <summary>
+          <span class="brand-week-name"><strong>${esc(group.name)}</strong><span class="brand-health ${status[0]}">${status[1]}</span></span>
+          <span class="brand-week-counts">${metrics.map(([id,label]) => `<span><strong>${counts[id]}</strong> ${label}</span>`).join('')}</span>
+        </summary>
+        ${tasks.length ? renderList(tasks,today) : '<p class="brand-week-empty">Esta marca no tiene entregas registradas para el período.</p>'}
+      </details>`
+    }).join('') : '<p>Añade un proyecto y asígnale una marca para empezar.</p>'}
+  </section>`
+}
+
+function renderSummary(openBrands) {
+  const now = new Date()
+  const today = localDay(now)
+  renderedDay = today
+  const tasks = state.tasks
+  const matching = Object.fromEntries(metrics.map(([key]) => [
+    key, tasks.filter(task => key === 'late' ? isOverdue(task,today) : task.status === key)
+  ]))
+  const total = tasks.length
+  const percent = total ? Math.round(matching.done.length / total * 100) : 0
+  const dates = tasks.filter(task => task.status !== 'done' && task.due)
+    .sort((a,b) => a.due.localeCompare(b.due)).slice(0,5)
+  const nextPublication = tasks.filter(task => task.publishOn && task.publishOn >= today)
+    .sort((a,b) => a.publishOn.localeCompare(b.publishOn))[0]
+  const openTasks = tasks.filter(task => task.status !== 'done')
+  const unassigned = openTasks.filter(task => !assigneeIds(task).length).length
+  const undated = openTasks.filter(task => !task.due).length
+  const filtered = matching[summaryFilter] ?? tasks
+  const date = new Intl.DateTimeFormat('es', { dateStyle: 'full' }).format(now)
+
+  return `<div class="overview">
+    ${renderAssistantHome({ date,today,total })}
+    <div class="dashboard-panels">
+      <section class="metrics" aria-label="Estadísticas de tareas">
+        ${metrics.map(([key,label,icon]) => `<button class="metric metric-${key}" data-action="summary-filter" data-id="${key}" aria-pressed="${summaryFilter === key}" aria-controls="summary-tasks">
+          ${menuIcon(icon)}<span class="metric-label">${label}</span><strong>${matching[key].length}</strong>
+          <span class="metric-arrow" aria-hidden="true">${menuIcon('chevron')}</span>
+        </button>`).join('')}
+      </section>
+      <div class="dashboard-work">
+        <section class="dashboard-panel dashboard-deadlines"><h2>Fechas límite</h2>
+          ${dates.length ? `<ul class="deadlines">${dates.map(task => {
+            const late = isOverdue(task,today)
+            return `<li><button type="button" data-action="edit-task" data-id="${esc(task.id)}">
+              <span class="deadline-icon ${late ? 'late' : ''}" aria-hidden="true">${late ? '!' : '◷'}</span>
+              <span class="deadline-task"><strong>${esc(task.title)}</strong><small>${esc(assigneeNames(task))}</small></span>
+              <span class="${late ? 'late-date' : ''}">${task.due === today ? 'Hoy' : dateLabel(task.due)}</span>
+            </button></li>`
+          }).join('')}</ul>` : '<p class="empty-deadlines">No hay tareas abiertas con fecha límite.</p>'}
+        </section>
+        ${renderWeeklyBrands(now,today,openBrands)}
+      </div>
+      <div class="dashboard-side">
+        <section class="dashboard-panel dashboard-progress"><h2>Avance general</h2>
+          <div class="progress-layout">
+            <div class="progress-ring">
+              <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+                <circle cx="50" cy="50" r="45"></circle>
+                <circle cx="50" cy="50" r="45" pathLength="100" stroke-dasharray="${percent} 100"></circle>
+              </svg>
+              <span><strong>${percent}%</strong><small>completado</small></span>
+            </div>
+            <dl class="progress-states">${metrics.slice(0,4).map(([key,label]) => `<div><dt><span class="dot ${key}" aria-hidden="true"></span><span>${label}</span></dt><dd>${matching[key].length}</dd></div>`).join('')}</dl>
+          </div>
+        </section>
+        <section class="dashboard-panel dashboard-publishing"><h2>Próxima publicación</h2>
+          ${nextPublication ? `<button class="dashboard-publish-task" type="button" data-action="edit-task" data-id="${esc(nextPublication.id)}">
+            <span class="dashboard-publish-date">${nextPublication.publishOn === today ? 'Hoy' : dateLabel(nextPublication.publishOn)}</span>
+            <strong>${esc(nextPublication.title)}</strong>
+            <small>${esc(assigneeNames(nextPublication))}</small>
+          </button>` : '<p class="dashboard-empty">No hay publicaciones programadas.</p>'}
+        </section>
+        <section class="dashboard-panel dashboard-attention"><h2>Por organizar</h2>
+          <dl class="dashboard-attention-list">
+            <div><dt>Sin responsable</dt><dd>${unassigned}</dd></div>
+            <div><dt>Sin fecha de entrega</dt><dd>${undated}</dd></div>
+          </dl>
+        </section>
+      </div>
+    </div>
+    <section class="dashboard-task-section" id="summary-tasks" aria-label="Detalle de tareas">
+      <div class="dashboard-task-head"><div><h2>Detalle de tareas</h2><p aria-live="polite">${filtered.length} ${filtered.length === 1 ? 'tarea' : 'tareas'} · ${metrics.find(([key]) => key === summaryFilter)?.[1] || 'Todas'}</p></div>
+      <div class="dashboard-task-actions"><button class="btn" data-action="summary-filter" data-id="all" aria-pressed="${summaryFilter === 'all'}">Todas</button><button class="btn" data-action="nav" data-id="brands">Ver marcas</button></div></div>
+      ${renderList(filtered,today)}
+    </section>
+  </div>`
+}
+
+const currentMonth = () => localDay().slice(0,7)
+const brandMonth = () => selectedMonth || currentMonth()
+const monthOf = task => task.planningMonth || (task.publishOn || task.due || '').slice(0,7)
+const monthNumber = month => Number(month.slice(0,4)) * 12 + Number(month.slice(5,7)) - 1
+const offsetMonth = (month, offset) => {
+  const value = monthNumber(month) + offset
+  return String(Math.floor(value / 12)).padStart(4,'0') + '-' + String(value % 12 + 1).padStart(2,'0')
+}
+const monthLabelFormat = new Intl.DateTimeFormat('es', { month:'long', year:'numeric', timeZone:'UTC' })
+const monthLabel = month => monthLabelFormat
+  .format(new Date(month + '-01T12:00:00Z'))
+function shiftDate(date, offset) {
+  if (!date) return ''
+  const month = offsetMonth(date.slice(0,7),offset)
+  const next = new Date(offsetMonth(month,1) + '-01T12:00:00Z')
+  next.setUTCDate(0)
+  const day = Math.min(Number(date.slice(8,10)),next.getUTCDate())
+  return month + '-' + String(day).padStart(2,'0')
+}
+function tasksForBrand(data, key) {
+  const projects = new Map(data.projects.map(project => [project.id,brandKey(project.brand)]))
+  return data.tasks.filter(task => (projects.get(task.project) || '') === key)
+}
+let timelineWeek = ''
+let timelineDate = ''
+let timelineMonth = ''
+let timelineView = 'board'
+let timelineBrandKey
+const timelineDays = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom']
+
+function timelineBrands() {
+  const brands = [...brandEntries()].sort(([,a],[,b]) => a.localeCompare(b,'es'))
+  if (tasksForBrand(state,'').length || !brands.length) brands.push(['','Sin marca'])
+  return brands
+}
+
+function selectedTimelineBrand(brands = timelineBrands()) {
+  const [key,name] = brands.find(([key]) => key === timelineBrandKey) ?? brands[0]
+  return { key,name }
+}
+
+function renderTimeline() {
+  const today = calendarToday()
+  calendarRenderedDay = today
+  const brands = timelineBrands()
+  const brand = selectedTimelineBrand(brands)
+  const tasks = tasksForBrand(state,brand.key)
+  const day = timelineDate || today
+  const events = new Map()
+  for (const task of tasks) {
+    for (const [date,kind] of [[task.due,'delivery'],[task.publishOn,'publication']]) {
+      if (!date) continue
+      if (!events.has(date)) events.set(date,[])
+      events.get(date).push({ task,kind })
+    }
+  }
+  return `<section class="timeline-page">
+    <div class="intro timeline-intro"><div><h1>Cronograma</h1><p>Organiza las tareas y fechas de cada marca.</p></div>
+      <div class="timeline-access-actions">
+        ${brand.key && (!loginEnabled() || workspaceSession.admin) ? '<button class="btn" type="button" data-action="brand-access">Acceso de clientes</button>' : ''}
+        <button class="btn primary" type="button" data-action="timeline-add" data-id="todo">＋ Nueva tarea</button>
+      </div>
+    </div>
+    <nav class="timeline-brands" aria-label="Marcas del cronograma">
+      ${brands.map(([key,name]) => {
+        const photo = workspaceImage(state.brandProfiles?.find(profile => profile.key === key)?.photo)
+        return `<button type="button" data-action="timeline-brand" data-id="${esc(key)}" title="${esc(name)}" aria-pressed="${key === brand.key}">
+          <span class="timeline-brand-icon" aria-hidden="true">${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(name))}</span>
+          <span>${esc(name)}</span></button>`
+      }).join('')}
+    </nav>
+    <div class="timeline-layout">
+      ${renderTimelineStats(tasks,today)}
+      ${renderTimelineBrandSummary(brand,tasks)}
+      <div class="timeline-insights">
+        ${renderTimelineActivity(events,day)}
+        ${renderTimelineAgenda(events,day)}
+      </div>
+      <aside class="timeline-side" aria-label="Calendario y entregas">
+        ${renderTimelineMiniCalendar(events,day,today)}
+        ${renderTimelineUpcoming(tasks,today)}
+      </aside>
+      <section class="timeline-workspace" aria-labelledby="timeline-workspace-title">
+        <div class="timeline-toolbar timeline-view-bar">
+          <h2 id="timeline-workspace-title">Tareas de ${esc(brand.name)}</h2>
+          <div class="toggle" aria-label="Vista del cronograma">
+            <button type="button" data-action="timeline-view" data-id="board" class="${timelineView === 'board' ? 'selected' : ''}" aria-pressed="${timelineView === 'board'}">Tablero</button>
+            <button type="button" data-action="timeline-view" data-id="week" class="${timelineView === 'week' ? 'selected' : ''}" aria-pressed="${timelineView === 'week'}">Semana</button>
+          </div>
+        </div>
+        ${timelineView === 'board' ? renderTimelineBoard(tasks,today,brand.key) : renderTimelineWeek(brand,today,tasks,events)}
+      </section>
+    </div>
+  </section>`
+}
+
+function renderTimelineStats(tasks,today) {
+  const counts = { todo:tasks.length,doing:0,review:0,done:0,late:0 }
+  for (const task of tasks) {
+    if (['doing','review','done'].includes(task.status)) counts[task.status]++
+    if (isOverdue(task,today)) counts.late++
+  }
+  return `<dl class="timeline-board-stats">${metrics.map(([stage,label,icon]) => {
+    const total = stage === 'todo'
+    return `<div class="${stage}">
+      <dt>${menuIcon(total ? 'page' : icon)}<span>${total ? 'Tareas' : label}</span></dt>
+      <dd>${counts[stage]}</dd>
+    </div>`
+  }).join('')}</dl>`
+}
+
+function renderTimelineBrandSummary(brand,tasks) {
+  const photo = workspaceImage(state.brandProfiles?.find(profile => profile.key === brand.key)?.photo)
+  const completed = tasks.filter(task => task.status === 'done').length
+  const progress = tasks.length ? Math.round(completed / tasks.length * 100) : 0
+  return `<section class="timeline-panel timeline-snapshot" aria-label="Avance de ${esc(brand.name)}">
+    <div class="timeline-snapshot-head">
+      <span class="timeline-brand-icon" aria-hidden="true">${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(brand.name))}</span>
+      <div><h2>${esc(brand.name)}</h2><p>${completed} de ${tasks.length} tareas completadas</p></div>
+      <strong>${progress}%</strong>
+    </div>
+    <progress max="100" value="${progress}" aria-label="Porcentaje de tareas completadas">${progress}%</progress>
+  </section>`
+}
+
+function renderTimelineActivity(events,day) {
+  const start = weekStart(day)
+  const days = timelineDays.map((label,index) => {
+    const date = calendarShift(start,index)
+    return { label,date,count:events.get(date)?.length || 0 }
+  })
+  const maximum = Math.max(1,...days.map(item => item.count))
+  return `<section class="timeline-panel" aria-labelledby="timeline-activity-title">
+    <header class="timeline-panel-heading"><div><h2 id="timeline-activity-title">Actividad semanal</h2><p>Entregas y publicaciones</p></div>
+      <span class="timeline-week-chip">${dateLabel(start)} – ${dateLabel(days.at(-1).date)}</span></header>
+    <div class="timeline-activity-chart">
+      ${days.map(({ label,date,count }) => `<button type="button" class="timeline-chart-day" data-action="timeline-select-day" data-id="${date}"
+        aria-pressed="${day === date}" aria-label="${calendarFormat(date,{ dateStyle:'full' })}, ${count} ${count === 1 ? 'actividad' : 'actividades'}">
+        <span class="timeline-chart-count">${count}</span><span class="timeline-chart-track" aria-hidden="true">
+          <span style="--bar-size:${count / maximum * 100}%"></span>
+        </span><span>${label}</span>
+      </button>`).join('')}
+    </div>
+  </section>`
+}
+
+function renderTimelineAgenda(events,day) {
+  const items = events.get(day) ?? []
+  return `<section class="timeline-panel" id="timeline-agenda" aria-labelledby="timeline-agenda-title">
+    <header class="timeline-panel-heading"><div><h2 id="timeline-agenda-title">Agenda del día</h2>
+      <p>${calendarFormat(day,{ dateStyle:'full' })}</p></div>
+      <button class="icon-btn" type="button" data-action="timeline-add-day" data-id="${day}" aria-label="Añadir tarea a la agenda">${menuIcon('add')}</button>
+    </header>
+    ${items.length ? `<ul class="timeline-panel-list timeline-agenda-list">${items.map(({ task,kind }) => `<li>
+      <button type="button" data-action="edit-task" data-id="${esc(task.id)}">
+        <span class="timeline-list-icon timeline-${kind}">${menuIcon(kind === 'delivery' ? 'calendar' : 'up')}</span>
+        <span><strong>${esc(task.title)}</strong><small>${kind === 'delivery' ? 'Entrega' : 'Publicación'} · ${esc(assigneeNames(task))}</small></span>
+        ${menuIcon('chevron')}
+      </button></li>`).join('')}</ul>` : '<p class="timeline-panel-empty">Sin actividades programadas para este día.</p>'}
+  </section>`
+}
+
+function renderTimelineMiniCalendar(events,selected,today) {
+  const month = timelineMonth || selected.slice(0,7)
+  return `<section class="timeline-panel timeline-mini" aria-labelledby="timeline-calendar-title">
+    <header class="timeline-panel-heading"><div><h2 id="timeline-calendar-title">Calendario</h2><p>${monthLabel(month)}</p></div>
+      <div class="timeline-mini-controls">
+        <button type="button" class="icon-btn" data-action="timeline-step-month" data-id="-1" aria-label="Mes anterior">${menuIcon('left')}</button>
+        <button type="button" class="icon-btn" data-action="timeline-step-month" data-id="1" aria-label="Mes siguiente">${menuIcon('right')}</button>
+      </div>
+    </header>
+    <div class="timeline-mini-grid">
+      ${timelineDays.map(label => `<span aria-hidden="true">${label.slice(0,2)}</span>`).join('')}
+      ${monthDays(month + '-01').map(day => `<button type="button" data-action="timeline-select-day" data-id="${day}"
+        class="${day.startsWith(month) ? '' : 'outside-month'}" aria-pressed="${day === selected}" ${day === today ? 'aria-current="date"' : ''}
+        aria-label="${calendarFormat(day,{ dateStyle:'full' })}${events.has(day) ? ', con actividades' : ''}">
+        ${Number(day.slice(8))}${events.has(day) ? '<span class="timeline-date-dot" aria-hidden="true"></span>' : ''}
+      </button>`).join('')}
+    </div>
+  </section>`
+}
+
+function renderTimelineUpcoming(tasks,today) {
+  const upcoming = tasks.filter(task => task.due && task.due >= today && task.status !== 'done')
+    .sort((a,b) => a.due.localeCompare(b.due)).slice(0,5)
+  return `<section class="timeline-panel" aria-labelledby="timeline-upcoming-title">
+    <header class="timeline-panel-heading"><h2 id="timeline-upcoming-title">Próximas entregas</h2></header>
+    ${upcoming.length ? `<ul class="timeline-panel-list">${upcoming.map(task => `<li>
+      <button type="button" data-action="edit-task" data-id="${esc(task.id)}">
+        <span class="timeline-list-icon timeline-delivery">${menuIcon('clock')}</span>
+        <span><strong>${esc(task.title)}</strong><small>${esc(assigneeNames(task))}</small></span>
+        <time datetime="${esc(task.due)}">${task.due === today ? 'Hoy' : dateLabel(task.due)}</time>
+      </button></li>`).join('')}</ul>` : '<p class="timeline-panel-empty">No hay entregas pendientes con fecha próxima.</p>'}
+  </section>`
+}
+
+function renderTimelineBoard(tasks,today,key) {
+  const stages = Object.fromEntries(statuses.map(([key]) => [key,[]]))
+  for (const task of tasks) (stages[task.status] ?? stages.todo).push(task)
+  return `<div class="timeline-board-scroll" data-brand="${esc(key)}" role="region" aria-label="Tablero por estado" tabindex="0">
+      <div class="timeline-board">
+        ${statuses.map(([key,label]) => `<section class="timeline-lane ${key}" data-timeline-stage="${key}" aria-label="${label}">
+          <header class="timeline-lane-header"><h3><span class="dot ${key}" aria-hidden="true"></span>${label}</h3><span class="count">${stages[key].length}</span></header>
+          <div class="timeline-lane-cards">${stages[key].map(task => renderTimelineTask(task,today)).join('')}</div>
+          <button type="button" class="timeline-add" data-action="timeline-add" data-id="${key}" aria-label="Añadir tarea en ${label}">＋ Añadir tarea</button>
+        </section>`).join('')}
+      </div>
+    </div>`
+}
+
+function renderTimelineTask(task,today) {
+  const people = assignees(task)
+  const late = isOverdue(task,today)
+  const choices = statusOptions(state)
+  const current = nameBy(choices,task.statusOption) || nameBy(choices,task.status) || choices[0]
+  return `<article class="timeline-card" draggable="true" data-timeline-task="${esc(task.id)}">
+    <button type="button" class="timeline-card-main" data-action="edit-task" data-id="${esc(task.id)}">
+      <span class="timeline-card-meta">${task.format ? taskFormat(task) : ''}<span class="timeline-card-edit">${menuIcon('edit')}</span></span>
+      <strong>${esc(task.title)}</strong>
+      ${task.due || task.publishOn ? `<span class="timeline-card-dates">
+        ${task.due ? `<span class="${late ? 'timeline-late' : 'timeline-delivery'}">${late ? 'Vencida' : 'Entrega'} · ${dateLabel(task.due)}</span>` : ''}
+        ${task.publishOn ? `<span class="timeline-publication">Publicación · ${dateLabel(task.publishOn)}</span>` : ''}
+      </span>` : '<small>Sin fechas</small>'}
+    </button>
+    <div class="timeline-card-footer">
+      <span class="timeline-card-people" title="${esc(assigneeNames(task))}">${people.slice(0,2).map(person => avatar(person,true)).join('')}<span>${esc(assigneeNames(task))}</span></span>
+      <select aria-label="Cambiar estado de ${esc(task.title)}" data-timeline-status="${esc(task.id)}" style="${taskPillStyle('status',current)}">
+        ${options(choices.map(option => [option.id,option.name]),current.id)}
+      </select>
+      ${loginEnabled() && brandKey(nameBy(state.projects,task.project)?.brand) ? `<button type="button" class="btn" data-action="task-comments" data-id="${esc(task.id)}">Comentarios</button>` : ''}
+    </div>
+  </article>`
+}
+
+function renderTimelineWeek(brand,today,tasks,events) {
+  const monday = timelineWeek || weekStart(today)
+  const days = timelineDays.map((label,i) => [calendarShift(monday,i),label])
+  const sunday = days.at(-1)[0]
+  const yearsDiffer = monday.slice(0,4) !== sunday.slice(0,4)
+  const rangeDate = day => calendarFormat(day,{ day:'numeric',month:'short',...(yearsDiffer ? { year:'numeric' } : {}) })
+  const range = `${rangeDate(monday)} – ${rangeDate(sunday)}${yearsDiffer ? '' : ' ' + monday.slice(0,4)}`
+  return `<div class="timeline-toolbar">
+      <div><h3>${esc(range)}</h3><div class="timeline-legend"><span class="timeline-delivery">Entregas</span><span class="timeline-publication">Publicaciones</span></div></div>
+      <div class="timeline-step">
+        <button type="button" class="btn" data-action="timeline-week" data-id="-1" aria-label="Semana anterior">‹</button>
+        <button type="button" class="btn" data-action="timeline-today">Esta semana</button>
+        <button type="button" class="btn" data-action="timeline-week" data-id="1" aria-label="Semana siguiente">›</button>
+      </div>
+    </div>
+    <div class="timeline-scroll" role="region" aria-label="Cronograma semanal por marca" tabindex="0">
+      <div class="timeline-grid">
+        <div class="timeline-head" aria-hidden="true"><span>Marca</span>${days.map(([day,label]) => `<span class="${day === today ? 'timeline-today' : ''}">${label} <strong>${Number(day.slice(8))}</strong></span>`).join('')}</div>
+        ${renderBrandTimeline(brand,days,today,tasks,events)}
+      </div>
+    </div>`
+}
+
+async function changeTimelineStatus(taskId,selected) {
+  const task = nameBy(state.tasks,taskId)
+  if (!task || selected === (task.statusOption || task.status)) return false
+  const saved = await change(data => {
+    const current = nameBy(data.tasks,taskId)
+    if (!current) throw Error('La tarea fue eliminada.')
+    applyTaskChoice(data,current,'status',{ selected })
+  })
+  if (saved) notify('Estado actualizado.')
+  return saved
+}
+
+function renderBrandTimeline({ key,name },days,today,tasks,events) {
+  const weekEvents = days.flatMap(([day]) => events.get(day) ?? [])
+  const deliveries = weekEvents.filter(event => event.kind === 'delivery').length
+  const publications = weekEvents.length - deliveries
+  const profile = state.brandProfiles?.find(profile => profile.key === key)
+  const photo = workspaceImage(profile?.photo)
+  const undated = tasks.filter(task => task.status !== 'done' && !task.due && !task.publishOn).length
+  return `<section class="timeline-brand" aria-label="Cronograma de ${esc(name)}">
+    <header class="timeline-brand-head">
+      <div class="brand-overview-icon stat-icon lavender" aria-hidden="true">${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(name))}</div>
+      <h3><button type="button" class="text-btn" data-action="open-brand" data-id="${esc(brandRoute(key))}">${esc(name)}</button></h3>
+      <p>${deliveries || publications ? `${deliveries} ${deliveries === 1 ? 'entrega' : 'entregas'} · ${publications} ${publications === 1 ? 'publicación' : 'publicaciones'}` : 'Sin fechas esta semana'}</p>
+      ${undated ? `<p class="timeline-undated">${undated} ${undated === 1 ? 'pendiente sin fecha' : 'pendientes sin fecha'}</p>` : ''}
+    </header>
+    ${days.map(([day,label]) => {
+      const items = events.get(day) ?? []
+      return `<div class="timeline-day ${day === today ? 'timeline-today' : ''} ${items.length ? '' : 'timeline-empty'}">
+        ${items.length ? `<div class="timeline-day-label"><time datetime="${day}">${label} ${dateLabel(day)}</time></div>
+          ${items.map(({ task,kind }) => {
+            const late = kind === 'delivery' && isOverdue(task,today)
+            const label = kind === 'publication' ? 'Publicación' : late ? 'Entrega vencida' : 'Entrega'
+            return `<button type="button" class="timeline-event timeline-${kind} ${late ? 'timeline-late' : ''}" data-action="edit-task" data-id="${esc(task.id)}">
+              <small>${label}</small><strong>${esc(task.title)}</strong><span>${esc(assigneeNames(task))}</span>
+            </button>`
+          }).join('')}` : ''}
+      </div>`
+    }).join('')}
+  </section>`
+}
+
+function monthOptions(tasks, selected, key) {
+  const months = new Set([
+    ...Array.from({ length:25 }, (_,i) => offsetMonth(currentMonth(),i-12)),
+    ...tasks.map(monthOf).filter(month => monthPattern.test(month)),
+    ...savedBrandMonths(state,key)
+  ])
+  if (monthPattern.test(selected)) months.add(selected)
+  return [['all','Todos los meses'], ...[...months].sort().reverse().map(month => [month,monthLabel(month)]), ['undated','Sin mes']]
+}
+
+function renderBrands() {
+  const entries = [...brandEntries()].sort(([,a],[,b]) => a.localeCompare(b,'es'))
+  if (showUnbranded(entries)) entries.push(['','Sin marca'])
+  const today = localDay()
+  renderedDay = today
+  const person = nameBy(state.people,personFilter)
+  return `<div class="intro"><div><h1>Marcas</h1><p>${person ? `Resumen de las tareas de ${esc(person.name)}.` : 'Consulta el avance de todas las tareas de cada marca.'}</p></div><div class="brand-overview-actions"><button class="btn" data-action="new-project">＋ Nuevo proyecto</button><button class="btn primary" data-action="new-sidebar-brand">＋ Nueva marca</button></div></div>
+    <div class="brand-overview-grid">${entries.map(([key,name]) => renderBrandOverview(key,name,today)).join('')}</div>`
+}
+
+function renderBrandOverview(key, name, today) {
+  const tasks = tasksForBrand(state,key).filter(task => !personFilter || assigneeIds(task).includes(personFilter))
+  const open = tasks.filter(task => task.status !== 'done')
+  const counts = Object.fromEntries(metrics.map(([status]) => [
+    status, tasks.filter(task => status === 'late' ? isOverdue(task,today) : task.status === status).length
+  ]))
+  const percent = tasks.length ? Math.round(counts.done / tasks.length * 100) : 0
+  const upcoming = open.filter(task => task.due && task.due >= today).sort((a,b) => a.due.localeCompare(b.due))[0]
+  const undated = open.filter(task => !task.due).length
+  const profile = state.brandProfiles?.find(entry => entry.key === key)
+  const photo = workspaceImage(profile?.photo)
+  const cover = workspaceImage(profile?.cover)
+  const [tone, health] = !tasks.length ? ['neutral','Sin tareas']
+    : counts.late ? ['late','Con retraso'] : open.length ? ['doing','Activa'] : ['done','Completada']
+  return `<article class="brand-overview-card">
+    <div class="brand-overview-cover${key ? '' : ' unassigned'}" aria-hidden="true">
+      ${cover ? `<img class="brand-overview-cover-image" src="${esc(cover)}" alt="">` : ''}
+      <div class="brand-overview-portrait">${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(name))}</div>
+    </div>
+    <div class="brand-overview-body">
+    <header class="brand-overview-head">
+      <div class="brand-overview-name"><h2>${esc(name)}</h2><p>${tasks.length} ${tasks.length === 1 ? 'tarea' : 'tareas'} en total</p></div>
+      <span class="brand-overview-health ${tone}">${health}</span>
+    </header>
+    ${tasks.length ? `<div class="brand-overview-progress">
+      <div><span>Avance</span><strong>${percent}%</strong></div>
+      <progress value="${counts.done}" max="${tasks.length}" aria-label="Avance de ${esc(name)}"></progress>
+    </div>
+    <dl class="brand-overview-metrics">
+      ${metrics.map(([status,label]) => `<div class="brand-overview-metric ${status}"><dt>${label}</dt><dd>${counts[status]}</dd></div>`).join('')}
+    </dl>
+    <div class="brand-overview-next">
+      <div><span>Próxima entrega</span>${upcoming ? `<button class="text-btn" data-action="edit-task" data-id="${esc(upcoming.id)}">${esc(upcoming.title)}</button>` : '<strong>Sin entregas programadas</strong>'}</div>
+      ${upcoming ? `<time datetime="${esc(upcoming.due)}">${upcoming.due === today ? 'Hoy' : dateLabel(upcoming.due)}</time>` : ''}
+    </div>
+    ${undated ? `<p class="brand-overview-undated">${undated} ${undated === 1 ? 'tarea abierta sin fecha de entrega' : 'tareas abiertas sin fecha de entrega'}</p>` : ''}`
+    : '<p class="brand-overview-empty">El avance aparecerá cuando haya tareas en este tablero.</p>'}
+    <button class="btn" data-action="open-brand" data-id="${esc(brandRoute(key))}">Abrir tablero de ${esc(name)}</button>
+    </div>
+  </article>`
+}
+
+function editBrandMonth(brand,source,move = false) {
+  if (!brand || !monthPattern.test(source)) return
+  const title = move ? 'Mover a otro mes' : 'Duplicar mes'
+  const instructions = move ? 'Las tareas se trasladan al mes de destino y sus fechas se ajustan. Si ese mes ya tiene tareas, se agregan a las existentes.' : 'Las tareas se copian con sus fechas ajustadas y empiezan en Por hacer.'
+  editForm(title, `<p class="month-help"><strong>${esc(brand.name)} · ${esc(monthLabel(source))}</strong><br>${instructions}</p>` +
+    field('Mes de destino','target',offsetMonth(source,1),'type="month" required pattern="[0-9]{4}-(0[1-9]|1[0-2])" placeholder="AAAA-MM"'),
+    async ({ target }) => {
+      if (!monthPattern.test(target) || target.startsWith('0000-') || source === target) {
+        notify('Elige un mes de destino distinto del original.')
+        return false
+      }
+      const offset = monthNumber(target) - monthNumber(source)
+      const saved = await change(data => {
+        requireBrand(data,brand.key)
+        const tasks = tasksForBrand(data,brand.key)
+        const originals = tasks.filter(task => monthOf(task) === source)
+        if (!originals.length && !savedBrandMonths(data,brand.key).includes(source)) throw Error('El mes ya no existe')
+        const existing = new Set(tasks.filter(task => monthOf(task) === target).map(task => task.copiedFrom))
+        for (const task of originals) {
+          const dates = { planningMonth:target, due:shiftDate(task.due,offset), publishOn:shiftDate(task.publishOn,offset) }
+          if (move) Object.assign(task,dates)
+          else if (!existing.has(task.id)) {
+            data.tasks.push({ ...task,...dates,id:id(),copiedFrom:task.id,status:'todo',statusOption:'' })
+          }
+        }
+        if (move) forgetBrandMonth(data,brand.key,source)
+        rememberBrandMonth(data,brand.key,target)
+      })
+      if (saved) {
+        go(brandRoute(brand.key),{ month:target })
+        notify(move ? 'Mes trasladado.' : 'Mes duplicado.')
+      }
+      return saved
+    }, null,title)
+}
+
+function requireBrand(data,key) {
+  if (key && !data.projects.some(project => brandKey(project.brand) === key)) throw Error('La marca ya no existe')
+}
+
+function addBrandMonth(brand) {
+  if (!brand) return
+  editForm('Añadir mes',`<p class="month-help">${esc(brand.name)}</p>` +
+    field('Mes','month',currentMonth(),'type="month" required'), async ({ month }) => {
+      if (!monthPattern.test(month) || month.startsWith('0000-')) return false
+      const saved = await change(data => {
+        requireBrand(data,brand.key)
+        rememberBrandMonth(data,brand.key,month)
+      })
+      if (saved) go(brandRoute(brand.key),{ month })
+      return saved
+    },null,'Añadir mes')
+}
+
+function createSidebarBrand(source) {
+  const title = source ? 'Duplicar marca' : 'Nueva marca'
+  const suggested = source ? (source.name.slice(0,72) + ' (copia)') : ''
+  editForm(title,field('Nombre de la marca','name',suggested,'required maxlength="80"') +
+    (source ? '<p class="month-help">Se copian los proyectos, meses y tareas. La copia tendrá sus propios accesos y comentarios.</p>' : ''),
+    async ({ name }) => {
+      const key = brandKey(name)
+      const taken = data => data.projects.some(project => brandKey(project.brand) === key)
+      if (key === 'sin marca' || taken(state)) {
+        notify('Elige un nombre distinto para la marca.')
+        return false
+      }
+      const saved = await change(data => {
+        if (taken(data)) throw Error('La marca ya existe')
+        if (!source) {
+          data.projects.push({ id:id(),name:'General',brand:name,color:'lavender' })
+          return
+        }
+        requireBrand(data,source.key)
+        const projects = data.projects.filter(project => brandKey(project.brand) === source.key)
+        const copies = new Map(projects.map(project => [project.id,id()]))
+        data.projects.push(...projects.map(project => ({ ...project,id:copies.get(project.id),brand:name })))
+        const tasks = data.tasks.filter(task => copies.has(task.project))
+        for (const { copiedFrom,...task } of tasks) {
+          data.tasks.push({ ...task,id:id(),project:copies.get(task.project) })
+        }
+        for (const month of savedBrandMonths(data,source.key)) rememberBrandMonth(data,key,month)
+        const profile = data.brandProfiles?.find(entry => entry.key === source.key)
+        if (profile) data.brandProfiles.push({ ...profile,key })
+      })
+      if (saved) go(brandRoute(key),{ month:'all' })
+      return saved
+    },null,title)
+}
+
+function removeBrandEntry(brand,month) {
+  const title = month ? 'Eliminar mes' : 'Eliminar marca'
+  if (!month && !brand.key) {
+    const count = tasksForBrand(state,'').length
+    editForm('Eliminar Sin marca',`<p class="month-help">${count ? `Se eliminarán las ${count} ${count === 1 ? 'tarea' : 'tareas'} que no tienen marca. Esta acción es permanente.` : 'No hay tareas sin marca.'} Los proyectos sin marca se conservan en Proyectos.</p>`,async () => {
+      const saved = await change(data => {
+        const removed = new Set(tasksForBrand(data,'').map(task => task.id))
+        data.tasks = data.tasks.filter(task => !removed.has(task.id))
+        data.brandMonths = (data.brandMonths ?? []).filter(entry => entry.key !== '')
+      })
+      if (saved) {
+        go('brands')
+        notify('Sin marca eliminada.')
+      }
+      return saved
+    },null,'Eliminar',true)
+    return
+  }
+  const detail = month
+    ? `Se eliminarán el mes ${esc(month === 'undated' ? 'Sin mes' : monthLabel(month))} y todas sus tareas de ${esc(brand.name)}. Esta acción es permanente.`
+    : `Se eliminará ${esc(brand.name)} de Marcas. Los proyectos, las tareas y los meses guardados quedarán en Sin marca y la portada y la foto de la marca se eliminarán.`
+  editForm(title,`<p class="month-help">${detail}</p>`,async () => {
+    const saved = await change(data => {
+      requireBrand(data,brand.key)
+      if (month) {
+        const removed = new Set(tasksInBrandMonth(tasksForBrand(data,brand.key),month).map(task => task.id))
+        data.tasks = data.tasks.filter(task => !removed.has(task.id))
+        forgetBrandMonth(data,brand.key,month)
+        return
+      }
+      for (const project of data.projects) {
+        if (brandKey(project.brand) === brand.key) project.brand = ''
+      }
+      for (const saved of savedBrandMonths(data,brand.key)) rememberBrandMonth(data,'',saved)
+      data.brandMonths = (data.brandMonths ?? []).filter(entry => entry.key !== brand.key)
+      data.brandProfiles = (data.brandProfiles ?? []).filter(entry => entry.key !== brand.key)
+    })
+    if (saved) {
+      if (!month) go('brands')
+      else if (route === brandRoute(brand.key) && brandMonth() === month) go(route,{ month:'all' })
+      notify(month ? 'Mes eliminado.' : 'Marca eliminada.')
+    }
+    return saved
+  },null,title,true)
+}
+
+function editBrandName(brand = currentBrand()) {
+  if (!brand) return
+  editForm('Cambiar nombre de la marca', field('Nombre de la marca','name',brand.key ? brand.name : '', 'required maxlength="80"'), async ({ name }) => {
+    const nextKey = brandKey(name)
+    const nameTaken = data => nextKey !== brand.key && data.projects.some(project => brandKey(project.brand) === nextKey)
+    if (nextKey === 'sin marca' || nameTaken(state)) {
+      notify('Elige otro nombre para diferenciar esta marca.')
+      return false
+    }
+    if (name === brand.name) return true
+    const saved = await change(data => {
+      const projects = data.projects.filter(project => brandKey(project.brand) === brand.key)
+      if (nameTaken(data) || (brand.key && !projects.length)) throw Error('La lista de marcas cambió.')
+      for (const project of projects) project.brand = name
+      for (const entry of data.brandMonths ?? []) {
+        if (entry.key === brand.key) entry.key = nextKey
+      }
+      if (!brand.key) {
+        const projectIds = new Set(data.projects.map(project => project.id))
+        const unassigned = data.tasks.filter(task => !projectIds.has(task.project))
+        if (unassigned.length || !projects.length) {
+          const project = { id:id(), name:'General', brand:name, color:'lavender' }
+          data.projects.push(project)
+          for (const task of unassigned) task.project = project.id
+        }
+      }
+      const profile = (data.brandProfiles ?? []).find(entry => entry.key === brand.key)
+      if (profile) profile.key = nextKey
+    })
+    if (saved) go(brandRoute(nextKey))
+    return saved
+  }, null, 'Guardar nombre')
+}
+
+const workspaceImage = value => /^data:image\/(?:webp|png);base64,[A-Za-z0-9+/=]+$/.test(value || '') ? value : ''
+
+async function cropWorkspaceImage(file,ratio,maxWidth) {
+  if (!file.type.startsWith('image/') || file.size > 20_000_000) throw Error()
+  const image = await createImageBitmap(file)
+  const width = ratio ? Math.min(image.width,image.height * ratio) : image.width
+  const height = ratio ? width / ratio : image.height
+  const scale = Math.min(1,maxWidth / (ratio ? width : Math.max(width,height)))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1,Math.floor(width * scale))
+  canvas.height = Math.max(1,Math.round(ratio ? canvas.width / ratio : height * scale))
+  try {
+    canvas.getContext('2d').drawImage(image,(image.width-width)/2,(image.height-height)/2,width,height,0,0,canvas.width,canvas.height)
+  } finally {
+    image.close()
+  }
+  const source = canvas.toDataURL('image/webp',.82)
+  if (!workspaceImage(source)) throw Error()
+  return source
+}
+
+async function uploadBrandImage(input, field) {
+  const brand = currentBrand()
+  const file = input.files[0]
+  if (!brand || !file) return
+  const cover = field === 'cover'
+  const button = app.querySelector(cover ? '[data-action="brand-cover-upload"]' : '[data-action="brand-photo"]')
+  button.disabled = true
+  try {
+    const source = await cropWorkspaceImage(file,cover ? 3 : 1,cover ? 1536 : 256)
+    if (saving) {
+      notify('Espera a que termine el guardado y vuelve a elegir la imagen.')
+      return
+    }
+    const saved = await change(data => {
+      if (brand.key && !data.projects.some(project => brandKey(project.brand) === brand.key)) throw Error('La marca cambió.')
+      const profiles = data.brandProfiles ??= []
+      const profile = profiles.find(entry => entry.key === brand.key)
+      if (profile) profile[field] = source
+      else profiles.push({ key:brand.key,[field]:source })
+    })
+    if (saved) notify(cover ? 'Portada actualizada.' : 'Foto de la marca actualizada.')
+  } catch {
+    notify('Elige una imagen compatible de hasta 20 MB.')
+  } finally {
+    input.value = ''
+    button.disabled = false
+  }
+}
+
+async function removeBrandCover() {
+  const brand = currentBrand()
+  if (!brand) return
+  const saved = await change(data => {
+    const profile = data.brandProfiles?.find(entry => entry.key === brand.key)
+    if (profile) delete profile.cover
+  })
+  if (saved) notify('Portada quitada.')
+}
+
+let brandSearch = ''
+let brandStatusFilter = ''
+let brandSort = 'original'
+const collapsedMonths = new Set()
+const brandColumns = [
+  ['rowNumber','N.º'],
+  ['people','Responsables'], ['title','Nombre de la tarea'], ['status','Estado'], ['due','Fecha de entrega'],
+  ['publishOn','Fecha de publicación'], ['format','Formato'], ['postType','Tipo de publicación'], ['copy','Texto o copy'],
+  ['notes','Observaciones de la pieza'], ['references','Recursos referentes']
+]
+
+const searchKey = value => String(value || '').normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('es')
+function filteredBrandTasks(monthlyTasks) {
+  const query = searchKey(brandSearch.trim())
+  const results = monthlyTasks.filter(task =>
+    (!personFilter || assigneeIds(task).includes(personFilter)) &&
+    (!projectFilter || task.project === projectFilter) &&
+    (!brandStatusFilter || task.status === brandStatusFilter) &&
+    (!query || [task.title,task.format,task.copy,task.references,assigneeNames(task)].some(value => searchKey(value).includes(query))))
+  if (brandSort === 'title') return results.sort((a,b) => a.title.localeCompare(b.title,'es'))
+  if (brandSort === 'due' || brandSort === 'publishOn') {
+    return results.sort((a,b) => (a[brandSort] || '9999').localeCompare(b[brandSort] || '9999'))
+  }
+  return results
+}
+const tasksInBrandMonth = (tasks, month) => tasks.filter(task => month === 'all' || monthOf(task) === (month === 'undated' ? '' : month))
+const brandTaskCount = tasks => `${tasks.length} ${tasks.length === 1 ? 'tarea' : 'tareas'}`
+
+function renderBrandTaskGroups(tasks,brand,month) {
+  if (!tasks.length) return '<div class="brand-month-group"><p class="empty">No hay tareas en esta vista.</p></div>'
+  const groups = new Map()
+  for (const task of tasks) {
+    const key = monthOf(task)
+    if (!groups.has(key)) groups.set(key,[])
+    groups.get(key).push(task)
+  }
+  return [...groups.keys()].sort().reverse().map(key => {
+    const groupTasks = groups.get(key)
+    const label = monthPattern.test(key) ? monthLabel(key) : 'Sin mes'
+    const groupKey = JSON.stringify([brand.key,key])
+    const open = month !== 'all' || brandSearch.trim() || !collapsedMonths.has(groupKey)
+    return `<details class="brand-month-group" data-month-group="${esc(groupKey)}" ${open ? 'open' : ''}>
+      <summary><strong>${esc(label)}</strong><span class="brand-month-count">${brandTaskCount(groupTasks)}</span></summary>
+      ${monthPattern.test(key) && brand.key ? `<div class="brand-month-share">${shareMonthButton(brand.key,key)}</div>` : ''}
+      <div class="table-wrap task-list-table brand-table" tabindex="0" role="region" aria-label="Tabla de tareas por marca: ${esc(label)}">
+        <table role="table">
+          <thead role="rowgroup"><tr role="row">${brandColumns.map(([field,label]) => `<th role="columnheader" scope="col" data-task-field="${field}">${label}</th>`).join('')}</tr></thead>
+          <tbody role="rowgroup">${groupTasks.map(renderBrandTaskRow).join('')}</tbody>
+        </table>
+      </div>
+    </details>`
+  }).join('')
+}
+
+const monthAbbreviation = new Intl.DateTimeFormat('es',{ month:'short',timeZone:'UTC' })
+
+function brandFilterChoice(value, label, selected, short = label) {
+  return `<button type="button" data-filter-value="${esc(value)}" aria-label="${esc(label)}" aria-pressed="${value === selected}">
+    <span>${esc(short)}</span>${short === label ? menuIcon('check') : ''}
+  </button>`
+}
+
+function renderBrandMonthFilter(entries, selected) {
+  const months = new Map(entries.filter(([month]) => monthPattern.test(month)))
+  const years = [...new Set([...months.keys()].map(month => month.slice(0,4)))].sort()
+  const year = (monthPattern.test(selected) ? selected : currentMonth()).slice(0,4)
+  return `<header class="date-popover-head">
+    <button type="button" class="icon-btn" data-year-step="-1" aria-label="Año anterior">${menuIcon('left')}</button>
+    <strong aria-live="polite">${year}</strong>
+    <button type="button" class="icon-btn" data-year-step="1" aria-label="Año siguiente">${menuIcon('right')}</button>
+  </header>
+  ${years.map(entry => `<div class="brand-month-grid" data-filter-year="${entry}" ${entry === year ? '' : 'hidden'}>
+    ${Array.from({ length:12 },(_,index) => {
+      const month = offsetMonth(entry + '-01',index)
+      const short = monthAbbreviation.format(calendarObject(month + '-01')).replace(/\.$/,'')
+      return months.has(month) ? brandFilterChoice(month,months.get(month),selected,short) :
+        `<button type="button" disabled aria-label="${monthLabel(month)}">${short}</button>`
+    }).join('')}
+  </div>`).join('')}
+  <div class="brand-month-shortcuts">
+    ${entries.filter(([value]) => !months.has(value)).map(([value,label]) => brandFilterChoice(value,label,selected)).join('')}
+  </div>
+  <footer class="date-popover-actions">
+    <button class="btn" type="button" data-filter-command="cancel">Cancelar</button>
+    <button class="btn primary" type="button" data-filter-command="apply">Elegir mes</button>
+  </footer>`
+}
+
+function renderBrandFilter(id, label, entries, selected) {
+  const isMonth = id === 'brandMonth'
+  const active = entries.find(([value]) => value === selected) ?? entries[0]
+  return `<div class="brand-filter">
+    <button class="brand-filter-toggle" id="${id}" type="button" data-brand-filter="${esc(active[0])}"
+      aria-label="${esc(label + ': ' + active[1])}" aria-haspopup="dialog" aria-controls="${id}-panel" aria-expanded="false">
+      <span>${esc(active[1])}</span>${menuIcon('chevron')}
+    </button>
+    <div id="${id}-panel" class="brand-filter-panel ${isMonth ? 'date-popover' : 'brand-filter-list'}"
+      popover="auto" role="dialog" aria-label="${esc(label)}">
+      ${isMonth ? renderBrandMonthFilter(entries,active[0]) : entries.map(([value,text]) => brandFilterChoice(value,text,active[0])).join('')}
+    </div>
+  </div>`
+}
+
+function renderBrandTasks(brand) {
+  const projects = state.projects.filter(project => brandKey(project.brand) === brand.key)
+  const month = brandMonth()
+  const profile = state.brandProfiles?.find(entry => entry.key === brand.key)
+  const photo = workspaceImage(profile?.photo)
+  const cover = workspaceImage(profile?.cover)
+  const brandTasks = tasksForBrand(state,brand.key)
+  const monthlyTasks = tasksInBrandMonth(brandTasks,month)
+  const tasks = filteredBrandTasks(monthlyTasks)
+  return `<section class="brand-board">
+    <div class="brand-cover">
+      <div class="brand-cover-hero">
+        ${cover ? `<img class="brand-cover-image" src="${esc(cover)}" alt="">` : ''}
+        <div class="brand-cover-actions">
+          <button class="btn" type="button" data-action="brand-cover-upload">${cover ? 'Cambiar portada' : '＋ Añadir portada'}</button>
+          ${cover ? '<button class="btn" type="button" data-action="brand-cover-remove">Quitar portada</button>' : ''}
+          <input type="file" accept="image/*" id="brandCover" hidden>
+        </div>
+        <div class="brand-photo-control">
+          <button class="brand-letter brand-photo" type="button" data-action="brand-photo" title="${photo ? 'Cambiar foto de la marca' : 'Subir foto de la marca'}" aria-label="${photo ? 'Cambiar foto de la marca' : 'Subir foto de la marca'}">
+            ${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(brand.name))}<span class="brand-photo-badge" aria-hidden="true">${photo ? '↻' : '+'}</span>
+          </button>
+          <input type="file" accept="image/*" id="brandPhoto" hidden>
+        </div>
+      </div>
+      <div class="brand-cover-meta">
+        <div class="brand-kicker">TAREAS POR MARCA</div>
+        <div class="brand-heading"><h1>${esc(brand.name)}</h1><button class="icon-btn brand-name-edit" type="button" data-action="rename-brand" aria-label="Cambiar nombre de la marca" title="Cambiar nombre de la marca">${menuIcon('edit')}</button></div>
+        <p>${projects.length} ${projects.length === 1 ? 'proyecto' : 'proyectos'}</p>
+      </div>
+    </div>
+    <div class="brand-board-head">
+      <div><h2>Tareas</h2><p aria-live="polite"><span class="brand-board-count">${brandTaskCount(tasks)}</span> · Selecciona una celda para editar.</p></div>
+    </div>
+    <div class="brand-workspace">
+      <nav class="brand-views" aria-label="Vistas de la marca">
+        <span class="brand-view-current" aria-current="page">${menuIcon('page')} Lista</span>
+        <button type="button" data-action="brand-timeline" data-id="${esc(brand.key)}">${menuIcon('timeline')} Cronograma</button>
+      </nav>
+      <div class="brand-toolbar">
+        <div class="brand-toolbar-main">
+          <button class="btn primary" data-action="new-task">＋ Nueva tarea</button>
+          <label class="brand-task-search">${menuIcon('search')}<input type="search" id="brandSearch" aria-label="Buscar tareas" placeholder="Buscar tareas" value="${esc(brandSearch)}" autocomplete="off"></label>
+        </div>
+        <div class="filters brand-task-filters">
+          ${renderBrandFilter('brandMonth','Mes del tablero',monthOptions(brandTasks,month,brand.key),month)}
+          ${renderBrandFilter('personFilter','Filtrar por responsable',entities(state.people,'Responsables'),personFilter)}
+          ${renderBrandFilter('projectFilter','Filtrar por proyecto',entities(projects,'Proyectos'),projectFilter)}
+          ${renderBrandFilter('brandStatus','Filtrar por estado',[['','Estados'],...statuses],brandStatusFilter)}
+          ${renderBrandFilter('brandSort','Ordenar tareas',[['original','Ordenar'],['due','Por entrega'],['publishOn','Por publicación'],['title','Por nombre']],brandSort)}
+        </div>
+        <div class="brand-toolbar-actions">
+          <button class="btn" data-action="duplicate-month" ${monthPattern.test(month) && monthlyTasks.length ? '' : 'disabled'}>Duplicar mes</button>
+          <button class="btn" data-action="edit-formats">Editar formatos</button>
+          <button class="btn" data-action="edit-task-colors">Colores de etiquetas</button>
+        </div>
+      </div>
+      <div class="brand-task-groups">${renderBrandTaskGroups(tasks,brand,month)}</div>
+    </div>
+  </section>`
+}
+
+const inlineFields = {
+  title:'Nombre de la tarea', due:'Fecha de entrega', publishOn:'Fecha de publicación',
+  status:'Estado', format:'Formato', copy:'Texto o copy', references:'Recursos referentes',
+  people:'Responsables', project:'Proyecto', priority:'Prioridad',
+  postType:'Tipo de publicación', notes:'Observaciones de la pieza'
+}
+const taskLabelFields = ['status','format','project','priority']
+const priorities = [['Baja','Baja'],['Media','Media'],['Alta','Alta']]
+let inlineEdit
+
+function taskCell(task, key, content, extra = '', separate = '') {
+  const label = 'Editar ' + inlineFields[key].toLocaleLowerCase('es')
+  return `<td role="cell" data-task-field="${key}" data-task-label="${esc(inlineFields[key])}" class="task-cell ${extra}"><div class="task-cell-view">
+    <button class="cell-trigger" type="button" data-inline-task="${esc(task.id)}" data-inline-field="${key}" title="${esc(label)}" aria-label="${esc(label)}" ${taskLabelFields.includes(key) ? 'aria-haspopup="dialog" aria-expanded="false"' : ''}>${content}</button>
+    ${separate}
+  </div></td>`
+}
+
+const taskDetails = task => `<button class="icon-btn task-details" type="button" data-action="edit-task" data-id="${esc(task.id)}" aria-label="Más opciones de ${esc(task.title)}">${menuIcon('more')}</button>`
+const taskStatus = task => taskPill('status',nameBy(statusOptions(state),task.statusOption || task.status) ??
+  { id:task.status,stage:task.status,name:statusLabel(task.status) })
+const taskFormat = task => taskPill('format',{ id:task.format || '',name:task.format || 'Sin formato' })
+
+function inlineControl(task, key) {
+  const label = inlineFields[key]
+  switch (key) {
+    case 'people':
+      return `<fieldset class="task-assignees"><legend>${label}</legend>
+        ${state.people.map(person => `<label><input type="checkbox" name="people" value="${esc(person.id)}" ${assigneeIds(task).includes(person.id) ? 'checked' : ''}>${esc(person.name)}</label>`).join('') || '<small>Añade integrantes en Equipo.</small>'}
+      </fieldset>`
+    case 'status':
+    case 'format':
+    case 'project':
+    case 'priority': return taskChoices(key,task,undefined,true)
+    case 'copy':
+    case 'notes':
+    case 'references': return area(label,key,task[key])
+    case 'due':
+    case 'publishOn': return dateField(label,key,task[key])
+    case 'title': return field(label,key,task[key],'required maxlength="150"')
+    default: return field(label,key,task[key],'maxlength="60"')
+  }
+}
+
+function inlineValue(form, key) {
+  const data = new FormData(form)
+  if (key === 'status' || key === 'format') return readTaskChoice(data,key)
+  return key === 'people' ? data.getAll(key) : data.get(key).trim()
+}
+function hasInlineDraft() {
+  return inlineEdit && (inlineEdit.busy || JSON.stringify(inlineValue(inlineEdit.form,inlineEdit.key)) !== inlineEdit.initial)
+}
+function closeInlineEdit(restoreFocus = true) {
+  const { form, button, cleanup } = inlineEdit
+  inlineEdit = null
+  cleanup?.()
+  form.querySelector('.date-popover:popover-open')?.hidePopover()
+  form.remove()
+  button.parentElement.hidden = false
+  if (restoreFocus) button.focus({ preventScroll:true })
+}
+const dateDisplay = date => date ? date.split('-').reverse().join('/') : 'dd/mm/aaaa'
+
+function dateField(label, name, value = '', required = false) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(calendarObject(value).getTime()) ||
+      calendarISO(calendarObject(value)) !== value) value = ''
+  return `<div class="date-field">
+    <span>${esc(label)}</span>
+    <input type="hidden" name="${name}" value="${esc(value)}">
+    <button type="button" class="date-field-toggle" data-date-toggle aria-haspopup="dialog" aria-expanded="false"
+      aria-label="${esc(label)}: ${value ? dateDisplay(value) : 'Sin fecha'}">
+      <span>${dateDisplay(value)}</span>${menuIcon('calendar')}
+    </button>
+    <div class="date-popover" popover="auto" role="dialog" aria-label="${esc(label)}" ${required ? 'data-date-required' : ''}></div>
+  </div>`
+}
+
+function toggleDatePicker(trigger) {
+  const field = trigger.closest('.date-field')
+  const input = field.querySelector('input')
+  const picker = field.querySelector('.date-popover')
+  if (picker.matches(':popover-open')) {
+    picker.hidePopover()
+    return
+  }
+
+  const label = field.firstElementChild.textContent
+  const today = calendarToday()
+  let date = input.value
+  let focusedDay = date || today
+  let month = focusedDay.slice(0,7)
+  const required = picker.hasAttribute('data-date-required')
+  const position = () => positionTaskPicker(picker,trigger)
+  const controller = new AbortController()
+
+  function draw() {
+    picker.innerHTML = `<header class="date-popover-head">
+      <button type="button" class="icon-btn" data-date-step="-1" aria-label="Mes anterior">${menuIcon('left')}</button>
+      <strong aria-live="polite">${monthLabel(month)}</strong>
+      <button type="button" class="icon-btn" data-date-step="1" aria-label="Mes siguiente">${menuIcon('right')}</button>
+    </header>
+    <div class="cal-mini-grid">
+      ${['Lu','Ma','Mi','Ju','Vi','Sá','Do'].map(day => `<span>${day}</span>`).join('')}
+      ${monthDays(month + '-01').map(day => `<button type="button" data-date-day="${day}" tabindex="${day === focusedDay ? 0 : -1}"
+        aria-label="${calendarFormat(day,{ dateStyle:'full' })}" aria-pressed="${day === date}"
+        ${day === today ? 'aria-current="date"' : ''}
+        class="${day === date ? 'cal-picked' : ''} ${day === today ? 'cal-today' : ''} ${day.slice(0,7) !== month ? 'cal-outside' : ''}">${Number(day.slice(8))}</button>`).join('')}
+    </div>
+    <div class="date-popover-shortcuts">
+      <button type="button" class="btn" data-date-command="today">Hoy</button>
+      ${required ? '' : '<button type="button" class="btn" data-date-command="clear">Borrar</button>'}
+    </div>
+    <footer class="date-popover-actions">
+      <button type="button" class="btn" data-date-command="cancel">Cancelar</button>
+      <button type="button" class="btn primary" data-date-command="apply" ${!date && !input.value ? 'disabled' : ''}>${date || !input.value ? 'Elegir fecha' : 'Quitar fecha'}</button>
+    </footer>`
+  }
+
+  const focusDay = () => picker.querySelector('[tabindex="0"]')?.focus({ preventScroll:true })
+  function showDay(day) {
+    focusedDay = day
+    month = day.slice(0,7)
+    draw()
+    position()
+    focusDay()
+  }
+  function close() {
+    picker.hidePopover()
+    trigger.focus({ preventScroll:true })
+  }
+
+  picker.onclick = event => {
+    const button = event.target.closest('button')
+    if (!button) return
+    const { dateDay,dateStep,dateCommand } = button.dataset
+    if (dateStep) {
+      month = offsetMonth(month,Number(dateStep))
+      focusedDay = month + '-01'
+      draw()
+      position()
+      picker.querySelector(`[data-date-step="${dateStep}"]`).focus()
+      return
+    }
+    switch (dateCommand) {
+      case 'cancel': close(); return
+      case 'apply':
+        input.value = date
+        trigger.querySelector('span').textContent = dateDisplay(date)
+        trigger.setAttribute('aria-label', label + ': ' + (date ? dateDisplay(date) : 'Sin fecha'))
+        input.dispatchEvent(new Event('input',{ bubbles:true }))
+        close()
+        return
+      case 'today': date = today; break
+      case 'clear': date = ''; break
+      default: date = dateDay
+    }
+    showDay(date || focusedDay)
+  }
+
+  picker.onkeydown = event => {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      close()
+      return
+    }
+    const day = event.target.dataset.dateDay
+    const step = { ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7 }[event.key]
+    if (!day || !step) return
+    event.preventDefault()
+    showDay(calendarShift(day,step))
+  }
+
+  draw()
+  picker.showPopover({ source:trigger })
+  trigger.setAttribute('aria-expanded','true')
+  picker.addEventListener('beforetoggle', event => {
+    if (event.newState !== 'closed') return
+    trigger.setAttribute('aria-expanded','false')
+    controller.abort()
+  },{ signal:controller.signal })
+  window.addEventListener('resize',position,{ signal:controller.signal })
+  document.addEventListener('scroll',event => {
+    if (!picker.contains(event.target)) position()
+  },{ capture:true,passive:true,signal:controller.signal })
+  position()
+  focusDay()
+}
+
+function openInlineEdit(button) {
+  if (hasInlineDraft()) {
+    notify('Guarda o cancela la edición de la celda antes de continuar.')
+    return
+  }
+  if (inlineEdit) closeInlineEdit()
+  const key = button.dataset.inlineField
+  const task = nameBy(state.tasks,button.dataset.inlineTask)
+  if (!task || !Object.hasOwn(inlineFields,key)) return
+  const cell = button.closest('td')
+  const form = document.createElement('form')
+  const floating = taskLabelFields.includes(key)
+  form.className = floating ? 'inline-task-form task-picker' : 'inline-task-form'
+  if (floating) {
+    form.setAttribute('popover','manual')
+    form.setAttribute('role','dialog')
+    form.setAttribute('aria-label','Editar ' + inlineFields[key].toLocaleLowerCase('es'))
+  }
+  const autoSave = key === 'title'
+  form.innerHTML = inlineControl(task,key) + (autoSave ? '' :
+    '<div class="inline-task-actions"><button type="submit" class="btn primary">Guardar</button><button type="button" class="btn" data-inline-cancel>Cancelar</button></div>')
+  button.parentElement.hidden = !floating
+  cell.append(form)
+  const edit = { form, button, key, initial:JSON.stringify(inlineValue(form,key)), busy:false }
+  inlineEdit = edit
+  if (floating) {
+    form.showPopover({ source:button })
+    const position = () => positionTaskPicker(form,button)
+    const controller = new AbortController()
+    const observer = new ResizeObserver(position)
+    observer.observe(form)
+    window.addEventListener('resize',position,{ signal:controller.signal })
+    document.addEventListener('scroll',position,{ capture:true,passive:true,signal:controller.signal })
+    button.setAttribute('aria-expanded','true')
+    edit.cleanup = () => {
+      observer.disconnect()
+      controller.abort()
+      button.setAttribute('aria-expanded','false')
+    }
+    position()
+  }
+  const cancel = form.querySelector('[data-inline-cancel]')
+  if (cancel) cancel.onclick = () => closeInlineEdit()
+  let leaving = false
+  if (autoSave) {
+    const input = form.elements.title
+    input.addEventListener('blur', () => {
+      if (inlineEdit !== edit || edit.busy) return
+      leaving = true
+      if (!input.value.trim()) {
+        closeInlineEdit(false)
+        notify('El nombre de la tarea no puede quedar vacío.')
+      } else form.requestSubmit()
+    })
+  }
+  form.onkeydown = event => {
+    if (event.key === 'Escape' && !edit.busy && !form.querySelector(':popover-open')) {
+      event.stopPropagation()
+      closeInlineEdit()
+    }
+  }
+  form.onsubmit = async event => {
+    event.preventDefault()
+    if (saving || edit.busy) return
+    const value = inlineValue(form,key)
+    if (key === 'title' && !value) {
+      notify('Escribe un nombre para la tarea.')
+      return
+    }
+    if (JSON.stringify(value) === edit.initial) {
+      closeInlineEdit(!leaving)
+      return
+    }
+    edit.busy = true
+    const table = cell.closest('.table-wrap')
+    const wraps = [...app.querySelectorAll('.table-wrap')]
+    const scrollLeft = table?.scrollLeft || 0
+    const tableIndex = wraps.indexOf(table)
+    const controls = [...form.elements]
+    controls.forEach(control => { control.disabled = true })
+    const saved = await change(data => {
+      const current = nameBy(data.tasks,task.id)
+      if (!current) throw Error('La tarea fue eliminada.')
+      if (key === 'status' || key === 'format') applyTaskChoice(data,current,key,value)
+      else current[key] = value
+      if (key === 'people') current.person = value[0] || ''
+    })
+    if (!saved) {
+      controls.forEach(control => { control.disabled = false })
+      edit.busy = false
+      form.querySelector('[aria-pressed="true"],input:not([type=hidden]),select,textarea')?.focus({ preventScroll:true })
+      return
+    }
+    const newTable = app.querySelectorAll('.table-wrap')[tableIndex]
+    if (newTable) {
+      newTable.scrollLeft = scrollLeft
+      if (!leaving) newTable.querySelector(`[data-inline-task="${CSS.escape(task.id)}"][data-inline-field="${key}"]`)?.focus({ preventScroll:true })
+    }
+    notify('Tarea actualizada.')
+  }
+  const focusTarget = form.querySelector('[aria-pressed="true"],input:checked') || form.querySelector('input:not([type=hidden]),select,textarea,button')
+  focusTarget.focus({ preventScroll:true })
+  if (focusTarget.matches('[data-date-toggle]')) toggleDatePicker(focusTarget)
+}
+
+function renderBrandTaskRow(task,index) {
+  const today = localDay()
+  const resourceLines = (task.references || '').split('\n').map(line => line.trim()).filter(Boolean)
+  const resources = resourceLines.length ? `<ul class="brand-references">${resourceLines.map(line => {
+    const url = safeHttpUrl(line)
+    return `<li>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(line)}</a>` : esc(line)}</li>`
+  }).join('')}</ul>` : ''
+  const people = assignees(task)
+  const responsible = people.length
+    ? `<span class="brand-task-people"><span class="stack" aria-hidden="true">${people.slice(0,3).map(person => avatar(person,true)).join('')}</span><span>${esc(assigneeNames(task))}</span></span>`
+    : 'Sin asignar'
+  return `<tr role="row">
+    <td role="cell" data-task-field="rowNumber">${index + 1}</td>
+    ${taskCell(task,'people',responsible)}
+    ${taskCell(task,'title',esc(task.title),'task-title-cell',taskDetails(task))}
+    ${taskCell(task,'status',taskStatus(task))}
+    ${taskCell(task,'due',dateLabel(task.due),isOverdue(task,today) ? 'delivery-late' : '')}
+    ${taskCell(task,'publishOn',dateLabel(task.publishOn))}
+    ${taskCell(task,'format',taskFormat(task))}
+    ${taskCell(task,'postType',esc(task.postType || '—'))}
+    ${taskCell(task,'copy',esc(task.copy || '—'),'brand-copy')}
+    ${taskCell(task,'notes',esc(task.notes || '—'),'brand-copy')}
+    ${taskCell(task,'references',resources ? 'Editar recursos' : '—','resource-cell',resources)}
+  </tr>`
+}
+
+const projectTag = task => {
+  const project = nameBy(state.projects, task.project)
+  return taskPill('project',project || { id:'',name:'Sin proyecto' })
+}
+const priorityTag = task => taskPill('priority',{ id:task.priority || '',name:task.priority || 'Sin prioridad' })
+function renderList(tasks, today) {
+  return `<div class="table-wrap task-list-table"><table role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Tarea</th><th scope="col" role="columnheader">Estado</th><th scope="col" role="columnheader">Responsable</th><th scope="col" role="columnheader">Proyecto</th><th scope="col" role="columnheader">Fecha</th><th scope="col" role="columnheader">Prioridad</th></tr></thead><tbody role="rowgroup">
+  ${tasks.map(task => {
+    const late = today && isOverdue(task,today)
+    return `<tr role="row">
+      ${taskCell(task,'title',esc(task.title),'task-title-cell',taskDetails(task))}
+      ${taskCell(task,'status',taskStatus(task))}
+      ${taskCell(task,'people',esc(assigneeNames(task)))}
+      ${taskCell(task,'project',projectTag(task))}
+      ${taskCell(task,'due',dateLabel(task.due) + (late ? ' <span class="late-label">Vencida</span>' : ''),late ? 'late-date' : '')}
+      ${taskCell(task,'priority',priorityTag(task))}
+    </tr>`
+  }).join('')}
+  </tbody></table>${tasks.length ? '' : '<p class="empty">No hay tareas con estos filtros.</p>'}</div>`
+}
+
+let projectWeek = ''
+
+function renderProjects() {
+  const today = calendarToday()
+  const projects = new Map(state.projects.map(project => [project.id,{ project,tasks:[],done:0 }]))
+  const upcoming = []
+  let total = 0
+  let completed = 0
+  for (const task of state.tasks) {
+    const entry = projects.get(task.project)
+    if (!entry) continue
+    entry.tasks.push(task)
+    total++
+    if (task.status === 'done') {
+      entry.done++
+      completed++
+    } else if (task.due && task.due >= today) upcoming.push({ task,project:entry.project })
+  }
+  const entries = [...projects.values()]
+  const percent = total ? Math.round(completed / total * 100) : 0
+  const summaries = [['Proyectos',entries.length,'projects'],['Tareas abiertas',total - completed,'clock'],['Completadas',completed,'check']]
+  return `<section class="projects-page">
+    <div class="intro"><div><h1>Proyectos</h1><p>Consulta el avance de cada proyecto.</p></div><button class="btn primary" data-action="new-project">＋ Nuevo proyecto</button></div>
+    <div class="projects-layout">
+      <div class="projects-main">
+        <dl class="projects-stats">${summaries.map(([label,count,icon]) => `<div class="project-panel"><dt>${menuIcon(icon)}${label}</dt><dd>${count}</dd></div>`).join('')}</dl>
+        ${renderProjectActivity(entries,today)}
+        <section class="project-panel" aria-labelledby="project-list-title">
+          <h2 id="project-list-title">Lista de proyectos</h2>
+          ${entries.length ? `<ul class="projects-list">${entries.map(({ project,tasks,done }) => `<li>
+            <span class="project-list-icon ${esc(project.color)}">${menuIcon('projects')}</span>
+            <div class="project-list-name"><strong>${esc(project.name)}</strong><small>${esc(project.brand || 'Sin marca')}</small></div>
+            <div class="project-list-progress"><small>${done} de ${tasks.length} completadas</small><progress aria-label="Avance de ${esc(project.name)}" value="${done}" max="${tasks.length || 1}"></progress></div>
+            <div class="item-actions"><button class="btn" data-action="project-tasks" data-id="${esc(project.id)}">Ver tareas</button><button class="btn" data-action="edit-project" data-id="${esc(project.id)}">Editar</button></div>
+          </li>`).join('')}</ul>` : '<p class="projects-empty">Aún no hay proyectos.</p>'}
+        </section>
+      </div>
+      <aside class="projects-side" aria-label="Seguimiento de proyectos">
+        <section class="project-panel projects-completion"><h2>Avance general</h2><strong>${percent}%</strong><p>${completed} de ${total} tareas completadas</p>
+          <progress aria-label="Avance general" value="${percent}" max="100"></progress>
+        </section>
+        <section class="project-panel" aria-labelledby="project-deliveries-title"><h2 id="project-deliveries-title">Próximas entregas</h2>
+          ${upcoming.length ? `<ul class="projects-deliveries">${upcoming.sort((a,b) => a.task.due.localeCompare(b.task.due)).slice(0,5).map(({ task,project }) => `<li>
+            <button type="button" data-action="edit-task" data-id="${esc(task.id)}"><span class="project-list-icon ${esc(project.color)}">${menuIcon('calendar')}</span>
+              <span><strong>${esc(task.title)}</strong><small>${esc(project.name)}</small></span><time datetime="${esc(task.due)}">${task.due === today ? 'Hoy' : dateLabel(task.due)}</time></button>
+          </li>`).join('')}</ul>` : '<p class="projects-empty">No hay entregas próximas.</p>'}
+        </section>
+      </aside>
+    </div>
+  </section>`
+}
+
+function renderProjectActivity(entries,today) {
+  const monday = projectWeek || weekStart(today)
+  const days = Array.from({ length:7 },(_,index) => calendarShift(monday,index))
+  return `<section class="project-panel" aria-labelledby="project-activity-title">
+    <div class="project-activity-heading"><div><h2 id="project-activity-title">Entregas de la semana</h2><p>${dateLabel(monday)} – ${dateLabel(days.at(-1))}</p></div>
+      <div class="project-week-controls">
+        <button class="icon-btn" type="button" data-action="project-week" data-id="-1" aria-label="Semana anterior">${menuIcon('left')}</button>
+        <button class="icon-btn" type="button" data-action="project-week" data-id="1" aria-label="Semana siguiente">${menuIcon('right')}</button>
+      </div>
+    </div>
+    ${entries.length ? `<div class="project-activity-scroll"><table class="project-activity-table">
+      <thead><tr><th scope="col">Proyecto</th>${days.map(day => `<th scope="col" title="${calendarFormat(day,{ dateStyle:'full' })}">${Number(day.slice(8))}</th>`).join('')}</tr></thead>
+      <tbody>${entries.map(({ project,tasks }) => {
+        const counts = new Map()
+        for (const { due } of tasks) counts.set(due,(counts.get(due) || 0) + 1)
+        return `<tr><th scope="row">${esc(project.name)}</th>${days.map(day => {
+          const count = counts.get(day) || 0
+          return `<td><span class="project-activity-count" data-count="${Math.min(count,3)}" aria-label="${count} ${count === 1 ? 'entrega' : 'entregas'}">${count || '–'}</span></td>`
+        }).join('')}</tr>`
+      }).join('')}</tbody>
+    </table></div>` : '<p class="projects-empty">Añade un proyecto para ver sus entregas.</p>'}
+  </section>`
+}
+const personFrameControls = {
+  x:{ label:'Horizontal', min:0,max:100,initial:50 },
+  y:{ label:'Vertical', min:0,max:100,initial:50 },
+  zoom:{ label:'Zoom', min:100,max:250,initial:100 }
+}
+
+function personImageFrame(frame) {
+  return Object.fromEntries(Object.entries(personFrameControls).map(([axis,{ min,max,initial }]) => [
+    axis, Number.isFinite(frame?.[axis]) ? Math.min(max,Math.max(min,frame[axis])) : initial
+  ]))
+}
+
+function personFrameStyle(frame) {
+  const { x,y,zoom } = personImageFrame(frame)
+  return `--image-x:${x}%;--image-y:${y}%;--image-zoom:${zoom / 100}`
+}
+
+function savedPersonFrame(person,key) {
+  return personImageFrame(person?.[key + 'Frame'] ?? (key === 'cover' && person?.cover ? { x:100 } : null))
+}
+
+const profileGradientStyle = slot => paletteSlots.includes(slot) ? `--person-main:var(--palette-${slot})` : ''
+const profileBackground = person => person?.profileBackground === 'gradient' || !workspaceImage(person?.cover) ? 'gradient' : 'cover'
+
+function renderPeople() {
+  return `<div class="intro"><div><h1>Equipo</h1><p>Consulta quién se encarga de cada tarea.</p></div><button class="btn primary" data-action="new-person">＋ Añadir integrante</button></div>
+    <div class="people-grid">${state.people.map(person => {
+      const photo = workspaceImage(person.photo)
+      const cover = profileBackground(person) === 'cover' ? workspaceImage(person.cover) : ''
+      const assigned = state.tasks.filter(task => assigneeIds(task).includes(person.id))
+      const done = assigned.filter(task => task.status === 'done').length
+      return `<article class="person-card person-gradient" style="${profileGradientStyle(person.gradientColor)}">
+        <button class="person-card-edit icon-btn" data-action="edit-person" data-id="${esc(person.id)}" aria-label="Editar" title="Editar perfil de ${esc(person.name)}">${menuIcon('edit')}</button>
+        ${cover ? `<img class="person-card-cover person-framed-image" src="${esc(cover)}" style="${personFrameStyle(savedPersonFrame(person,'cover'))}" alt="">` : ''}
+        <div class="person-card-info">
+          ${photo ? `<span class="person-card-photo avatar"><img class="person-framed-image" src="${esc(photo)}" style="${personFrameStyle(person.photoFrame)}" alt=""></span>` : avatar(person)}
+          <h2>${esc(person.name)}</h2>
+          ${person.role ? `<p class="person-card-role">${esc(person.role)}</p>` : ''}
+          <dl class="person-card-stats">
+            <div><dt>Abiertas</dt><dd>${assigned.length - done}</dd></div>
+            <div><dt>Completadas</dt><dd>${done}</dd></div>
+          </dl>
+        </div>
+        <div class="person-card-actions">
+          <button class="btn" data-action="person-tasks" data-id="${esc(person.id)}">Ver tareas ${menuIcon('chevron')}</button>
+        </div>
+      </article>`
+    }).join('') || '<p class="empty">Aún no hay integrantes.</p>'}</div>`
+}
+const safeHttpUrl = value => {
+  try {
+    const url = new URL(value)
+    if (url.protocol === 'https:' || url.protocol === 'http:') return url.href
+  } catch {}
+  return ''
+}
+function renderBlock(block) {
+  if (block.type === 'heading') return `<h2>${esc(block.text)}</h2>`
+  if (block.type === 'text') return `<p class="paragraph">${esc(block.text)}</p>`
+  if (block.type === 'check') return `<label class="check"><input type="checkbox" data-check="${esc(block.id)}" ${block.checked ? 'checked' : ''}> ${esc(block.text)}</label>`
+  if (block.type === 'image') {
+    const url = safeHttpUrl(block.text)
+    return url ? `<figure><img src="${esc(url)}" alt="${esc(block.alt)}" referrerpolicy="no-referrer"><figcaption>${esc(block.alt)}</figcaption></figure>` : '<p>Agrega una URL de imagen.</p>'
+  }
+  return `<div class="table-wrap"><table><thead><tr>${block.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${block.rows.map(row => `<tr>${block.headers.map((_,i) => `<td>${esc(row[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+}
+function renderPage(page) {
+  return `<div class="document"><div class="intro"><div><div class="stat-icon lavender">▤</div><h1>${esc(page.title)}</h1></div><button class="btn" data-action="rename-page">Editar página</button></div>
+    ${page.blocks.map((block,i) => `<article class="block" data-block="${esc(block.id)}"><div class="block-body">${renderBlock(block)}</div><div class="block-tools">
+      <button class="icon-btn" draggable="true" data-drag-block="${esc(block.id)}" aria-label="Arrastrar bloque">${menuIcon('drag')}</button>
+      <button class="icon-btn" data-action="block-up" data-id="${esc(block.id)}" aria-label="Subir bloque" ${i === 0 ? 'disabled' : ''}>${menuIcon('up')}</button>
+      <button class="icon-btn" data-action="block-down" data-id="${esc(block.id)}" aria-label="Bajar bloque" ${i === page.blocks.length - 1 ? 'disabled' : ''}>${menuIcon('down')}</button>
+      <button class="btn" data-action="edit-block" data-id="${esc(block.id)}">Editar</button>
+      </div></article>`).join('')}
+    <button class="btn primary add-block" data-action="new-block">＋ Añadir bloque</button></div>`
+}
+
+modal.addEventListener('close', () => modal.querySelector('.date-popover:popover-open')?.hidePopover())
+
+function openDialog(title, body, icon) {
+  modal.querySelector('.date-popover:popover-open')?.hidePopover()
+  modal.setAttribute('aria-labelledby','workspace-dialog-title')
+  modal.innerHTML = `<header><h2 id="workspace-dialog-title">${icon ? menuIcon(icon) : ''}${esc(title)}</h2><button class="icon-btn" data-close aria-label="Cerrar">${menuIcon('close')}</button></header>${body}`
+  modal.querySelector('[data-close]').onclick = () => modal.close()
+  if (!modal.open) modal.showModal()
+  animateEntrance(modal,{ y:13,scale:.98,duration:240 })
+}
+const field = (label, name, value = '', extra = '') => `<label>${label}<input name="${name}" value="${esc(value)}" ${extra}></label>`
+const select = (label, name, list, value) => `<label>${label}<select name="${name}" aria-label="${esc(label)}">${options(list,value)}</select></label>`
+const area = (label, name, value = '', extra = '') => `<label>${label}<textarea name="${name}" rows="4" ${extra}>${esc(value)}</textarea></label>`
+function editForm(title, body, save, remove, submitLabel = remove ? 'Guardar cambios' : 'Crear', destructive = false) {
+  openDialog(title, `<form class="workspace-form">
+    <div class="workspace-form-body">${body}</div>
+    <footer>${remove ? '<button type="button" class="btn danger" data-remove>Eliminar</button>' : ''}
+      <button class="btn" type="button" data-cancel>Cancelar</button>
+      <button type="submit" class="btn ${destructive ? 'danger' : 'primary'}">${submitLabel}</button>
+    </footer>
+  </form>`,destructive ? 'alert' : 'edit')
+  const form = modal.querySelector('form')
+  const cancel = form.querySelector('[data-cancel]')
+  cancel.onclick = () => modal.close()
+  if (destructive) cancel.focus()
+  async function submit(callback) {
+    const buttons = [...form.querySelectorAll('button:not([disabled])')]
+    buttons.forEach(b => { b.disabled = true })
+    if (await callback()) modal.close()
+    buttons.forEach(b => { b.disabled = false })
+  }
+  form.onsubmit = event => {
+    event.preventDefault()
+    const values = Object.fromEntries(new FormData(form))
+    for (const key of Object.keys(values)) values[key] = values[key].trim()
+    const blank = [...form.elements].find(input => input.required && !values[input.name])
+    if (blank) {
+      blank.focus()
+      notify('Completa los campos obligatorios.')
+      return
+    }
+    submit(() => save(values,form))
+  }
+  form.querySelector('[data-remove]')?.addEventListener('click', () => {
+    if (confirm(form.dataset.removeConfirm || '¿Eliminar este elemento?')) submit(remove)
+  })
+  return form
+}
+function upsert(items, item, editing) {
+  const index = items.findIndex(old => old.id === item.id)
+  if (index !== -1) items[index] = { ...items[index], ...item }
+  else if (!editing) items.push(item)
+  else throw Error('Elemento eliminado')
+}
+const defaultFormats = ['Reel','Carrusel','Historia','Imagen']
+const taskFormats = () => state.taskFormats ?? defaultFormats
+
+function statusOptions(data) {
+  return statuses.map(([id,name]) => ({ id,name,stage:id })).concat(data.taskStatuses ?? [])
+}
+
+const labelColorKey = (key,value) => key + ':' + (key === 'format' ? value.normalize('NFC').toLocaleLowerCase('es') : value)
+const statusPillSlots = { todo:'purple',doing:'sky',review:'pink',done:'green' }
+const formatPillSlots = { reel:'cyan',carrusel:'orchid',historia:'pink',imagen:'gold' }
+const projectPillSlots = { lavender:'purple',blue:'sky',rose:'pink',green:'green',amber:'gold' }
+const priorityPillSlots = { baja:'green',media:'gold',alta:'red' }
+function taskPillSlot(key,option) {
+  const slots = { status:statusPillSlots,format:formatPillSlots,project:projectPillSlots,priority:priorityPillSlots }[key]
+  const tone = key === 'status' ? option.stage : key === 'project'
+    ? nameBy(state.projects,option.id)?.color : option.id.toLocaleLowerCase('es')
+  return Object.hasOwn(slots,tone) ? slots[tone] : 'purple'
+}
+function taskPillStyle(key,option) {
+  const value = option.id
+  const custom = state.taskLabelColors?.[labelColorKey(key,value)]
+  const slot = taskPillSlot(key,option)
+  const fill = hexColor(custom) ? custom : value ? `var(--palette-${slot})` : 'var(--raised)'
+  const ink = hexColor(custom) ? onColor(rgb(custom)) : value ? `var(--on-palette-${slot})` : 'var(--muted)'
+  return `--task-pill-fill:${fill};--task-pill-ink:${ink}`
+}
+function taskPill(key,option) {
+  const icon = key === 'status' ? metrics.find(([stage]) => stage === option.stage)?.[2] || 'clock'
+    : { format:'page',project:'projects',priority:'alert' }[key]
+  return `<span class="task-pill" style="${taskPillStyle(key,option)}" title="${esc(option.name)}">${menuIcon(icon)}<span>${esc(option.name)}</span></span>`
+}
+
+function taskChoices(key, task, initialStatus, inline = false, projects = entities(state.projects,'Sin proyecto')) {
+  const isStatus = key === 'status'
+  const stage = task?.status || initialStatus || 'todo'
+  const statusList = statusOptions(state)
+  const selected = isStatus ? (nameBy(statusList,task?.statusOption)?.id || stage)
+    : (task?.[key] || (key === 'priority' ? 'Media' : ''))
+  const choicePairs = key === 'project' ? projects : key === 'priority' ? priorities
+    : [['','Sin formato'],...[...new Set(taskFormats().concat(selected || []))].map(name => [name,name])]
+  const choices = isStatus ? statusList : choicePairs.map(([id,name]) => ({ id,name }))
+  if (!choices.length) choices.push({ id:'',name:'Sin proyecto' })
+  const chosen = nameBy(choices,selected) || choices[0]
+  const pickerId = inline ? '' : 'task-picker-' + id()
+  const label = inlineFields[key]
+  const noun = isStatus ? 'estado' : 'formato'
+  return `<div class="task-choices">
+    <span class="task-choice-label">${label}</span>
+    ${inline ? '' : `<button type="button" class="task-choice-toggle" data-choice-toggle aria-controls="${pickerId}" aria-expanded="false" aria-label="${label}: ${esc(chosen.name)}">
+      ${taskPill(key,chosen)}${menuIcon('chevron')}
+    </button>`}
+    <input type="hidden" name="${key}" value="${esc(chosen.id)}">
+    <div class="task-picker-options ${inline ? '' : 'task-picker'}" ${inline ? '' : `id="${pickerId}" popover`} role="group" aria-label="${label}">
+      ${choices.map(option => `<button type="button" data-task-option="${esc(option.id)}" aria-pressed="${option.id === chosen.id}">${taskPill(key,option)}${menuIcon('check')}</button>`).join('')}
+    </div>
+    ${isStatus || key === 'format' ? `<button class="btn task-choice-add" type="button" data-reveal-choice="${noun}" aria-expanded="false">${menuIcon('plus')}<span>Añadir ${noun}</span></button>
+    <div class="task-choice-extra" hidden>
+      ${field('Nombre del nuevo ' + noun,key + 'New','','maxlength="60"')}
+      ${isStatus ? select('Contar en','statusStage',statuses,stage) : ''}
+    </div>` : ''}
+  </div>`
+}
+
+const taskLabelSwatches = [
+  ['Amarillo','#FFCA68'],['Coral','#FF795F'],['Rosa','#F7589A'],
+  ['Fucsia','#CF52D9'],['Morado','#8E59E4'],['Azul','#538CEC'],
+  ['Celeste','#59C9E6'],['Turquesa','#4AD5BB'],['Verde','#65CE57']
+]
+
+function editTaskColors() {
+  const formats = new Map()
+  for (const name of [...taskFormats(),...state.tasks.map(task => task.format).filter(Boolean)]) {
+    const key = labelColorKey('format',name)
+    if (!formats.has(key)) formats.set(key,{ id:name,name })
+  }
+  const rows = (key,items) => items.map(option => {
+    const colorKey = labelColorKey(key,option.id)
+    const custom = state.taskLabelColors?.[colorKey]
+    return `<details name="task-label-colors" class="task-color-row" data-label-color="${esc(colorKey)}" data-label-slot="${taskPillSlot(key,option)}">
+      <summary aria-label="Cambiar color de ${esc(option.name)}">
+        ${taskPill(key,option)}${menuIcon('chevron')}
+      </summary>
+      <div class="task-color-controls">
+        <div class="task-color-swatches" role="group" aria-label="Gama de colores">
+          ${taskLabelSwatches.map(([name,color]) => `<button type="button" data-label-swatch="${color}" aria-label="${name}" title="${name}" aria-pressed="false"
+            style="--swatch:${color};--swatch-ink:${onColor(rgb(color))}">${menuIcon('check')}</button>`).join('')}
+        </div>
+        <div class="task-color-actions">
+          <label><input type="color" aria-label="Color de ${esc(option.name)}" value="${hexColor(custom) ? custom : '#000000'}"> Personalizado</label>
+          <button class="btn" type="button" data-reset-label-color aria-label="Restablecer color de ${esc(option.name)}" ${hexColor(custom) ? '' : 'disabled'}>Restablecer</button>
+        </div>
+      </div>
+    </details>`
+  }).join('')
+  const pending = new Map()
+  const form = editForm('Colores de etiquetas',`<div class="task-color-settings">
+    <fieldset><legend>Estados</legend>${rows('status',statusOptions(state))}</fieldset>
+    <fieldset><legend>Formatos</legend>${formats.size ? rows('format',[...formats.values()]) : '<p>No hay formatos guardados.</p>'}</fieldset>
+    <fieldset><legend>Proyectos</legend>${state.projects.length ? rows('project',state.projects) : '<p>No hay proyectos guardados.</p>'}</fieldset>
+    <fieldset><legend>Prioridades</legend>${rows('priority',priorities.map(([id,name]) => ({ id,name })))}</fieldset>
+  </div>`, () => !pending.size || change(data => {
+    const colors = data.taskLabelColors ??= {}
+    for (const [key,color] of pending) {
+      if (color) colors[key] = color
+      else delete colors[key]
+    }
+  }), null,'Guardar colores')
+  for (const row of form.querySelectorAll('.task-color-row')) {
+    const key = row.dataset.labelColor
+    const input = row.querySelector('input')
+    const reset = row.querySelector('[data-reset-label-color]')
+    const pill = row.querySelector('.task-pill')
+    const swatches = row.querySelector('.task-color-swatches')
+    const slot = row.dataset.labelSlot
+    const defaultColor = getComputedStyle(document.documentElement).getPropertyValue('--palette-' + slot)
+    const defaultHex = '#' + (defaultColor.match(/\d+/g) ?? [0,0,0]).slice(0,3).map(value => Number(value).toString(16).padStart(2,'0')).join('')
+    if (reset.disabled) input.value = defaultHex
+    const markSwatch = () => {
+      swatches.querySelectorAll('[data-label-swatch]').forEach(button => {
+        button.setAttribute('aria-pressed',String(button.dataset.labelSwatch.toLowerCase() === input.value))
+      })
+    }
+    const updateColor = color => {
+      if (color !== null && !hexColor(color)) return
+      pending.set(key,color)
+      input.value = color || defaultHex
+      reset.disabled = color === null
+      pill.style.setProperty('--task-pill-fill',color || `var(--palette-${slot})`)
+      pill.style.setProperty('--task-pill-ink',color ? onColor(rgb(color)) : `var(--on-palette-${slot})`)
+      markSwatch()
+    }
+    markSwatch()
+    input.oninput = () => updateColor(input.value)
+    reset.onclick = () => updateColor(null)
+    swatches.onclick = event => {
+      const button = event.target.closest('[data-label-swatch]')
+      if (button) updateColor(button.dataset.labelSwatch)
+    }
+  }
+}
+
+function readTaskChoice(data, key) {
+  const name = (data.get(key + 'New') || '').trim()
+  return { selected:data.get(key) || '', name, stage:name && key === 'status' ? data.get('statusStage') : '' }
+}
+
+function applyTaskChoice(data, task, key, { selected, name, stage }) {
+  const sameName = (a,b) => a.normalize('NFC').toLocaleLowerCase('es') === b.normalize('NFC').toLocaleLowerCase('es')
+  if (key === 'format') {
+    const formats = data.taskFormats ?? defaultFormats
+    task.format = name ? (formats.find(format => sameName(format,name)) || name) : selected
+    if (name && !formats.includes(task.format)) data.taskFormats = [...formats,task.format]
+    return
+  }
+
+  const choices = statusOptions(data)
+  let chosen = name ? choices.find(choice => sameName(choice.name,name)) : nameBy(choices,selected)
+  if (name && !chosen) {
+    chosen = { id:id(),name,stage }
+    data.taskStatuses = [...(data.taskStatuses ?? []),chosen]
+  }
+  if (!chosen) return
+  task.status = chosen.stage
+  task.statusOption = chosen.id === chosen.stage ? '' : chosen.id
+}
+
+function editFormats() {
+  editForm('Editar formatos', area('Formatos sugeridos (uno por línea)','formats',taskFormats().join('\n')),
+    ({ formats }) => {
+      const names = formats.split('\n').map(name => name.trim()).filter(Boolean)
+      if (names.some(name => name.length > 60)) {
+        notify('Cada formato puede tener hasta 60 caracteres.')
+        return false
+      }
+      const unique = new Map()
+      for (const name of names) {
+        const key = name.normalize('NFC').toLocaleLowerCase('es')
+        if (!unique.has(key)) unique.set(key,name)
+      }
+      return change(data => { data.taskFormats = [...unique.values()] })
+    }, null, 'Guardar formatos')
+}
+
+function editTask(task, initialStatus, presetDue, taskBrand = currentBrand()) {
+  const key = task?.id || id()
+  const brand = task ? null : taskBrand
+  const projects = brand ? state.projects.filter(p => brandKey(p.brand) === brand.key) : state.projects
+  const projectChoices = brand?.key ? projects.map(p => [p.id,p.name]) : entities(projects,'Sin proyecto')
+  const selectedProject = task?.project ?? (projectFilter || (brand?.key ? projects[0]?.id : ''))
+  const selectedPeople = task ? assigneeIds(task) : personFilter ? [personFilter] : []
+  const planningMonth = task ? task.planningMonth : brand && monthPattern.test(brandMonth()) ? brandMonth() : ''
+  editForm(task ? 'Editar tarea' : 'Nueva tarea',`<div class="task-editor-body">
+    ${field('Nombre de la tarea','title',task?.title,'required maxlength="150"')}
+    <fieldset class="task-editor-section"><legend>Organización</legend>
+      <div class="task-editor-grid">
+        ${taskChoices('project',{ project:selectedProject },undefined,false,projectChoices)}
+        ${taskChoices('priority',task)}
+        ${taskChoices('status',task,initialStatus)}
+        ${taskChoices('format',task)}
+      </div>
+    </fieldset>
+    <fieldset class="task-editor-section"><legend>Fechas</legend>
+      <div class="task-editor-grid task-editor-dates">
+        ${dateField('Fecha de entrega','due',task?.due || presetDue)}
+        ${dateField('Fecha de publicación','publishOn',task?.publishOn)}
+        ${field('Mes del tablero','planningMonth',planningMonth,'type="month" pattern="[0-9]{4}-(0[1-9]|1[0-2])"')}
+      </div>
+    </fieldset>
+    <fieldset class="task-editor-section"><legend>Responsables</legend>
+      <div class="task-assignees">
+        ${state.people.map(person => `<label><input type="checkbox" name="people" value="${esc(person.id)}" ${selectedPeople.includes(person.id) ? 'checked' : ''}><span>${esc(person.name)}</span></label>`).join('') || '<small>Añade integrantes en Equipo.</small>'}
+      </div>
+    </fieldset>
+    <details class="task-editor-details" ${task?.description || task?.copy || task?.references ? 'open' : ''}>
+      <summary>Descripción y recursos${menuIcon('chevron')}</summary>
+      <div class="task-editor-detail-fields">
+        ${area('Descripción','description',task?.description)}
+        ${field('Tipo de publicación','postType',task?.postType,'maxlength="60" placeholder="Ej.: Orgánica, Pauta, Campaña"')}
+        ${area('Texto o copy','copy',task?.copy)}
+        ${area('Observaciones de la pieza','notes',task?.notes)}
+        ${area('Recursos referentes','references',task?.references,'placeholder="Un enlace o recurso por línea"')}
+      </div>
+    </details>
+  </div>`,
+    (values,form) => {
+      const fields = new FormData(form)
+      const people = fields.getAll('people')
+      const { status, statusNew, statusStage, format, formatNew, ...taskValues } = values
+      return change(data => {
+        if (brand?.key && brandKey(nameBy(data.projects,taskValues.project)?.brand) !== brand.key) throw Error('El proyecto cambió de marca')
+        const next = { id:key, ...taskValues, people, person:people[0] || '', status:task?.status || initialStatus }
+        applyTaskChoice(data,next,'status',readTaskChoice(fields,'status'))
+        applyTaskChoice(data,next,'format',readTaskChoice(fields,'format'))
+        upsert(data.tasks,next,Boolean(task))
+      })
+    },
+    task && (() => change(data => { data.tasks = data.tasks.filter(t => t.id !== key) })))
+}
+
+function personImageField(key,label,removeLabel,person) {
+  const image = workspaceImage(person?.[key])
+  const frame = savedPersonFrame(person,key)
+  return `<details class="appearance-setting person-image-editor" data-frame-editor="${key}">
+    <summary>${menuIcon(key === 'photo' ? 'people' : 'image')}<span>${key === 'photo' ? 'Foto de perfil' : 'Portada'}</span>
+      <span class="appearance-setting-value" data-person-image-status>${image ? 'Cargada' : 'Añadir'}</span>${menuIcon('chevron')}
+    </summary>
+    <div class="appearance-setting-body">
+    <label>${label} <input type="file" accept="image/*"></label>
+    ${image ? `<label class="check profile-remove-photo"><input type="checkbox"> ${removeLabel}</label>` : ''}
+    <div class="person-image-adjustments"${image ? '' : ' hidden'}>
+      <div class="person-image-preview person-image-preview-${key}">
+        <img class="person-framed-image"${image ? ` src="${esc(image)}"` : ''} style="${personFrameStyle(frame)}" alt="">
+      </div>
+      <div class="person-image-sliders">${Object.entries(personFrameControls).map(([axis,{ label:axisLabel,min,max }]) =>
+        `<label>${axisLabel}<input type="range" data-frame-axis="${axis}" min="${min}" max="${max}" value="${frame[axis]}" aria-label="${axisLabel} · ${label}"></label>`
+      ).join('')}</div>
+    </div>
+    </div>
+  </details>`
+}
+
+const readPersonImageFrame = editor => personImageFrame(Object.fromEntries(
+  [...editor.querySelectorAll('[data-frame-axis]')].map(input => [input.dataset.frameAxis,input.valueAsNumber])
+))
+
+function editEntity(kind, item) {
+  const project = kind === 'projects'
+  const key = item?.id || id()
+  const label = project ? 'proyecto' : 'integrante'
+  const brands = brandEntries()
+  const brandField = project
+    ? field('Marca','brand',item?.brand,'maxlength="80" list="known-brands" placeholder="Escribe o elige una marca"') +
+      `<datalist id="known-brands">${[...brands.values()].map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist>`
+    : ''
+  const scheme = appearancePalettes[appearance.palette]
+  const gradientColors = [['','Automático'],...paletteOrder(scheme).map(index => [paletteSlots[index],scheme.names[index]])]
+  const colors = [['lavender','Lavanda'],['blue','Azul'],['rose','Rosa'],['green','Verde'],['amber','Ámbar']]
+  const colorField = select(project ? 'Color' : 'Color del avatar','color',colors,item?.color || 'lavender')
+  const nameField = field('Nombre','name',item?.name,'required maxlength="80"')
+  const cover = workspaceImage(item?.cover)
+  const backgroundStyle = profileBackground(item)
+  const check = `<span class="appearance-mode-check">${menuIcon('check')}</span>`
+  const body = project ? `<div class="project-editor-fields">${nameField}<div>${brandField}${colorField}</div></div>` :
+    `<div class="person-settings">
+      <fieldset class="appearance-display"><legend>Fondo de la tarjeta</legend>
+        <input type="hidden" name="profileBackground" value="${backgroundStyle}">
+        <div class="appearance-modes person-background-options">
+          <button class="appearance-mode" type="button" data-profile-background="gradient" aria-pressed="${backgroundStyle === 'gradient'}">
+            <span class="appearance-mode-preview person-gradient" style="${profileGradientStyle(item?.gradientColor)}" aria-hidden="true">${check}</span>
+            <span>Degradado</span>
+          </button>
+          <button class="appearance-mode" type="button" data-profile-background="cover" aria-pressed="${backgroundStyle === 'cover'}">
+            <span class="appearance-mode-preview person-cover-option" aria-hidden="true">
+              ${menuIcon('image')}<img class="person-framed-image" ${cover ? `src="${esc(cover)}"` : 'hidden'} style="${personFrameStyle(savedPersonFrame(item,'cover'))}" alt="">
+              ${check}
+            </span>
+            <span>Imagen de portada</span>
+          </button>
+        </div>
+      </fieldset>
+      <section class="appearance-settings">
+        <h3>Perfil</h3>
+        <div class="appearance-settings-list person-settings-fields">
+          ${nameField}${field('Cargo','role',item?.role,'maxlength="80"')}
+          ${field('Correo de Google','email',item?.email,'type="email" maxlength="120" autocomplete="off" placeholder="nombre@gmail.com"')}
+        </div>
+      </section>
+      <section class="appearance-settings">
+        <h3>Imágenes</h3>
+        <div class="appearance-settings-list">
+          ${personImageField('photo','Subir foto de perfil','Quitar foto de perfil',item)}
+          ${personImageField('cover','Subir imagen de portada','Quitar imagen de portada',item)}
+        </div>
+      </section>
+      <section class="appearance-settings">
+        <h3>Colores</h3>
+        <div class="appearance-settings-list person-settings-fields">
+          ${select('Color principal del degradado','gradientColor',gradientColors,item?.gradientColor || '')}
+          ${colorField}
+        </div>
+      </section>
+      <p class="profile-message" role="status"></p>
+    </div>`
+  const form = editForm(item ? 'Editar ' + label : (project ? 'Nuevo proyecto' : 'Añadir integrante'),body,
+    async (values,form) => {
+      const next = { id:key,...values }
+      try {
+        for (const editor of form.querySelectorAll('[data-frame-editor]')) {
+          const field = editor.dataset.frameEditor
+          const frameKey = field + 'Frame'
+          const file = editor.querySelector('input[type="file"]').files[0]
+          const frame = readPersonImageFrame(editor)
+          if (file) {
+            next[field] = await cropWorkspaceImage(file,null,field === 'photo' ? 480 : 800)
+            next[frameKey] = frame
+          } else if (editor.querySelector('input[type="checkbox"]')?.checked) {
+            next[field] = ''
+            next[frameKey] = null
+          } else if (workspaceImage(item?.[field]) && JSON.stringify(frame) !== JSON.stringify(savedPersonFrame(item,field))) {
+            next[frameKey] = frame
+          }
+        }
+      } catch {
+        form.querySelector('.profile-message').textContent = 'Elige imágenes compatibles de hasta 20 MB.'
+        return false
+      }
+      return change(data => upsert(data[kind],next,Boolean(item)))
+    },
+    // Eliminar integrante: también se quita de las tareas y recordatorios donde estaba asignado.
+    item && !project ? () => change(data => {
+      data.people = data.people.filter(person => person.id !== key)
+      for (const task of data.tasks) {
+        if (!assigneeIds(task).includes(key)) continue
+        task.people = assigneeIds(task).filter(personId => personId !== key)
+        task.person = task.people[0] || ''
+      }
+      for (const reminder of data.reminders ?? []) if (reminder.person === key) reminder.person = ''
+    }) : null, item ? 'Guardar cambios' : 'Crear')
+  if (item && !project) form.dataset.removeConfirm = `¿Eliminar a ${item.name} del equipo? Sus tareas quedarán sin esta persona asignada.`
+  const previews = new Set()
+  if (project) return
+  const background = form.elements.profileBackground
+  const backgroundButtons = [...form.querySelectorAll('[data-profile-background]')]
+  const coverEditor = form.querySelector('[data-frame-editor="cover"]')
+  const coverInput = coverEditor.querySelector('input[type="file"]')
+  const coverSample = form.querySelector('.person-cover-option img')
+  function setBackground(value) {
+    background.value = value
+    backgroundButtons.forEach(button => button.setAttribute('aria-pressed',String(button.dataset.profileBackground === value)))
+  }
+
+  const gradientColor = form.elements.gradientColor
+  if (item?.gradientColor && paletteSlots.includes(item.gradientColor) &&
+      !Array.from(gradientColor.options).some(option => option.value === item.gradientColor)) {
+    gradientColor.add(new Option('Color de la paleta anterior',item.gradientColor))
+    gradientColor.value = item.gradientColor
+  }
+  const sample = form.querySelector('.person-background-options .person-gradient')
+  gradientColor.addEventListener('change',() => { sample.style.cssText = profileGradientStyle(gradientColor.value) })
+  backgroundButtons.forEach(button => button.addEventListener('click',() => {
+    if (button.dataset.profileBackground === 'cover' && coverSample.hidden) {
+      coverEditor.open = true
+      coverInput.click()
+      return
+    }
+    setBackground(button.dataset.profileBackground)
+  }))
+  for (const editor of form.querySelectorAll('[data-frame-editor]')) {
+    const field = editor.dataset.frameEditor
+    const fileInput = editor.querySelector('input[type="file"]')
+    const remove = editor.querySelector('input[type="checkbox"]')
+    const preview = editor.querySelector('img')
+    const adjustments = editor.querySelector('.person-image-adjustments')
+    const source = workspaceImage(item?.[field])
+    let objectUrl
+    const imageStatus = editor.querySelector('[data-person-image-status]')
+    function syncImage() {
+      const available = Boolean((objectUrl || source) && !remove?.checked)
+      imageStatus.textContent = available ? 'Cargada' : 'Añadir'
+      adjustments.hidden = !available
+      if (field !== 'cover') return
+      coverSample.hidden = !available
+      if (available) {
+        coverSample.src = preview.src
+        coverSample.style.cssText = preview.style.cssText
+      } else {
+        coverSample.removeAttribute('src')
+        setBackground('gradient')
+      }
+    }
+    fileInput.addEventListener('change',() => {
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl)
+        previews.delete(objectUrl)
+      }
+      const file = fileInput.files[0]
+      objectUrl = file ? URL.createObjectURL(file) : ''
+      if (objectUrl) {
+        previews.add(objectUrl)
+        if (remove) remove.checked = false
+      }
+      const frame = file ? personImageFrame() : savedPersonFrame(item,field)
+      editor.querySelectorAll('[data-frame-axis]').forEach(input => { input.value = frame[input.dataset.frameAxis] })
+      if (objectUrl || source) preview.src = objectUrl || source
+      else preview.removeAttribute('src')
+      preview.style.cssText = personFrameStyle(frame)
+      syncImage()
+      if (file && field === 'cover') setBackground('cover')
+    })
+    remove?.addEventListener('change',() => {
+      if (remove.checked && fileInput.files.length) {
+        fileInput.value = ''
+        fileInput.dispatchEvent(new Event('change'))
+      }
+      syncImage()
+    })
+    editor.addEventListener('input',event => {
+      if (event.target.matches('[data-frame-axis]')) {
+        preview.style.cssText = personFrameStyle(readPersonImageFrame(editor))
+        if (field === 'cover') coverSample.style.cssText = preview.style.cssText
+      }
+    })
+  }
+  modal.addEventListener('close',() => previews.forEach(url => URL.revokeObjectURL(url)),{ once:true })
+}
+function editPage(page) {
+  const key = page?.id || id()
+  editForm(page ? 'Editar página' : 'Nueva página', field('Título','title',page?.title,'required maxlength="100"'), async values => {
+    const ok = await change(data => upsert(data.pages, { id:key, ...(page ? {} : { blocks: [] }), ...values }, Boolean(page)))
+    if (ok) go('page/' + key)
+    return ok
+  }, page && (async () => {
+    const ok = await change(data => { data.pages = data.pages.filter(p => p.id !== key) })
+    if (ok) go('home')
+    return ok
+  }))
+}
+function editBlock(page, block) {
+  const key = block?.id || id()
+  const form = editForm(block ? 'Editar bloque' : 'Añadir bloque',
+    select('Tipo','type',Object.entries(types),block?.type || 'text') + '<div id="block-fields"></div>',
+    values => change(data => {
+      const entry = { id:key, type:values.type }
+      if (values.type === 'table') {
+        entry.headers = values.headers.split('|').map(value => value.trim())
+        entry.rows = values.rows.trim() ? values.rows.split('\n').map(row => row.split('|').map(value => value.trim())) : []
+        if (entry.rows.some(row => row.length !== entry.headers.length)) throw Error('Columnas desiguales')
+      } else {
+        entry.text = values.text
+        if (values.type === 'image') entry.alt = values.alt
+        if (values.type === 'check') entry.checked = block?.checked || false
+      }
+      upsert(nameBy(data.pages,page.id).blocks, entry, Boolean(block))
+    }), block && (() => change(data => {
+      const p = nameBy(data.pages,page.id)
+      p.blocks = p.blocks.filter(b => b.id !== key)
+    })))
+  function fields() {
+    const type = form.elements.type.value
+    const previous = block?.type === type ? block : null
+    form.querySelector('#block-fields').innerHTML = type === 'table'
+      ? field('Columnas (separadas por |)','headers',previous?.headers.join(' | ') || 'Nombre | Estado','required') +
+        area('Filas (una por línea, con celdas separadas por |)','rows',previous?.rows.map(row => row.join(' | ')).join('\n'))
+      : type === 'image'
+        ? field('URL de la imagen','text',previous?.text,'type="url" pattern="https?://.+" required') + field('Descripción de la imagen','alt',previous?.alt)
+        : area('Contenido','text',previous?.text,'required')
+    const rows = form.elements.rows
+    if (rows) {
+      const validate = () => {
+        const width = form.elements.headers.value.split('|').length
+        const invalid = rows.value.trim() && rows.value.split('\n').some(row => row.split('|').length !== width)
+        rows.setCustomValidity(invalid ? 'Cada fila debe tener tantas celdas como columnas.' : '')
+      }
+      rows.addEventListener('input',validate)
+      form.elements.headers.addEventListener('input',validate)
+      validate()
+    }
+  }
+  form.elements.type.onchange = fields
+  fields()
+}
+function search() {
+  openDialog('Buscar en Ideario App', '<input id="query" type="search" placeholder="Buscar tareas y páginas…" aria-label="Buscar tareas y páginas"><div id="results"></div>')
+  const input = modal.querySelector('#query')
+  function results() {
+    const q = input.value.trim().toLocaleLowerCase('es')
+    const items = [
+      ...state.pages.filter(p => [p.title,...p.blocks.map(b => b.text)].some(v => v?.toLocaleLowerCase('es').includes(q))).map(p => ['nav','page/' + p.id,p.title,'Página']),
+      ...state.tasks.filter(t => [t.title,t.description].some(v => v.toLocaleLowerCase('es').includes(q))).map(t => ['edit-task',t.id,t.title,'Tarea'])
+    ].slice(0,12)
+    modal.querySelector('#results').innerHTML = items.map(([action,key,title,kind]) => `<button class="result" data-action="${action}" data-id="${esc(key)}"><strong>${esc(title)}</strong><small>${kind}</small></button>`).join('') || '<p>No hay resultados.</p>'
+  }
+  input.oninput = results
+  input.focus()
+  results()
+}
+function moveBlock(pageId, blockId, target) {
+  return change(data => {
+    const list = nameBy(data.pages,pageId)?.blocks
+    const from = list?.findIndex(b => b.id === blockId) ?? -1
+    if (from < 0) return
+    const to = typeof target === 'number' ? from + target : list.findIndex(b => b.id === target)
+    if (to < 0 || to >= list.length || from === to) return
+    list.splice(to, 0, ...list.splice(from,1))
+  })
+}
+
+function openBrandOptions(entry,button) {
+  const [key,month] = JSON.parse(entry)
+  const brand = brandForKey(key)
+  if (!brand) return
+  const popover = app.querySelector('#brand-options')
+  if (popover.matches(':popover-open')) {
+    const same = button.getAttribute('aria-expanded') === 'true'
+    popover.hidePopover()
+    if (same) return
+  }
+  const label = month ? (month === 'undated' ? 'Sin mes' : monthLabel(month)) : brand.name
+  const item = (icon,action,text,danger = false) => `<button type="button" data-action="${action}" data-id="${esc(entry)}"${danger ? ' class="brand-option-danger"' : ''}>${menuIcon(icon)}${text}</button>`
+  const address = new URL(location.href)
+  address.hash = brandAddress(key,month || 'all')
+  popover.setAttribute('aria-label','Opciones de ' + label)
+  popover.innerHTML = `<p class="brand-options-label">${esc(label)}</p>
+    ${item('link','copy-brand-link','Copiar enlace')}
+    <a href="${esc(address.href)}" target="_blank" rel="noopener">${menuIcon('external')} Abrir en una nueva pestaña</a>
+    <hr>
+    ${month ? (month === 'undated' ? '' : item('duplicate','duplicate-sidebar-month','Duplicar mes') + item('timeline','move-sidebar-month','Mover a otro mes'))
+      : item('page','open-sidebar-brand','Abrir tablero') + item('plus','add-brand-month-option','Añadir mes') +
+        (key ? item('duplicate','duplicate-sidebar-brand','Duplicar marca') + item('edit','rename-sidebar-brand','Renombrar marca') : '')}
+    ${item('trash','remove-sidebar-brand-entry',month ? 'Eliminar mes' : key ? 'Eliminar marca' : 'Eliminar Sin marca y sus tareas',true)}`
+  button.setAttribute('aria-expanded','true')
+  popover.onbeforetoggle = event => {
+    if (event.newState === 'closed') button.setAttribute('aria-expanded','false')
+  }
+  popover.showPopover({ source:button })
+  const bounds = button.getBoundingClientRect()
+  const left = Math.min(Math.max(8,bounds.right - popover.offsetWidth),window.innerWidth - popover.offsetWidth - 8)
+  const top = bounds.bottom + popover.offsetHeight + 8 <= window.innerHeight
+    ? bounds.bottom + 4
+    : Math.max(8,bounds.top - popover.offsetHeight - 4)
+  popover.style.left = left + 'px'
+  popover.style.top = top + 'px'
+  popover.querySelector('button').focus({ preventScroll:true })
+}
+
+function withBrandEntry(action) {
+  return entry => {
+    const [key,month] = JSON.parse(entry)
+    const brand = brandForKey(key)
+    if (!brand) return
+    const options = app.querySelector('#brand-options')
+    options?.hidePopover()
+    action(brand,month)
+  }
+}
+
+async function copyBrandLink(brand,month) {
+  const address = new URL(location.href)
+  address.hash = brandAddress(brand.key,month || 'all')
+  try {
+    await navigator.clipboard.writeText(address.href)
+    notify('Enlace copiado.')
+  } catch {
+    openDialog('Copiar enlace',`<div class="brand-copy-field">${field('Enlace','link',address.href,'readonly')}</div>`)
+    modal.querySelector('input').select()
+  }
+}
+
+const actions = {
+  nav: (key,button) => {
+    if (modal.open) modal.close()
+    go(key)
+  },
+  'sidebar-toggle': () => {
+    if (!desktopView && mobileLayout.matches) return actions.menu()
+    sidebarCollapsed = !sidebarCollapsed
+    try { localStorage.setItem('nexo-sidebar',sidebarCollapsed ? 'compact' : 'expanded') } catch {}
+    syncSidebar()
+  },
+  menu: () => {
+    mobileMenu = !mobileMenu
+    render()
+    if (mobileMenu) animateEntrance(app.querySelector('.sidebar'),{ x:-16,y:0,scale:1,duration:220 })
+    const focus = mobileMenu ? app.querySelector('.sidebar-close') : app.querySelector('.sidebar-toggle')
+    focus?.focus({ preventScroll:true })
+  },
+  logout: signOut,
+  'brand-access': editBrandAccess,
+  'task-comments': key => showTaskComments(nameBy(state.tasks,key)),
+  'share-month': key => { const [brand,month] = JSON.parse(key); shareMonth(brand,month) },
+  'client-activity': showClientActivity,
+  'install-app': installApp,
+  appearance: editAppearance,
+  'edit-profile': editProfile,
+  search,
+  'timeline-brand': key => {
+    timelineBrandKey = key
+    renderWithMotion('.timeline-page')
+    app.querySelector('.timeline-brands [aria-pressed="true"]')?.focus({ preventScroll:true })
+  },
+  'timeline-view': key => {
+    timelineView = key
+    renderWithMotion('.timeline-page')
+    app.querySelector('.timeline-view-bar [aria-pressed="true"]')?.focus({ preventScroll:true })
+  },
+  'timeline-add': stage => editTask(null,stage,undefined,selectedTimelineBrand()),
+  'timeline-add-day': day => editTask(null,'todo',day,selectedTimelineBrand()),
+  'timeline-select-day': (day,button) => {
+    const source = button.closest('.timeline-mini') ? '.timeline-mini-grid' : '.timeline-activity-chart'
+    timelineDate = day
+    timelineMonth = day.slice(0,7)
+    timelineWeek = weekStart(day)
+    renderWithMotion('#timeline-agenda')
+    app.querySelector(`${source} [aria-pressed="true"]`)?.focus({ preventScroll:true })
+  },
+  'timeline-step-month': offset => {
+    const month = timelineMonth || (timelineDate || calendarToday()).slice(0,7)
+    timelineMonth = offsetMonth(month,Number(offset))
+    renderWithMotion('.timeline-mini-grid',Math.sign(Number(offset)) * 8)
+    app.querySelector(`.timeline-mini [data-id="${CSS.escape(offset)}"]`)?.focus({ preventScroll:true })
+  },
+  'timeline-week': offset => { timelineWeek = calendarShift(timelineWeek || weekStart(calendarToday()),Number(offset) * 7); renderWithMotion('.timeline-scroll',Math.sign(Number(offset)) * 12) },
+  'timeline-today': () => { timelineWeek = ''; renderWithMotion('.timeline-scroll') },
+  'cal-view': key => { calendarView = key; renderWithMotion('.cal-grid') },
+  'cal-select': day => { calendarDate = day; renderWithMotion('.cal-grid') },
+  'cal-day': day => { calendarDate = day; calendarView = 'day'; renderWithMotion('.cal-grid') },
+  'cal-step': offset => stepCalendar(Number(offset)),
+  'cal-mini-step': offset => stepCalendar(Number(offset),'month'),
+  'cal-new': day => editTask(null,'todo',day),
+  'toggle-brand-menu': () => {
+    brandsMenuOpen = !brandsMenuOpen
+    render()
+    app.querySelector('.sidebar-brands-toggle').focus({ preventScroll:true })
+  },
+  'toggle-brand-months': (key,button) => {
+    const expanded = button.getAttribute('aria-expanded') !== 'true'
+    expandedBrandMenus.set(key,expanded)
+    button.setAttribute('aria-expanded',String(expanded))
+    document.getElementById(button.getAttribute('aria-controls')).hidden = !expanded
+  },
+  'new-sidebar-brand': () => createSidebarBrand(),
+  'sidebar-brand-options': openBrandOptions,
+  'add-brand-month': key => addBrandMonth(brandForKey(key)),
+  'add-brand-month-option': withBrandEntry(addBrandMonth),
+  'duplicate-sidebar-brand': withBrandEntry(createSidebarBrand),
+  'rename-sidebar-brand': withBrandEntry(editBrandName),
+  'open-sidebar-brand': withBrandEntry(brand => go(brandRoute(brand.key),{ month:'all' })),
+  'duplicate-sidebar-month': withBrandEntry(editBrandMonth),
+  'move-sidebar-month': withBrandEntry((brand,month) => editBrandMonth(brand,month,true)),
+  'remove-sidebar-brand-entry': withBrandEntry(removeBrandEntry),
+  'copy-brand-link': withBrandEntry(copyBrandLink),
+  'add-brand-month-task': withBrandEntry((brand,month) => {
+    go(brandRoute(brand.key),{ month })
+    editTask(null,'todo')
+  }),
+  'brand-menu-month': entry => {
+    const [key,month] = JSON.parse(entry)
+    const fromMobileMenu = mobileMenu
+    chooseMonth(month)
+    if (route === brandRoute(key) && !fromMobileMenu) {
+      location.hash = brandAddress(key,month)
+      renderWithMotion('.brand-task-groups')
+    } else go(brandRoute(key),{ month })
+    const focus = fromMobileMenu
+      ? '.mobile-nav [data-id="brands"]'
+      : '.sidebar-brand-month[aria-current="page"]'
+    app.querySelector(focus)?.focus({ preventScroll:true })
+  },
+  'open-brand': key => {
+    const person = personFilter
+    go(key)
+    personFilter = person
+    render()
+  },
+  'brand-timeline': key => { timelineBrandKey = key; go('timeline') },
+  'duplicate-month': () => editBrandMonth(currentBrand(),brandMonth()),
+  'summary-filter': key => {
+    summaryFilter = key
+    render()
+    const control = app.querySelector(`[data-action="summary-filter"][data-id="${key}"]`)
+    control?.focus({ preventScroll:true })
+    if (key !== 'all') {
+      const showTasks = () => {
+        if (!control?.isConnected) return
+        const section = app.querySelector('#summary-tasks')
+        section.scrollIntoView({ block:'nearest' })
+        animateEntrance(section,{ y:6,scale:1,opacity:.74,duration:200 })
+      }
+      if (reducedMotion.matches) showTasks()
+      else setTimeout(showTasks,300)
+    }
+  },
+  'new-task': key => editTask(null,key || 'todo'),
+  'edit-formats': editFormats,
+  'edit-task-colors': editTaskColors,
+  'rename-brand': editBrandName,
+  'brand-photo': () => app.querySelector('#brandPhoto').click(),
+  'brand-cover-upload': () => app.querySelector('#brandCover').click(),
+  'brand-cover-remove': removeBrandCover,
+  'edit-task': key => { const task = nameBy(state.tasks,key); if (task) editTask(task) },
+  'new-project': () => editEntity('projects'),
+  'edit-project': key => editEntity('projects',nameBy(state.projects,key)),
+  'new-person': () => editEntity('people'),
+  'edit-person': key => editEntity('people',nameBy(state.people,key)),
+  'project-tasks': key => {
+    go(brandRoute(brandKey(nameBy(state.projects,key)?.brand)),{ month:'all' })
+    projectFilter = key
+    render()
+  },
+  'project-week': offset => {
+    projectWeek = calendarShift(projectWeek || weekStart(calendarToday()),Number(offset) * 7)
+    renderWithMotion('.project-activity-table',Math.sign(Number(offset)) * 7)
+    app.querySelector(`.project-week-controls [data-id="${CSS.escape(offset)}"]`)?.focus({ preventScroll:true })
+  },
+  'person-tasks': key => { go('brands'); chooseMonth('all'); personFilter = key; render() },
+  'new-page': () => editPage(),
+  'rename-page': () => editPage(findPage()),
+  'new-block': () => editBlock(findPage()),
+  'edit-block': key => { const page = findPage(); editBlock(page,nameBy(page.blocks,key)) },
+  'block-up': key => moveBlock(findPage().id,key,-1),
+  'block-down': key => moveBlock(findPage().id,key,1)
+}
+function setTaskChoiceExtra(button,expanded) {
+  const extra = button.nextElementSibling
+  extra.hidden = !expanded
+  button.setAttribute('aria-expanded',String(expanded))
+  button.lastElementChild.textContent = expanded
+    ? 'Cancelar nuevo ' + button.dataset.revealChoice
+    : 'Añadir ' + button.dataset.revealChoice
+  const input = extra.querySelector('input')
+  if (expanded) input.focus()
+  else input.value = ''
+}
+
+function toggleTaskPicker(button) {
+  const picker = document.getElementById(button.getAttribute('aria-controls'))
+  if (picker.matches(':popover-open')) {
+    picker.hidePopover()
+    return
+  }
+  picker.onbeforetoggle = event => {
+    button.setAttribute('aria-expanded',String(event.newState === 'open'))
+  }
+  picker.showPopover({ source:button })
+  positionTaskPicker(picker,button)
+  picker.querySelector('[aria-pressed="true"]')?.focus({ preventScroll:true })
+}
+
+function positionTaskPicker(picker,button) {
+  const rect = button.getBoundingClientRect()
+  picker.style.left = Math.max(8,Math.min(rect.left,window.innerWidth - picker.offsetWidth - 8)) + 'px'
+  const maxTop = window.innerHeight - picker.offsetHeight - 8
+  const top = rect.bottom + 4 <= maxTop ? rect.bottom + 4 : rect.top - picker.offsetHeight - 4
+  picker.style.top = Math.max(8,Math.min(top,maxTop)) + 'px'
+}
+
+function applyBrandFilter(trigger, value) {
+  if (value === trigger.dataset.brandFilter) return
+  if (hasInlineDraft()) {
+    notify('Guarda o cancela la edición de la celda antes de cambiar el filtro.')
+    return
+  }
+  switch (trigger.id) {
+    case 'brandMonth':
+      chooseMonth(value)
+      location.hash = brandAddress(currentBrand().key,value)
+      break
+    case 'personFilter': personFilter = value; break
+    case 'projectFilter': projectFilter = value; break
+    case 'brandStatus': brandStatusFilter = value; break
+    case 'brandSort': brandSort = value; break
+  }
+  renderWithMotion('.brand-task-groups')
+  document.getElementById(trigger.id)?.focus({ preventScroll:true })
+}
+
+function toggleBrandFilter(trigger) {
+  const panel = trigger.nextElementSibling
+  if (panel.matches(':popover-open')) {
+    panel.hidePopover()
+    return
+  }
+
+  const isMonth = trigger.id === 'brandMonth'
+  const choices = [...panel.querySelectorAll('[data-filter-value]')]
+  const years = [...panel.querySelectorAll('[data-filter-year]')]
+  const steps = [...panel.querySelectorAll('[data-year-step]')]
+  let selected = trigger.dataset.brandFilter
+  const initialYear = (monthPattern.test(selected) ? selected : currentMonth()).slice(0,4)
+  let yearIndex = years.findIndex(group => group.dataset.filterYear === initialYear)
+  const controller = new AbortController()
+  const position = () => positionTaskPicker(panel,trigger)
+
+  function setYear(index) {
+    yearIndex = index
+    years.forEach((group,i) => { group.hidden = i !== yearIndex })
+    panel.querySelector('strong').textContent = years[yearIndex].dataset.filterYear
+    steps[0].disabled = yearIndex === 0
+    steps[1].disabled = yearIndex === years.length - 1
+  }
+
+  function select(value) {
+    selected = value
+    choices.forEach(choice => choice.setAttribute('aria-pressed',String(choice.dataset.filterValue === selected)))
+  }
+
+  function close() {
+    panel.hidePopover()
+    trigger.focus({ preventScroll:true })
+  }
+
+  panel.onclick = event => {
+    const button = event.target.closest('button')
+    if (!button) return
+    if (button.hasAttribute('data-year-step')) {
+      setYear(yearIndex + Number(button.dataset.yearStep))
+      position()
+      if (button.disabled) years[yearIndex].querySelector('[data-filter-value]')?.focus()
+      return
+    }
+    const { filterCommand,filterValue } = button.dataset
+    if (isMonth && filterValue !== undefined) {
+      select(filterValue)
+      return
+    }
+    close()
+    if (filterCommand !== 'cancel') applyBrandFilter(trigger,isMonth ? selected : filterValue)
+  }
+
+  panel.onkeydown = event => {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      close()
+      return
+    }
+    if (!event.target.hasAttribute('data-filter-value')) return
+    const visible = choices.filter(choice => !choice.closest('[hidden]'))
+    const index = visible.indexOf(event.target)
+    const step = { ArrowLeft:-1,ArrowRight:1,ArrowUp:isMonth ? -3 : -1,ArrowDown:isMonth ? 3 : 1 }[event.key]
+    if (step === undefined && !['Home','End'].includes(event.key)) return
+    event.preventDefault()
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? visible.length - 1 :
+      Math.max(0,Math.min(visible.length - 1,index + step))
+    visible[next]?.focus()
+  }
+
+  select(selected)
+  if (isMonth) setYear(yearIndex)
+  panel.showPopover({ source:trigger })
+  trigger.setAttribute('aria-expanded','true')
+  panel.addEventListener('beforetoggle',event => {
+    if (event.newState !== 'closed') return
+    trigger.setAttribute('aria-expanded','false')
+    controller.abort()
+  },{ signal:controller.signal })
+  window.addEventListener('resize',position,{ signal:controller.signal })
+  document.addEventListener('scroll',event => {
+    if (!panel.contains(event.target)) position()
+  },{ capture:true,passive:true,signal:controller.signal })
+  position()
+  const active = choices.find(choice => choice.dataset.filterValue === selected)
+  active?.focus()
+}
+
+document.addEventListener('click', event => {
+  const filter = event.target.closest('[data-brand-filter]')
+  if (filter) {
+    toggleBrandFilter(filter)
+    return
+  }
+  const dateTrigger = event.target.closest('[data-date-toggle]')
+  if (dateTrigger) {
+    toggleDatePicker(dateTrigger)
+    return
+  }
+  const toggle = event.target.closest('[data-choice-toggle]')
+  if (toggle) {
+    toggleTaskPicker(toggle)
+    return
+  }
+  const option = event.target.closest('[data-task-option]')
+  if (option) {
+    const choices = option.closest('.task-choices')
+    const input = choices.querySelector('input[type="hidden"]')
+    const button = choices.querySelector('[data-choice-toggle]')
+    const pill = option.querySelector('.task-pill')
+    input.value = option.dataset.taskOption
+    const list = option.closest('.task-picker-options')
+    list.querySelectorAll('[data-task-option]').forEach(item => {
+      item.setAttribute('aria-pressed',String(item === option))
+    })
+    const add = choices.querySelector('[data-reveal-choice][aria-expanded="true"]')
+    if (add) setTaskChoiceExtra(add,false)
+    if (button) {
+      button.querySelector('.task-pill').replaceWith(pill.cloneNode(true))
+      button.setAttribute('aria-label',inlineFields[input.name] + ': ' + pill.textContent.trim())
+      list.hidePopover()
+      button.focus({ preventScroll:true })
+    }
+    return
+  }
+  const addChoice = event.target.closest('[data-reveal-choice]')
+  if (addChoice) {
+    setTaskChoiceExtra(addChoice,addChoice.nextElementSibling.hidden)
+    return
+  }
+
+  const cellButton = event.target.closest('[data-inline-task]')
+  if (cellButton) {
+    if (inlineEdit?.button === cellButton && inlineEdit.form.hasAttribute('popover') && !hasInlineDraft()) closeInlineEdit()
+    else openInlineEdit(cellButton)
+    return
+  }
+  if (inlineEdit?.form.hasAttribute('popover') && !inlineEdit.form.contains(event.target) && !hasInlineDraft()) closeInlineEdit(false)
+  const button = event.target.closest('[data-action]')
+  if (button && button.dataset.action !== 'sidebar-toggle' && hasInlineDraft()) {
+    notify('Guarda o cancela la edición de la celda antes de continuar.')
+    return
+  }
+  if (button) {
+    const { action,id } = button.dataset
+    actions[action]?.(id,button)
+    if (button.querySelector('.menu-icon') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const selector = `button[data-action="${CSS.escape(action)}"]${id ? `[data-id="${CSS.escape(id)}"]` : ''}`
+      const control = button.isConnected ? button : app.querySelector(`${selector}:has(>.menu-icon)`)
+      if (control && !control.matches('[aria-current="page"],.icon-flash')) {
+        control.classList.add('icon-flash')
+        control.addEventListener('animationend',() => control.classList.remove('icon-flash'),{ once:true })
+      }
+    }
+  }
+})
+document.addEventListener('keydown', event => {
+  const option = event.target.closest('[data-task-option]')
+  if (!option || !['ArrowUp','ArrowDown','Home','End'].includes(event.key)) return
+  event.preventDefault()
+  const options = [...option.parentElement.querySelectorAll('[data-task-option]')]
+  const index = options.indexOf(option)
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 :
+    (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length
+  options[next].focus()
+})
+app.addEventListener('input', event => {
+  const input = event.target
+  if (input.closest('[data-cal-quick]')) {
+    calendarQuickDraft[input.name] = input.value
+    return
+  }
+  if (input.id !== 'brandSearch') return
+  if (hasInlineDraft()) {
+    input.value = brandSearch
+    notify('Guarda o cancela la edición de la celda antes de cambiar el filtro.')
+    return
+  }
+  const brand = currentBrand()
+  if (!brand) return
+  brandSearch = input.value
+  if (inlineEdit) closeInlineEdit(false)
+  const month = brandMonth()
+  const tasks = filteredBrandTasks(tasksInBrandMonth(tasksForBrand(state,brand.key),month))
+  app.querySelector('.brand-board-count').textContent = brandTaskCount(tasks)
+  app.querySelector('.brand-task-groups').innerHTML = renderBrandTaskGroups(tasks,brand,month)
+})
+app.addEventListener('change', async event => {
+  const input = event.target
+  if (input.dataset.timelineStatus) {
+    const task = nameBy(state.tasks,input.dataset.timelineStatus)
+    if (!await changeTimelineStatus(input.dataset.timelineStatus,input.value)) input.value = task?.statusOption || task?.status
+    return
+  }
+  if (input.id === 'brandPhoto' || input.id === 'brandCover') {
+    await uploadBrandImage(input,input.id === 'brandCover' ? 'cover' : 'photo')
+    return
+  }
+  if (input.dataset.calKind) {
+    if (input.checked) calendarHidden.delete(input.dataset.calKind)
+    else calendarHidden.add(input.dataset.calKind)
+    renderWithMotion('.cal-grid')
+    app.querySelector(`[data-cal-kind="${input.dataset.calKind}"]`)?.focus({ preventScroll:true })
+  }
+  if (input.dataset.check) {
+    const page = findPage()
+    const saved = await change(data => {
+      const block = nameBy(nameBy(data.pages,page.id)?.blocks || [],input.dataset.check)
+      if (block) block.checked = input.checked
+    })
+    if (!saved) input.checked = !input.checked
+  }
+})
+app.addEventListener('toggle', event => {
+  if (event.target.matches('.cal-undated')) calendarUndatedOpen = event.target.open
+  if (event.target.matches('.cal-filters')) calendarFiltersOpen = event.target.open
+  if (event.target.matches('.brand-month-group[data-month-group]') && brandMonth() === 'all' && !brandSearch.trim()) {
+    const key = event.target.dataset.monthGroup
+    if (event.target.open) collapsedMonths.delete(key)
+    else collapsedMonths.add(key)
+  }
+}, true)
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && mobileMenu && mobileLayout.matches && !desktopView && !modal.open
+    && event.target.closest?.('#workspace-sidebar,.mobile-nav,.scrim')) {
+    event.preventDefault()
+    actions.menu()
+  }
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault()
+    if (!modal.open && state && !hasInlineDraft()) search()
+  }
+})
+let dragging
+app.addEventListener('dragstart', event => {
+  const block = event.target.closest('[data-drag-block]')
+  const card = event.target.closest('[data-timeline-task]')
+  dragging = block ? { id:block.dataset.dragBlock, type:'block' }
+    : card ? { id:card.dataset.timelineTask, type:'task' } : null
+  if (dragging) {
+    event.dataTransfer.setData('text/plain',dragging.id)
+    event.dataTransfer.effectAllowed = 'move'
+  }
+})
+const dropTarget = event => dragging && event.target.closest(dragging.type === 'block' ? '[data-block]' : '[data-timeline-stage]')
+app.addEventListener('dragover', event => {
+  const target = dropTarget(event)
+  if (target) {
+    event.preventDefault()
+    app.querySelectorAll('.drop').forEach(el => { if (el !== target) el.classList.remove('drop') })
+    target.classList.add('drop')
+  }
+})
+app.addEventListener('dragend', () => {
+  dragging = null
+  app.querySelectorAll('.drop').forEach(el => el.classList.remove('drop'))
+})
+app.addEventListener('drop', event => {
+  const target = dropTarget(event)
+  if (!target) return
+  event.preventDefault()
+  target.classList.remove('drop')
+  if (dragging.type === 'block') moveBlock(findPage().id,dragging.id,target.dataset.block)
+  else if (nameBy(state.tasks,dragging.id)?.status !== target.dataset.timelineStage) {
+    changeTimelineStatus(dragging.id,target.dataset.timelineStage)
+  }
+})
+
+function assistantDotLink() {
+  const { dotUrl } = workspaceSession
+  return dotUrl ? `<a class="btn assistant-dot-link" href="${esc(dotUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir Dot en ChatGPT (nueva pestaña)">Abrir Dot <span aria-hidden="true"></span></a>` : ''
+}
+
+const assistantPanel = document.querySelector('#assistant-panel')
+const assistantBubble = document.querySelector('#assistant-bubble')
+const assistantChat = document.querySelector('#assistant-chat')
+const assistantAlerts = document.querySelector('#assistant-alerts')
+const assistantMessages = document.querySelector('#assistant-messages')
+const assistantComposer = document.querySelector('#assistant-composer')
+const assistantInput = document.querySelector('#assistant-input')
+const assistantConnection = document.querySelector('#assistant-connection')
+let assistantAvailable = null
+let assistantConnectionState
+let assistantPage = 'chat'
+let assistantPerson = ''
+let assistantBusy = false
+let assistantLastLauncher
+let assistantAlertsKey
+const assistantHistory = []
+const announcedReminders = new Set()
+
+let assistantMotion = 'idle'
+let assistantMotionTimer
+const assistantMotionTimes = {
+  greet:850, listen:700, reply:750, celebrate:1100, alert:1100, goodbye:650,
+  dance:1700, spin:950, look:1400, peek:1300, hop:560, wake:760, love:1500
+}
+// Frases que el personaje dice en el resumen al hacer algunas acciones.
+const assistantPhrases = {
+  greet:['¡Hola!','¡Qué bueno verte!'], celebrate:['¡Buen trabajo!','¡Lo lograste!','¡Una menos!'],
+  dance:['¡A darle!','♪ ♫'], love:['¡Gracias!','♥'], wake:['¡Estoy despierto!','¿Eh? ¡Aquí estoy!'],
+  spin:['¡Wiii!'], alert:['¡Ojo con esto!'], look:['¿Qué hay por aquí?'], peek:['¡Te veo!']
+}
+const pick = items => items[Math.floor(Math.random() * items.length)]
+
+function assistantFigure() {
+  return `<span class="assistant-figure" data-motion="${assistantMotion}" aria-hidden="true">
+    <span class="assistant-pose">
+      <img class="assistant-layer assistant-body" src="/assistant-robot.webp" alt="" draggable="false">
+      <img class="assistant-layer assistant-head" src="/assistant-robot.webp" alt="" draggable="false">
+      <img class="assistant-layer assistant-hand" src="/assistant-robot.webp" alt="" draggable="false">
+    </span><span class="assistant-spark"></span><span class="assistant-zz">z</span><span class="assistant-heart">♥</span>
+  </span>`
+}
+
+function reactAssistant(motion) {
+  clearTimeout(assistantMotionTimer)
+  assistantMotion = motion
+  document.querySelectorAll('.assistant-figure').forEach(figure => {
+    figure.removeAttribute('data-motion')
+    // Restart the same gesture when two consecutive interactions use it.
+    void figure.offsetWidth
+    figure.dataset.motion = motion
+  })
+  const phrase = assistantPhrases[motion]
+  document.querySelectorAll('.assistant-home-art').forEach(art => {
+    const say = art.querySelector('.assistant-say')
+    if (!say) return
+    clearTimeout(say.hideTimer)
+    if (!phrase) return say.classList.remove('visible')
+    say.textContent = pick(phrase)
+    say.classList.add('visible')
+    say.hideTimer = setTimeout(() => say.classList.remove('visible'),1900)
+  })
+  if (assistantMotionTimes[motion]) {
+    assistantMotionTimer = setTimeout(() => reactAssistant(assistantBusy ? 'thinking' : 'idle'),assistantMotionTimes[motion])
+  }
+}
+
+document.querySelectorAll('[data-robot-mount]').forEach(mount => { mount.innerHTML = assistantFigure() })
+
+// Vida propia del personaje: gestos al azar en reposo, se duerme sin actividad y reacciona al tocarlo.
+let assistantLastActivity = Date.now()
+let assistantTaps = []
+function scheduleAssistantIdle() {
+  setTimeout(() => {
+    const quiet = Date.now() - assistantLastActivity
+    if (!document.hidden && !reducedMotion.matches && !assistantBusy) {
+      if (assistantMotion === 'idle' && quiet > 90000) reactAssistant('sleep')
+      // Gestos pequeños a menudo y los grandes de vez en cuando, para que se vea natural.
+      else if (assistantMotion === 'idle') reactAssistant(pick(['look','peek','hop','greet','look','hop','peek','dance','spin']))
+    }
+    scheduleAssistantIdle()
+  },5000 + Math.random() * 5000)
+}
+
+// Mirada del personaje: sigue el puntero o el dedo, mira lo que escribes y, si no hay actividad, mira a su alrededor.
+let assistantGaze = { mode:'wander',x:0,y:0,dx:0,dy:0,at:0 }
+let assistantGazeFrame = 0
+let assistantPet = { distance:0,since:0 }
+let assistantNearGreet = 0
+let assistantLean = 0
+let assistantLeanTimer
+function aimAssistant() {
+  assistantGazeFrame = 0
+  const still = reducedMotion.matches || document.hidden
+  for (const figure of document.querySelectorAll('.assistant-figure')) {
+    const box = figure.getBoundingClientRect()
+    if (!box.width) continue
+    let dx = 0, dy = 0, near = false
+    if (!still && !['sleep','spin'].includes(assistantMotion)) {
+      if (assistantGaze.mode === 'wander') {
+        dx = assistantGaze.dx
+        dy = assistantGaze.dy
+      } else {
+        const cx = box.left + box.width / 2
+        const cy = box.top + box.height * .35
+        const rx = assistantGaze.x - cx
+        const ry = assistantGaze.y - cy
+        const reach = Math.max(innerWidth,innerHeight) * .45
+        dx = Math.max(-1,Math.min(1,rx / reach))
+        dy = Math.max(-1,Math.min(1,ry / reach))
+        near = assistantGaze.mode === 'pointer' && Math.hypot(rx,ry) < Math.max(box.width,box.height) * .75
+      }
+    }
+    figure.style.setProperty('--look-x',dx.toFixed(3))
+    figure.style.setProperty('--look-y',dy.toFixed(3))
+    figure.style.setProperty('--lean',assistantLean.toFixed(2))
+    figure.toggleAttribute('data-near',near)
+    if (near && assistantMotion === 'idle' && Date.now() - assistantNearGreet > 8000 && figure.closest('.assistant-home-art')) {
+      assistantNearGreet = Date.now()
+      reactAssistant('greet')
+    }
+  }
+}
+const queueAim = () => { if (!assistantGazeFrame) assistantGazeFrame = requestAnimationFrame(aimAssistant) }
+document.addEventListener('pointermove',event => {
+  assistantGaze = { ...assistantGaze,mode:'pointer',x:event.clientX,y:event.clientY,at:Date.now() }
+  // Caricia: mover el puntero o el dedo sobre el personaje de Inicio lo pone feliz.
+  if (event.target.closest?.('.assistant-home-art') && assistantMotion !== 'love') {
+    const now = Date.now()
+    if (now - assistantPet.since > 1500) assistantPet = { distance:0,since:now }
+    assistantPet.distance += Math.hypot(event.movementX || 0,event.movementY || 0)
+    if (assistantPet.distance > 700) {
+      assistantPet = { distance:0,since:now }
+      reactAssistant('love')
+    }
+  }
+  queueAim()
+},{ passive:true })
+document.addEventListener('pointerdown',event => {
+  assistantGaze = { ...assistantGaze,mode:'pointer',x:event.clientX,y:event.clientY,at:Date.now() }
+  queueAim()
+},{ capture:true,passive:true })
+document.addEventListener('input',event => {
+  const field = event.target.closest?.('input,textarea,[contenteditable]')
+  if (!field) return
+  const box = field.getBoundingClientRect()
+  assistantGaze = { ...assistantGaze,mode:'typing',x:box.left + Math.min(box.width,24 + (field.value?.length || 0) * 7),y:box.top + box.height / 2,at:Date.now() }
+  queueAim()
+},{ passive:true })
+const assistantScrollTops = new WeakMap()
+document.addEventListener('scroll',event => {
+  const scroller = event.target === document ? document.scrollingElement : event.target
+  if (!scroller) return
+  const top = scroller.scrollTop
+  assistantLean = Math.max(-1,Math.min(1,assistantLean + .35 * Math.sign(top - (assistantScrollTops.get(scroller) ?? top))))
+  assistantScrollTops.set(scroller,top)
+  clearTimeout(assistantLeanTimer)
+  assistantLeanTimer = setTimeout(() => { assistantLean = 0; queueAim() },260)
+  queueAim()
+},{ passive:true,capture:true })
+setInterval(() => {
+  if (document.hidden) return
+  if (Date.now() - assistantGaze.at > 3500) {
+    // Sin actividad: mira hacia un punto al azar, a veces al frente.
+    const front = Math.random() < .35
+    assistantGaze = { ...assistantGaze,mode:'wander',dx:front ? 0 : Math.random() * 1.6 - .8,dy:front ? 0 : Math.random() * .9 - .45,at:assistantGaze.mode === 'wander' ? assistantGaze.at : Date.now() - 3500 }
+  }
+  queueAim()
+},1600)
+scheduleAssistantIdle()
+for (const type of ['pointerdown','keydown']) {
+  document.addEventListener(type,() => {
+    assistantLastActivity = Date.now()
+    if (assistantMotion === 'sleep') reactAssistant('wake')
+  },{ capture:true,passive:true })
+}
+document.addEventListener('click',event => {
+  if (!event.target.closest('.assistant-home-art')) return
+  const now = Date.now()
+  assistantTaps = [...assistantTaps.filter(time => now - time < 1200),now]
+  reactAssistant(assistantTaps.length >= 3 ? 'love' : pick(['dance','spin','celebrate','look','greet','peek']))
+  if (assistantTaps.length >= 3) assistantTaps = []
+})
+
+function assistantSnapshot() {
+  const today = calendarToday()
+  const tomorrow = calendarShift(today,1)
+  const time = Date.now()
+  const matches = task => !assistantPerson || assigneeIds(task).includes(assistantPerson)
+  const tasks = state.tasks.filter(task => task.status !== 'done' && matches(task))
+  const reminders = (state.reminders ?? []).filter(reminder => !reminder.done &&
+    (!assistantPerson || !reminder.person || reminder.person === assistantPerson)).sort((a,b) => a.at.localeCompare(b.at))
+  return {
+    today:tasks.filter(task => task.due === today),
+    tomorrow:tasks.filter(task => task.due === tomorrow),
+    overdue:tasks.filter(task => isOverdue(task,today)).sort((a,b) => a.due.localeCompare(b.due)),
+    ready:reminders.filter(reminder => Date.parse(reminder.at) <= time),
+    scheduled:reminders.filter(reminder => Date.parse(reminder.at) > time)
+  }
+}
+
+function renderAssistantHome({ date,today,total }) {
+  const alerts = assistantSnapshot()
+  return `<section class="assistant-home" aria-labelledby="dashboard-title">
+    <div class="assistant-home-main">
+      <div class="dashboard-intro">
+        <time class="dashboard-date" datetime="${today}"><span aria-hidden="true"></span>${esc(date)}</time>
+        <h1 id="dashboard-title">Resumen del equipo</h1>
+        <p>${total} ${total === 1 ? 'tarea en el espacio' : 'tareas en el espacio'}</p>
+      </div>
+      <div class="assistant-home-body">
+        <h2>Asistente de Ideario</h2>
+        <p>${alerts.overdue.length} vencidas · ${alerts.today.length} entregas hoy · ${alerts.ready.length} recordatorios activos</p>
+        <div class="assistant-home-actions">
+          ${assistantDotLink()}
+          <button class="btn" type="button" data-assistant="open-alerts">${menuIcon('bell')} Ver avisos</button>
+          <button class="btn primary" type="button" data-action="new-task">${menuIcon('plus')} Nueva tarea</button>
+        </div>
+      </div>
+    </div>
+    <div class="assistant-home-art" title="Toca al asistente">${assistantFigure()}<span class="assistant-say" aria-hidden="true"></span></div>
+  </section>`
+}
+
+function assistantTaskRows(tasks, empty) {
+  return tasks.length ? `<ul class="assistant-list">${tasks.map(task => `<li><button type="button" class="assistant-task" data-action="edit-task" data-id="${esc(task.id)}">
+    <strong>${esc(task.title)}</strong><small>${dateLabel(task.due)} · ${esc(assigneeNames(task))}</small>
+  </button></li>`).join('')}</ul>` : `<p class="assistant-empty">${empty}</p>`
+}
+
+function assistantReminderRows(reminders, ready) {
+  const date = new Intl.DateTimeFormat('es-CO',{ day:'numeric',month:'short',hour:'numeric',minute:'2-digit',timeZone:'America/Bogota' })
+  return `<ul class="assistant-list">${reminders.map(reminder => `<li class="assistant-reminder">
+    <div><strong>${esc(reminder.title)}</strong><small>${esc(nameBy(state.people,reminder.person)?.name || 'Todo el equipo')} · ${esc(date.format(new Date(reminder.at)))}</small></div>
+    <button type="button" class="btn" data-assistant="complete-reminder" data-id="${esc(reminder.id)}">${ready ? 'Marcar como atendido' : 'Cancelar'}</button>
+  </li>`).join('')}</ul>`
+}
+
+function renderAssistantAlerts(snapshot) {
+  const key = JSON.stringify([state.revision,calendarToday(),assistantPerson,snapshot.ready.map(reminder => reminder.id)])
+  if (key === assistantAlertsKey) return
+  const focused = document.activeElement
+  const scroll = assistantAlerts.scrollTop
+  assistantAlertsKey = key
+  assistantAlerts.innerHTML = `<div class="assistant-alert-tools">
+    <select aria-label="Filtrar avisos por integrante" id="assistant-person">${options(entities(state.people,'Todo el equipo'),assistantPerson)}</select>
+    <button class="btn primary" type="button" data-assistant="new-reminder">＋ Recordatorio</button>
+  </div>
+  ${snapshot.ready.length ? '<h3>Recordatorios activos</h3>' + assistantReminderRows(snapshot.ready,true) : ''}
+  <h3>Vencidas <span>${snapshot.overdue.length}</span></h3>${assistantTaskRows(snapshot.overdue,'No hay entregas vencidas.')}
+  <h3>Entregas de hoy <span>${snapshot.today.length}</span></h3>${assistantTaskRows(snapshot.today,'No hay entregas pendientes para hoy.')}
+  <h3>Entregas de mañana <span>${snapshot.tomorrow.length}</span></h3>${assistantTaskRows(snapshot.tomorrow,'No hay entregas pendientes para mañana.')}
+  ${snapshot.scheduled.length ? '<h3>Recordatorios programados</h3>' + assistantReminderRows(snapshot.scheduled,false) : ''}`
+  assistantAlerts.scrollTop = scroll
+  if (focused?.id === 'assistant-person') assistantAlerts.querySelector('#assistant-person').focus({ preventScroll:true })
+}
+
+function renderAssistantShell(announce = false) {
+  if (!state) return
+  const snapshot = assistantSnapshot()
+  const count = snapshot.overdue.length + snapshot.today.length + snapshot.ready.length
+  const badge = document.querySelector('#assistant-badge')
+  badge.textContent = count > 99 ? '99+' : String(count)
+  badge.hidden = count === 0
+  assistantBubble.hidden = route === 'home'
+  assistantBubble.setAttribute('aria-expanded',String(!assistantPanel.hidden))
+  assistantConnection.textContent = assistantAvailable === null ? 'Comprobando conexión…'
+    : assistantConnectionState === 'invalid' ? 'OpenAI rechazó la clave'
+    : assistantConnectionState === 'quota' ? 'API de OpenAI sin saldo disponible'
+    : assistantConnectionState === 'connected' ? 'Chat conectado a OpenAI'
+    : assistantAvailable ? 'Clave vinculada · conexión pendiente de prueba' : 'Avisos y recordatorios disponibles'
+  if (!assistantPanel.hidden && assistantPage === 'alerts') {
+    renderAssistantAlerts(snapshot)
+  }
+  if (announce) {
+    const pending = snapshot.ready.filter(reminder => !announcedReminders.has(reminder.id))
+    if (pending.length) {
+      pending.forEach(reminder => announcedReminders.add(reminder.id))
+      reactAssistant('alert')
+      notify(pending.length === 1 ? 'Recordatorio: ' + pending[0].title : 'Tienes ' + pending.length + ' recordatorios activos.')
+    }
+  }
+}
+
+function showAssistant(page, launcher) {
+  if (launcher) assistantLastLauncher = launcher
+  const opening = assistantPanel.hidden
+  assistantPanel.hidden = false
+  if (opening) animateEntrance(assistantPanel,{ y:12,scale:.985,duration:240 })
+  assistantPage = page
+  assistantChat.hidden = page !== 'chat'
+  assistantAlerts.hidden = page !== 'alerts'
+  assistantPanel.querySelector('[data-assistant="chat"]').setAttribute('aria-pressed',String(page === 'chat'))
+  assistantPanel.querySelector('[data-assistant="alerts"]').setAttribute('aria-pressed',String(page === 'alerts'))
+  if (page === 'alerts') renderAssistantAlerts(assistantSnapshot())
+  renderAssistantShell()
+  if (page === 'chat') assistantInput.focus({ preventScroll:true })
+  else assistantAlerts.querySelector('#assistant-person')?.focus({ preventScroll:true })
+  reactAssistant(assistantBusy ? 'thinking' : launcher ? 'greet' : page === 'alerts' ? 'alert' : 'listen')
+}
+
+function renderAssistantConversation() {
+  assistantMessages.innerHTML = `<p class="assistant-message assistant-reply">¡Hola! Puedo ayudarte a revisar pendientes y gestionar recordatorios del equipo.</p>` +
+    assistantHistory.map(message => `<p class="assistant-message ${message.role === 'user' ? 'assistant-user' : 'assistant-reply'}">${esc(message.content)}</p>`).join('') +
+    (assistantBusy ? '<p class="assistant-message assistant-reply">Pensando…</p>' : '')
+  assistantMessages.scrollTop = assistantMessages.scrollHeight
+}
+
+function assistantLocalReply(kind) {
+  const snapshot = assistantSnapshot()
+  const tasks = snapshot[kind]
+  const label = { today:'Entregas de hoy', tomorrow:'Entregas de mañana', overdue:'Tareas vencidas' }[kind]
+  if (!tasks.length) return label + ': ninguna.'
+  return `${label} (${tasks.length}):\n` + tasks.slice(0,10).map(task => `• ${task.title} — ${assigneeNames(task)} (${dateLabel(task.due)})`).join('\n') +
+    (tasks.length > 10 ? '\nConsulta la pestaña Avisos para ver todas.' : '')
+}
+
+async function sendAssistantMessage(content, shortcut) {
+  if (!content || assistantBusy) return
+  const normalized = content.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('es')
+  const kind = shortcut || (/vencid|atrasad/.test(normalized) ? 'overdue' : /\bhoy\b/.test(normalized) ? 'today' : /manana/.test(normalized) ? 'tomorrow' : '')
+  assistantHistory.push({ role:'user',content })
+  let reply
+  let failed = false
+  if (shortcut || (kind && !assistantAvailable)) reply = assistantLocalReply(kind)
+  else if (!assistantAvailable) reply = 'Puedes preguntarme por las entregas de hoy, las de mañana o las vencidas. También puedes programar recordatorios en Avisos.'
+  else {
+    assistantBusy = true
+    reactAssistant('thinking')
+    assistantComposer.querySelector('button').disabled = true
+    renderAssistantConversation()
+    try {
+      const messages = assistantHistory.slice(-12).map(message => ({ ...message, content:message.content.slice(0,2400) }))
+      const response = await fetch('/api/assistant', {
+        method:'POST',headers:{ 'Content-Type':'application/json' },body:JSON.stringify({ messages })
+      })
+      const data = await response.json()
+      reply = response.ok ? data.reply : data.error
+      if (data.connection) {
+        assistantConnectionState = data.connection
+        renderAssistantShell()
+      }
+      failed = !response.ok
+    } catch {
+      failed = true
+      reply = 'No pude conectar con el chat. Inténtalo de nuevo.'
+    } finally {
+      assistantBusy = false
+      assistantComposer.querySelector('button').disabled = false
+    }
+  }
+  assistantHistory.push({ role:'assistant',content:reply || 'No recibí una respuesta del chat.' })
+  if (assistantHistory.length > 24) assistantHistory.splice(0,assistantHistory.length - 24)
+  renderAssistantConversation()
+  reactAssistant(failed ? 'alert' : 'reply')
+}
+
+function newAssistantReminder() {
+  reactAssistant('listen')
+  const idValue = id()
+  editForm('Programar recordatorio',
+    field('Mensaje del recordatorio','title','','required maxlength="150"') +
+    select('Para','person',entities(state.people,'Todo el equipo'),assistantPerson) +
+    field('Fecha y hora de Colombia','at','','type="datetime-local" required'),
+    async values => {
+      const at = new Date(values.at + '-05:00')
+      if (!Number.isFinite(at.getTime()) || at.getTime() <= Date.now()) {
+        notify('Elige una fecha y hora futura.')
+        return false
+      }
+      const saved = await change(data => {
+        const reminders = data.reminders ??= []
+        if (!nameBy(reminders,idValue)) reminders.push({ id:idValue,title:values.title,person:values.person,at:at.toISOString(),done:false })
+      })
+      if (saved) {
+        renderAssistantAlerts(assistantSnapshot())
+        reactAssistant('celebrate')
+        notify('Recordatorio programado.')
+      }
+      return saved
+    }, null,'Programar')
+}
+
+document.addEventListener('click', async event => {
+  const button = event.target.closest('[data-assistant]')
+  if (!state) return
+  if (event.target.closest('.assistant-task')) reactAssistant('listen')
+  if (!button) return
+  const action = button.dataset.assistant
+  if (action === 'close' || (action === 'toggle' && !assistantPanel.hidden)) {
+    assistantPanel.hidden = true
+    renderAssistantShell()
+    reactAssistant('goodbye')
+    if (assistantLastLauncher?.isConnected) assistantLastLauncher.focus({ preventScroll:true })
+    return
+  }
+  if (action === 'toggle') showAssistant('chat',button)
+  if (action === 'open-alerts') showAssistant('alerts',button)
+  if (action === 'chat' || action === 'alerts') showAssistant(action)
+  if (action === 'today' || action === 'overdue') {
+    sendAssistantMessage(action === 'today' ? '¿Qué debemos entregar hoy?' : '¿Qué tareas están vencidas?',action)
+  }
+  if (action === 'new-reminder') newAssistantReminder()
+  if (action === 'complete-reminder') {
+    const saved = await change(data => {
+      const reminder = nameBy(data.reminders ?? [],button.dataset.id)
+      if (reminder) reminder.done = true
+    })
+    if (saved) {
+      renderAssistantAlerts(assistantSnapshot())
+      reactAssistant('celebrate')
+    }
+  }
+})
+assistantAlerts.addEventListener('change', event => {
+  if (event.target.id !== 'assistant-person') return
+  assistantPerson = event.target.value
+  renderAssistantAlerts(assistantSnapshot())
+  assistantAlerts.querySelector('#assistant-person').focus({ preventScroll:true })
+  renderAssistantShell()
+  reactAssistant('listen')
+})
+assistantInput.addEventListener('input', () => {
+  if (!assistantBusy && assistantMotion !== 'listen' && assistantInput.value.trim()) reactAssistant('listen')
+})
+assistantComposer.addEventListener('submit', event => {
+  event.preventDefault()
+  if (assistantBusy) return
+  const content = assistantInput.value.trim()
+  if (!content) return
+  assistantInput.value = ''
+  sendAssistantMessage(content)
+})
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !modal.open && !assistantPanel.hidden && assistantPanel.contains(document.activeElement)) {
+    event.preventDefault()
+    assistantPanel.querySelector('[data-assistant="close"]').click()
+  }
+})
+document.querySelector('[data-assistant="close"]').innerHTML = menuIcon('close')
+renderAssistantConversation()
+let workspaceSession = { mode:'preview',role:'guest' }
+const loginEnabled = () => ['local','google'].includes(workspaceSession.mode)
+
+async function accessRequest(path,method = 'GET',body) {
+  const response = await fetch(path,{
+    method, headers:body ? { 'Content-Type':'application/json' } : undefined,
+    body:body ? JSON.stringify(body) : undefined, cache:'no-store'
+  })
+  const result = await response.json()
+  if (!response.ok) throw Error(result.error || 'No se pudo completar la solicitud.')
+  return result
+}
+
+async function signOut() {
+  try {
+    await accessRequest('/api/logout','POST')
+    location.assign('/')
+  } catch (error) { notify(error.message) }
+}
+
+function renderLogin() {
+  const status = new URLSearchParams(location.search).get('login')
+  const { mode } = workspaceSession
+  let detail = 'Ingresa al espacio de trabajo del equipo.'
+  if (!loginEnabled()) detail = 'Falta completar la configuración del acceso al servidor.'
+  else if (status === 'failed') detail = 'No se pudo iniciar sesión con Google. Inténtalo de nuevo.'
+  else if (status === 'unauthorized') detail = 'Ese correo no está autorizado para entrar al equipo.'
+  app.innerHTML = `<main class="access-shell"><section class="access-signin">
+    ${idearioLogo}<h1>Acceso a Ideario App</h1><p>${detail}</p>
+    ${mode === 'local' ? `<form class="client-entry-form" data-team-entry>
+      <label>Correo<input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+      <label>Contraseña<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+      <button class="btn primary" type="submit">Iniciar sesión</button><p class="access-message" role="status"></p>
+    </form>` : ''}
+    ${mode === 'google' ? '<a class="btn primary" href="/auth/google">Continuar con Google</a>' : ''}
+    ${loginEnabled() ? '<a class="btn" href="/?cliente=1">Entrar con código de cliente</a>' : ''}
+  </section></main>`
+  const form = app.querySelector('[data-team-entry]')
+  if (!form) return
+  const submit = form.querySelector('button')
+  const message = form.querySelector('.access-message')
+  form.onsubmit = async event => {
+    event.preventDefault()
+    if (submit.disabled) return
+    submit.disabled = true
+    message.textContent = ''
+    try {
+      await accessRequest('/api/team-login','POST',{ email:form.elements.email.value,password:form.elements.password.value })
+      location.replace('/')
+    } catch (error) {
+      message.textContent = error.message
+      submit.disabled = false
+    }
+  }
+}
+
+function renderClientLogin(code) {
+  const enabled = loginEnabled()
+  app.innerHTML = `<main class="access-shell"><section class="access-signin">
+    ${idearioLogo}<h1>Cronograma para clientes</h1>
+    <p>${enabled ? 'Ingresa el código que te compartió la administradora.' : 'El portal de clientes aún no está habilitado.'}</p>
+    ${enabled ? `<form class="client-entry-form">
+      <label>Código de acceso<input name="code" value="${esc(code)}" required maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+      <label>Nombre para tus comentarios <small>(opcional)</small><input name="name" maxlength="60" autocomplete="name"></label>
+      <button type="submit" class="btn primary">Ver cronograma</button>
+      <p class="access-message" role="status"></p>
+    </form>` : ''}
+    <a class="btn" href="/">Acceso del equipo</a>
+  </section></main>`
+  const form = app.querySelector('.client-entry-form')
+  if (!form) return
+  const submit = form.querySelector('button')
+  const message = form.querySelector('.access-message')
+  form.onsubmit = async event => {
+    event.preventDefault()
+    if (submit.disabled) return
+    submit.disabled = true
+    message.textContent = ''
+    try {
+      await accessRequest('/api/client-login','POST',{ code:form.elements.code.value,name:form.elements.name.value })
+      location.replace('/?cliente=1')
+    } catch(error) {
+      message.textContent = error.message
+      submit.disabled = false
+    }
+  }
+}
+
+async function editBrandAccess() {
+  const { key,name } = selectedTimelineBrand()
+  if (!key) return
+  if (!loginEnabled()) {
+    openDialog('Acceso de clientes','<p>Configura el acceso del equipo para que la administradora pueda generar códigos y QR.</p>')
+    return
+  }
+  openDialog('Acceso a ' + name,`<div class="access-editor">
+    <p>Genera un código y un QR para que el cliente consulte el cronograma y comente desde su navegador.</p>
+    <p class="access-expiration"></p>
+    <div class="access-actions">
+      <button class="btn primary" type="button" data-generate-code disabled>Generar código y QR</button>
+      <button class="btn" type="button" data-revoke-code hidden>Retirar acceso</button>
+    </div>
+    <div class="access-share" hidden>
+      <img class="access-qr" alt="Código QR del cronograma">
+      <div class="access-share-fields">
+        <label>Código para compartir<input data-share-code readonly></label>
+        <label>Enlace con el código<input type="url" data-share-link readonly></label>
+        <div class="access-actions">
+          <button class="btn" type="button" data-copy-code>Copiar código</button>
+          <button class="btn" type="button" data-copy-link>Copiar enlace</button>
+          <a class="btn" data-download-qr download="ideario-qr.svg">Descargar QR</a>
+        </div>
+      </div>
+    </div>
+    <p class="access-message" role="status"></p>
+  </div>`)
+  const root = modal.querySelector('.access-editor')
+  const expiration = root.querySelector('.access-expiration')
+  const generate = root.querySelector('[data-generate-code]')
+  const revoke = root.querySelector('[data-revoke-code]')
+  const share = root.querySelector('.access-share')
+  const message = root.querySelector('.access-message')
+  const deadline = new Intl.DateTimeFormat('es',{ dateStyle:'medium',timeZone:'America/Bogota' })
+  let active = false
+  function update(result) {
+    active = Boolean(result.expires)
+    expiration.textContent = active ? `Código activo hasta el ${deadline.format(new Date(result.expires))}.` : 'Esta marca no tiene un código activo.'
+    generate.textContent = active ? 'Generar otro código y QR' : 'Generar código y QR'
+    revoke.hidden = !active
+    share.hidden = !result.code
+    if (result.code) {
+      root.querySelector('[data-share-code]').value = result.code
+      root.querySelector('[data-share-link]').value = result.link
+      root.querySelector('.access-qr').src = result.qrImage
+      root.querySelector('[data-download-qr]').href = result.qrImage
+    }
+    generate.disabled = false
+    revoke.disabled = false
+  }
+  async function save(method) {
+    generate.disabled = true
+    revoke.disabled = true
+    message.textContent = ''
+    try {
+      update(await accessRequest('/api/brand-access',method,{ brand:key,replace:active }))
+      message.textContent = method === 'DELETE' ? 'Acceso retirado.' : 'Copia el código o guarda el QR antes de cerrar.'
+    } catch(error) {
+      message.textContent = error.message
+      generate.disabled = false
+      revoke.disabled = false
+    }
+  }
+  generate.onclick = () => {
+    if (!active || confirm('El código anterior dejará de funcionar. ¿Generar uno nuevo?')) save('POST')
+  }
+  revoke.onclick = () => {
+    if (confirm('El código y el QR dejarán de funcionar. ¿Retirar el acceso?')) save('DELETE')
+  }
+  for (const key of ['code','link']) {
+    const input = root.querySelector(`[data-share-${key}]`)
+    input.addEventListener('focus',() => input.select())
+    root.querySelector(`[data-copy-${key}]`).onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(input.value)
+        message.textContent = key === 'code' ? 'Código copiado.' : 'Enlace copiado.'
+      } catch {
+        input.focus()
+        input.select()
+        message.textContent = 'Seleccioné el texto para que puedas copiarlo.'
+      }
+    }
+  }
+  try { update(await accessRequest('/api/brand-access?' + new URLSearchParams({ brand:key }))) }
+  catch(error) { message.textContent = error.message }
+}
+
+async function showTaskComments(task) {
+  if (!task) return
+  openDialog('Comentarios',`<div class="task-comments">
+    <h3>${esc(task.title)}</h3>
+    <ol class="task-comment-list"></ol>
+    <form><label>Comentario<textarea name="text" required maxlength="1200" rows="3" placeholder="Escribe @nombre para avisarle a alguien del equipo"></textarea></label>
+      <button class="btn primary" type="submit">Publicar comentario</button>
+    </form>
+    <p class="access-message" role="status"></p>
+  </div>`)
+  const root = modal.querySelector('.task-comments')
+  const list = root.querySelector('ol')
+  const form = root.querySelector('form')
+  const submit = form.querySelector('button')
+  const message = root.querySelector('.access-message')
+  const dateTime = new Intl.DateTimeFormat('es',{ dateStyle:'medium',timeStyle:'short',timeZone:'America/Bogota' })
+  function showComments(comments) {
+    list.innerHTML = comments.length ? comments.map(comment => `<li>
+      <div><strong>${esc(comment.author)}</strong> · ${comment.team ? 'Equipo de diseño' : 'Cliente'}${!comment.team && commentKinds[comment.kind] ? ` · <span class="comment-kind">${commentKinds[comment.kind]}</span>` : ''}</div>
+      <small><time datetime="${esc(comment.at)}">${esc(dateTime.format(new Date(comment.at)))}</time></small>
+      <p>${esc(comment.text)}</p>
+    </li>`).join('') : '<li>Aún no hay comentarios.</li>'
+    if (list.lastElementChild) list.scrollTop = list.scrollHeight
+  }
+  submit.disabled = true
+  form.onsubmit = async event => {
+    event.preventDefault()
+    if (submit.disabled || !form.elements.text.value.trim()) return
+    submit.disabled = true
+    message.textContent = ''
+    try {
+      const result = await accessRequest('/api/task-comments','POST',{ task:task.id,text:form.elements.text.value })
+      showComments(result.comments)
+      form.reset()
+      message.textContent = 'Comentario publicado.'
+    } catch(error) { message.textContent = error.message }
+    finally { submit.disabled = false }
+  }
+  const reload = async () => showComments((await accessRequest('/api/task-comments?' + new URLSearchParams({ task:task.id }))).comments)
+  liveComments = () => { if (modal.open && modal.contains(root)) reload().catch(() => {}) }
+  modal.addEventListener('close',() => { liveComments = null },{ once:true })
+  try { await reload() }
+  catch(error) { message.textContent = error.message }
+  finally { submit.disabled = false }
+  if (clientActivity.activity.some(entry => entry.task === task.id && !entry.reviewed)) {
+    accessRequest('/api/client-activity','POST',{ task:task.id }).then(() => loadClientActivity()).catch(() => {})
+  }
+}
+const commentKinds = { suggestion:'Sugerencia',change:'Solicitud de cambio' }
+let liveComments = null
+
+// ---- Cronogramas compartidos con clientes (enlace por marca y mes, sin registro) ----
+let clientActivity = { enabled:false,pending:0,activity:[] }
+const activityTime = new Intl.DateTimeFormat('es',{ dateStyle:'medium',timeStyle:'short' })
+function shareMonthButton(brand,month) {
+  const pendingHere = clientActivity.activity.filter(entry => !entry.reviewed && entry.brand === brand && entry.month === month).length
+  return `<button class="btn brand-share-button" type="button" data-action="share-month" data-id="${esc(JSON.stringify([brand,month]))}">
+    ${menuIcon('link')}<span>Compartir y sincronizar</span>${pendingHere ? `<span class="client-activity-badge" title="Cambios del cliente por revisar">${pendingHere}</span>` : ''}
+  </button>`
+}
+async function loadClientActivity(live = false) {
+  if (window.IDEARIO_PREVIEW || !workspaceSession || workspaceSession.role !== 'team') return
+  try {
+    const before = clientActivity.pending
+    const latest = clientActivity.activity[0]?.id
+    const result = await accessRequest('/api/client-activity')
+    clientActivity = { enabled:true,...result }
+    const newest = result.activity[0]
+    if (live && newest && newest.id !== latest && !newest.reviewed) notify(`${newest.brandName}: ${activitySummary(newest)}`)
+    if (before !== result.pending || live) {
+      if (modal.open && modal.querySelector('.client-activity')) renderClientActivityList()
+      if (!inlineEdit && !modal.open && !dragging) render()
+    }
+  } catch {}
+}
+const activitySummary = entry => entry.type === 'comment'
+  ? `${entry.author} dejó ${entry.kindLabel === 'Comentario' ? 'un comentario' : 'una ' + entry.kindLabel.toLocaleLowerCase('es')} en «${entry.taskTitle}»`
+  : `${entry.author} cambió ${entry.fieldLabel.toLocaleLowerCase('es')} en «${entry.taskTitle}»`
+function renderClientActivityList() {
+  const list = modal.querySelector('.client-activity')
+  if (!list) return
+  const items = clientActivity.activity
+  list.innerHTML = `<div class="client-activity-head"><p>${clientActivity.pending ? `<strong>${clientActivity.pending}</strong> por revisar` : 'Todo revisado'}</p>
+      ${clientActivity.pending ? '<button class="btn" type="button" data-review-all>Marcar todo como revisado</button>' : ''}</div>
+    <ol>${items.length ? items.map(entry => `<li class="${entry.reviewed ? '' : 'unreviewed'}">
+      <div class="client-activity-meta"><strong>${esc(entry.brandName)}</strong> · ${esc(monthPattern.test(entry.month) ? monthLabel(entry.month) : '')} · <time datetime="${esc(entry.at)}">${esc(activityTime.format(new Date(entry.at)))}</time></div>
+      <p><b>${esc(entry.author)}</b> · ${entry.type === 'comment' ? esc(entry.kindLabel) : 'Cambió <b>' + esc(entry.fieldLabel) + '</b>'} en <b>${esc(entry.taskTitle)}</b></p>
+      <blockquote>${esc(entry.value.slice(0,400))}</blockquote>
+      <div class="client-activity-actions">
+        <button class="btn" type="button" data-activity-open="${esc(entry.task)}">Responder</button>
+        <button class="btn" type="button" data-activity-go="${esc(JSON.stringify([entry.brand,entry.month]))}">Ver cronograma</button>
+        ${entry.reviewed ? '' : `<button class="btn" type="button" data-activity-review="${esc(entry.id)}">Revisado</button>`}
+      </div></li>`).join('') : '<li class="client-activity-empty">Cuando un cliente comente o edite su cronograma compartido, lo verás aquí.</li>'}</ol>`
+}
+function showClientActivity() {
+  openDialog('Actividad de clientes','<div class="client-activity"></div>','bell')
+  renderClientActivityList()
+  const root = modal.querySelector('.client-activity')
+  root.addEventListener('click',async event => {
+    const review = event.target.closest('[data-activity-review]')
+    const all = event.target.closest('[data-review-all]')
+    const open = event.target.closest('[data-activity-open]')
+    const goTo = event.target.closest('[data-activity-go]')
+    if (review || all) {
+      await accessRequest('/api/client-activity','POST',all ? { all:true } : { ids:[review.dataset.activityReview] }).catch(() => {})
+      await loadClientActivity()
+      renderClientActivityList()
+    } else if (open) {
+      showTaskComments(nameBy(state.tasks,open.dataset.activityOpen))
+    } else if (goTo) {
+      const [brand,month] = JSON.parse(goTo.dataset.activityGo)
+      modal.close()
+      go(brandRoute(brand),{ month })
+    }
+  })
+}
+async function shareMonth(brand,month) {
+  const name = brandEntries().get(brand) || brand
+  openDialog('Compartir y sincronizar',`<div class="share-settings"><p class="share-settings-intro">Cronograma de <strong>${esc(name)}</strong> · ${esc(monthLabel(month))}.
+    El cliente lo abre desde el enlace, sin registrarse, y sus cambios llegan aquí al instante.</p><div class="share-settings-body"><p>Cargando…</p></div></div>`,'link')
+  const body = modal.querySelector('.share-settings-body')
+  let info
+  const draw = () => {
+    const share = info.share
+    if (!share) {
+      body.innerHTML = `<p class="month-help">Todavía no hay un enlace para este mes.</p>
+        <div class="share-settings-actions"><button class="btn primary" type="button" data-share="create">${menuIcon('link')} Generar enlace para compartir</button></div>`
+      return
+    }
+    body.innerHTML = `<label class="share-link-field">Enlace del cliente<span><input readonly value="${esc(share.link)}" aria-label="Enlace del cronograma">
+        <button class="btn primary" type="button" data-share="copy">Copiar enlace</button></span></label>
+      <form class="share-config">
+        <label class="check"><input type="checkbox" name="enabled" ${share.enabled ? 'checked' : ''}> Acceso activo</label>
+        <fieldset><legend>Permisos del cliente: campos que puede editar</legend>
+          ${Object.entries(info.fields).map(([key,label]) => `<label class="check"><input type="checkbox" name="perm-${key}" ${share.permissions[key] ? 'checked' : ''}> ${esc(label)}</label>`).join('')}
+        </fieldset>
+        <label class="check"><input type="checkbox" name="comments" ${share.comments ? 'checked' : ''}> Permitir comentarios, sugerencias y solicitudes de cambios</label>
+        <label>Fecha de vencimiento (opcional)<input type="date" name="expires" value="${esc(share.expires)}"></label>
+        <p class="month-help">El cliente solo ve este mes de esta marca. Nunca puede borrar publicaciones ni cambiar la estructura.</p>
+        <div class="share-settings-actions">
+          <a class="btn" href="${esc(share.link)}" target="_blank" rel="noopener">${menuIcon('external')} Abrir página</a>
+          <button class="btn danger" type="button" data-share="revoke">Revocar enlace</button>
+          <button class="btn primary" type="submit">Guardar configuración</button>
+        </div>
+        <p class="access-message" role="status"></p>
+      </form>`
+  }
+  const message = text => { const box = body.querySelector('.access-message'); if (box) box.textContent = text; else notify(text) }
+  const send = payload => accessRequest('/api/shares','POST',{ brand,month,...payload })
+  try {
+    info = await accessRequest('/api/shares?' + new URLSearchParams({ brand,month }))
+    draw()
+  } catch (error) {
+    body.innerHTML = `<p class="month-help">${window.IDEARIO_PREVIEW || error.message.includes('reservado') ? 'Compartir cronogramas funciona cuando la app está publicada en el servidor.' : esc(error.message)}</p>`
+    return
+  }
+  body.addEventListener('click',async event => {
+    const button = event.target.closest('[data-share]')
+    if (!button) return
+    const action = button.dataset.share
+    if (action === 'copy') {
+      const input = body.querySelector('.share-link-field input')
+      try { await navigator.clipboard.writeText(input.value) } catch { input.select(); document.execCommand('copy') }
+      return message('Enlace copiado. Ya puedes enviarlo al cliente.')
+    }
+    if (action === 'revoke' && !confirm('¿Revocar el enlace? El cliente perderá el acceso y el enlace no volverá a funcionar.')) return
+    button.disabled = true
+    try {
+      info = { ...info,...await send({ action }) }
+      draw()
+      notify(action === 'revoke' ? 'Enlace revocado.' : 'Enlace generado.')
+    } catch (error) { message(error.message); button.disabled = false }
+  })
+  body.addEventListener('submit',async event => {
+    event.preventDefault()
+    const form = event.target
+    try {
+      info = { ...info,...await send({ action:'update',enabled:form.elements.enabled.checked,comments:form.elements.comments.checked,
+        expires:form.elements.expires.value,permissions:Object.fromEntries(Object.keys(info.fields).map(key => [key,form.elements['perm-' + key].checked])) }) }
+      draw()
+      message('Configuración guardada.')
+    } catch (error) { message(error.message) }
+  })
+}
+
+let clientScheduleRequest = 0
+async function renderClientSchedule(key) {
+  const request = ++clientScheduleRequest
+  try {
+    const query = key === undefined ? '' : '?' + new URLSearchParams({ brand:key })
+    const { brands,selected,tasks } = await accessRequest('/api/client-schedule' + query)
+    if (request !== clientScheduleRequest) return
+    tasks.sort((a,b) => (a.publishOn || a.due || '9999').localeCompare(b.publishOn || b.due || '9999'))
+    app.innerHTML = `<main class="access-shell client-schedule">
+      <header class="client-header">${idearioLogo}<button class="btn" type="button" data-action="logout">Cerrar sesión</button></header>
+      <div class="intro"><div><h1>Cronograma de ${esc(selected.name)}</h1><p>${esc(workspaceSession.user.name)}</p></div>
+      ${brands.length > 1 ? `<label>Marca<select data-client-brand>${options(brands.map(brand => [brand.key,brand.name]),selected.key)}</select></label>` : ''}
+      </div>
+      ${tasks.length ? `<div class="table-wrap" role="region" aria-label="Cronograma" tabindex="0"><table role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Tarea</th><th scope="col" role="columnheader">Estado</th><th scope="col" role="columnheader">Entrega</th><th scope="col" role="columnheader">Publicación</th><th scope="col" role="columnheader">Formato</th><th scope="col" role="columnheader">Comentarios</th></tr></thead>
+        <tbody role="rowgroup">${tasks.map(task => `<tr role="row">
+          <th scope="row" role="rowheader">${esc(task.title)}</th><td role="cell"><span class="client-field-label" aria-hidden="true">Estado</span>${esc(task.status)}</td><td role="cell"><span class="client-field-label" aria-hidden="true">Entrega</span>${esc(dateLabel(task.due))}</td><td role="cell"><span class="client-field-label" aria-hidden="true">Publicación</span>${esc(dateLabel(task.publishOn))}</td>
+          <td role="cell"><span class="client-field-label" aria-hidden="true">Formato</span>${esc(task.format || '—')}</td><td class="client-comments-cell" role="cell"><button class="btn" type="button" data-client-task="${esc(task.id)}" aria-label="Comentarios de ${esc(task.title)}">Comentarios</button></td>
+        </tr>`).join('')}</tbody></table></div>` : '<p class="empty">Aún no hay tareas en el cronograma.</p>'}
+    </main>`
+    app.querySelector('[data-client-brand]')?.addEventListener('change',event => renderClientSchedule(event.target.value))
+    app.querySelectorAll('[data-client-task]').forEach(button => button.addEventListener('click',() => showTaskComments(nameBy(tasks,button.dataset.clientTask))))
+    animateEntrance(app.querySelector('.client-schedule'))
+  } catch (error) {
+    if (request !== clientScheduleRequest) return
+    app.innerHTML = `<main class="access-shell"><section class="access-signin"><h1>Cronograma</h1><p>${esc(error.message)}</p>
+      <div class="access-actions"><a class="btn" href="/">Volver a intentar</a><button class="btn" type="button" data-action="logout">Cerrar sesión</button></div></section></main>`
+  }
+}
+
+async function startWorkspace() {
+  const response = await fetch('/api/session',{ cache:'no-store' })
+  // Allow the existing local preview to render while its server is being restarted.
+  workspaceSession = response.status === 404 ? { mode:'preview',role:'team' } : await response.json()
+  document.querySelector('[data-assistant-dot]').innerHTML = assistantDotLink()
+  const prefilledCode = new URLSearchParams(location.hash.slice(1)).get('acceso') || ''
+  const clientLink = prefilledCode || new URLSearchParams(location.search).has('cliente')
+  if (workspaceSession.role === 'client' && !prefilledCode) {
+    await renderClientSchedule()
+    return
+  }
+  if (clientLink) {
+    renderClientLogin(prefilledCode)
+    return
+  }
+  if (workspaceSession.role !== 'team') {
+    renderLogin()
+    return
+  }
+  fetch('/api/assistant').then(response => response.json()).then(data => {
+    assistantAvailable = data.enabled === true
+    assistantConnectionState = data.connection
+  }).catch(() => { assistantAvailable = false }).finally(() => renderAssistantShell())
+  await refresh()
+  animateIdearioLogo()
+  startLiveSync()
+  loadClientActivity()
+  linkTeamProfile().catch(() => {})
+  if (workspaceSession.user?.email && pushSupported()) {
+    if (Notification.permission === 'granted') subscribePush().catch(() => {})
+    else if (Notification.permission === 'default' && !localStorage.getItem('ideario-push-hint')) {
+      localStorage.setItem('ideario-push-hint','1')
+      setTimeout(() => notify('Activa las notificaciones en Editar perfil para recibir avisos en este dispositivo.'),2500)
+    }
+  }
+  setInterval(() => {
+    if (!document.hidden && !modal.open && !dragging && !inlineEdit) {
+      // Con la sincronización en vivo activa, la consulta completa solo se hace si hay cambios o cada 30 s.
+      const due = !liveSync || liveRevision > (state?.revision ?? -1) || Date.now() - lastRefresh > 30000
+      ;(due ? refresh() : Promise.resolve()).catch(() => {}).finally(() => {
+        renderAssistantShell(true)
+        if (state && route === 'home') {
+          const homeSummary = app.querySelector('.assistant-home-body p')
+          const snapshot = assistantSnapshot()
+          if (homeSummary) homeSummary.textContent = `${snapshot.overdue.length} vencidas · ${snapshot.today.length} entregas hoy · ${snapshot.ready.length} recordatorios activos`
+        }
+      })
+    }
+  },6000)
+}
+
+async function showDownload(target) {
+  const android = target === 'android'
+  app.innerHTML = `<main class="access-shell"><section class="access-signin">
+    ${idearioLogo}<h1>${android ? 'Ideario App para Android' : 'Ideario App para servidor propio'}</h1>
+    <p>${android ? 'Abre el espacio de trabajo en Chrome. Compatible con Android 6 o posterior.' : 'Incluye la app y las instrucciones de instalación.'}</p>
+    <p class="access-message" role="status">Preparando descarga…</p>
+  </section></main>`
+  const message = app.querySelector('.access-message')
+  try {
+    if (!android) {
+      const path = '/descargas/Ideario-App-Servidor.zip'
+      const direct = await fetch(path,{ method:'HEAD' })
+      if (direct.ok && direct.headers.get('Content-Type')?.startsWith('application/zip')) {
+        const download = document.createElement('a')
+        download.className = 'btn primary'
+        download.href = path
+        download.textContent = 'Descargar paquete'
+        message.replaceWith(download)
+        return
+      }
+    }
+    const response = await fetch('/manifest.webmanifest')
+    if (!response.ok) throw Error()
+    const manifest = await response.json()
+    const packageData = android ? manifest.ideario_android_apk : manifest.ideario_server_zip
+    if (!packageData) throw Error()
+    const bytes = Uint8Array.from(atob(packageData),byte => byte.charCodeAt(0))
+    const download = document.createElement('a')
+    const url = URL.createObjectURL(new Blob([bytes],{ type:android ? 'application/vnd.android.package-archive' : 'application/zip' }))
+    download.className = 'btn primary'
+    download.href = url
+    download.download = android ? 'Ideario-App.apk' : 'Ideario-App-Servidor.zip'
+    download.textContent = android ? 'Descargar APK' : 'Descargar paquete'
+    message.replaceWith(download)
+    window.addEventListener('pagehide',() => URL.revokeObjectURL(url),{ once:true })
+  } catch {
+    message.textContent = 'No se pudo preparar la descarga. Recarga la página para intentarlo de nuevo.'
+  }
+}
+
+const downloadTarget = new URLSearchParams(location.search).get('descargar')
+if (['android','servidor'].includes(downloadTarget)) showDownload(downloadTarget)
+else startWorkspace().catch(() => {
+  app.innerHTML = '<p class="loading">No se pudo cargar Ideario App. <a href="/">Volver a intentar</a></p>'
+})
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})
