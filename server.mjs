@@ -142,6 +142,9 @@ createServer(async (req, res) => {
         const removed = [...before].some(email => !after.has(email))
         const added = [...after].some(email => !before.has(email) && email !== own)
         if (removed || added) return json(res, 403, { error:'Solo la administración puede agregar, cambiar o quitar correos del Equipo.' })
+        // El permiso para compartir el QR con clientes también lo da o lo quita solo la administración.
+        const sharing = list => JSON.stringify((list || []).filter(person => person?.canShareClients === true).map(person => person.id).sort())
+        if (sharing(state.people) !== sharing(next.people)) return json(res, 403, { error:'Solo la administración puede dar o quitar el permiso de compartir con clientes.' })
       }
       next.revision++
       store.write('workspace', next)

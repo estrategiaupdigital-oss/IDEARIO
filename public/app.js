@@ -1978,7 +1978,7 @@ function renderTimeline() {
   return `<section class="timeline-page">
     <div class="intro timeline-intro"><div><h1>Cronograma</h1><p>Organiza las tareas y fechas de cada marca.</p></div>
       <div class="timeline-access-actions">
-        ${brand.key && (!loginEnabled() || workspaceSession.admin) ? '<button class="btn" type="button" data-action="brand-access">Acceso de clientes</button>' : ''}
+        ${brand.key && canShareClients() ? '<button class="btn" type="button" data-action="brand-access">Acceso de clientes</button>' : ''}
         <button class="btn primary" type="button" data-action="timeline-add" data-id="todo">＋ Nueva tarea</button>
       </div>
     </div>
@@ -3147,6 +3147,9 @@ function renderPeople() {
           <h2>${esc(person.name)}</h2>
           ${person.role ? `<p class="person-card-role">${esc(person.role)}</p>` : ''}
           ${loginEnabled() && !person.email?.trim() ? `<p class="person-card-noaccess">${menuIcon('alert')} Sin correo: no puede entrar</p>` : ''}
+          ${loginEnabled() && workspaceSession.admin && person.email?.trim() && accountEmailOf(person) !== accountEmailOf({ email:workspaceSession.user?.email }) ? `<button type="button" class="person-qr-toggle" data-action="toggle-share-permission" data-id="${esc(person.id)}" aria-pressed="${Boolean(person.canShareClients)}" title="Permitir que comparta el código y QR con clientes">
+            <span class="person-qr-switch" aria-hidden="true"></span><span>Compartir QR con clientes</span>
+          </button>` : loginEnabled() && person.canShareClients ? `<p class="person-qr-badge">${menuIcon('check')} Puede compartir QR con clientes</p>` : ''}
           <dl class="person-card-stats">
             <div><dt>Abiertas</dt><dd>${assigned.length - done}</dd></div>
             <div><dt>Completadas</dt><dd>${done}</dd></div>
@@ -3555,6 +3558,14 @@ function editEntity(kind, item) {
           ${loginEnabled() ? `<p class="month-help">${workspaceSession.admin ? 'Con este correo la persona entra con Google y recibe sus avisos. Al quitarlo pierde el acceso.' : 'Solo la administración cambia los correos del Equipo.'}</p>` : ''}
         </div>
       </section>
+      ${loginEnabled() ? `<section class="appearance-settings">
+        <h3>Permisos</h3>
+        <div class="appearance-settings-list">
+          <label class="share-permission"><input type="checkbox" name="canShareClients" value="yes" ${item?.canShareClients ? 'checked' : ''} ${workspaceSession.admin ? '' : 'disabled'}>
+            <span><strong>Puede compartir el código y QR con clientes</strong><small>${workspaceSession.admin ? 'Podrá generar y retirar el acceso de clientes de cada marca desde el Cronograma.' : 'Solo la administración da o quita este permiso.'}</small></span>
+          </label>
+        </div>
+      </section>` : ''}
       <section class="appearance-settings">
         <h3>Imágenes</h3>
         <div class="appearance-settings-list">
@@ -3574,6 +3585,11 @@ function editEntity(kind, item) {
   const form = editForm(item ? 'Editar ' + label : (project ? 'Nuevo proyecto' : 'Añadir integrante'),body,
     async (values,form) => {
       const next = { id:key,...values }
+      // El permiso de compartir el QR solo lo cambia la administración.
+      if (!project) {
+        if (loginEnabled() && workspaceSession.admin) next.canShareClients = values.canShareClients === 'yes'
+        else delete next.canShareClients
+      }
       try {
         for (const editor of form.querySelectorAll('[data-frame-editor]')) {
           const field = editor.dataset.frameEditor
@@ -3857,6 +3873,14 @@ const actions = {
   },
   logout: signOut,
   'brand-access': editBrandAccess,
+  'toggle-share-permission': key => {
+    const person = nameBy(state.people,key)
+    if (!person || !workspaceSession.admin) return
+    const allow = !person.canShareClients
+    change(data => { const target = nameBy(data.people,key); if (target) target.canShareClients = allow })
+      .then(ok => { if (ok !== false) notify(allow ? `${person.name} ya puede compartir el código y QR con clientes.` : `${person.name} ya no puede compartir el QR.`,"success") })
+      .catch(() => {})
+  },
   'task-comments': key => showTaskComments(nameBy(state.tasks,key)),
   'share-month': key => { const [brand,month] = JSON.parse(key); shareMonth(brand,month) },
   'client-activity': showClientActivity,
@@ -4896,6 +4920,12 @@ function renderClientLogin(code) {
       submit.disabled = false
     }
   }
+}
+
+const accountEmailOf = person => (person?.email || '').trim().toLowerCase()
+// Quién puede generar el código y QR para clientes: la administración y quien ella autorice.
+function canShareClients() {
+  return !loginEnabled() || workspaceSession.admin || Boolean(myPerson()?.canShareClients)
 }
 
 async function editBrandAccess() {

@@ -50,6 +50,8 @@ export function createAccess(storage,env = process.env,googleFetch = fetch,hooks
   // escrito en una tarjeta del Equipo. Así se agrega o se quita a alguien desde la app, sin tocar Render.
   const getState = hooks.getState || (() => ({ people:[] }))
   const peopleEmails = state => new Set((state?.people || []).map(person => accountEmail(person?.email)).filter(validAccountEmail))
+  // La administración puede autorizar a integrantes a compartir el código y QR de clientes.
+  const canShare = user => Boolean(user?.email) && (getState()?.people || []).some(person => person?.canShareClients === true && accountEmail(person?.email) === accountEmail(user.email))
   const isMember = email => Boolean(email) && (teamEmails.has(email) || peopleEmails(getState()).has(email))
   const localAccounts = readAccounts(storage)
   const localRequested = env.IDEARIO_AUTH === 'local' || (!env.IDEARIO_AUTH && localAccounts.length > 0)
@@ -300,7 +302,7 @@ export function createAccess(storage,env = process.env,googleFetch = fetch,hooks
       if (!user) return json(res,401,{ error:'Inicia sesión para continuar.' })
       const brands = allowedBrands(user,state)
       if (path === '/api/brand-access') {
-        if (!isAdmin(user)) return json(res,403,{ error:'Solo la administración puede gestionar accesos.' })
+        if (!isAdmin(user) && !canShare(user)) return json(res,403,{ error:'Solo la administración o quien ella autorice puede compartir el acceso de clientes.' })
         if (req.method === 'GET') {
           const brand = brandKey(url.searchParams.get('brand'))
           const invite = access.invites.find(entry => entry.brand === brand)

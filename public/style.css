@@ -3372,3 +3372,35 @@ dialog:has(.connection-status){width:min(640px,94vw);max-width:min(640px,94vw)}
 :root:not(#a):not(#b) .content .brand-workspace{padding:18px}
 :root:not(#a):not(#b) .content .brand-board-head h2{font-size:22px;font-weight:500}
 :root:not(#a):not(#b) .content .brand-table.task-list-table.table-wrap{border:0;background:transparent}
+/* Tarjeta del robot: el robot queda dentro de su recuadro y no tapa el texto */
+:root:not(#a):not(#b) .home-v3 .fx-robot{gap:12px}
+:root:not(#a):not(#b) .home-v3 .fx-robot .assistant-home-body{display:flex;justify-content:center;position:relative;z-index:2}
+:root:not(#a):not(#b) .home-v3 .fx-robot .assistant-home-body p{display:inline-block;max-width:100%;padding:7px 14px;border-radius:999px;background:var(--raised);font-size:12px;line-height:1.3;text-align:center;color:var(--muted)}
+:root:not(#a):not(#b) .home-v3 .fx-robot .assistant-home-art{flex:1 0 210px;min-height:210px;margin:0;overflow:hidden;isolation:isolate;
+  border:1px solid var(--line);border-radius:20px;
+  background:
+    radial-gradient(circle at 50% 62%,color-mix(in srgb,var(--accent) 30%,transparent),transparent 58%),
+    repeating-linear-gradient(0deg,transparent 0 23px,color-mix(in srgb,var(--line) 60%,transparent) 23px 24px),
+    repeating-linear-gradient(90deg,transparent 0 23px,color-mix(in srgb,var(--line) 60%,transparent) 23px 24px),
+    var(--raised)}
+:root:not(#a):not(#b) .home-v3 .fx-robot .assistant-home-art>.assistant-figure{position:absolute;left:50%;top:50%;bottom:auto;width:168px;height:168px;max-height:none;transform:translate(-50%,-46%)}
+:root:not(#a):not(#b) .home-v3 .fx-robot .assistant-home-art .assistant-say{z-index:3}
+:root:not(#a):not(#b) .home-v3 .fx-robot .assistant-home-actions{position:relative;z-index:2}
+:root:not(#a):not(#b) .home-v3 .fx-robot :is(.assistant-home-body,.assistant-home-body p){border:0;box-shadow:none}
+/* Calendarios pequeños: días marcados en cuadro (no óvalo) */
+:root:not(#a):not(#b) .content :is(.cal-mini-grid,.timeline-mini-grid) :is(button,span){border-radius:10px}
+:root:not(#a):not(#b) .content :is(.cal-mini-grid,.timeline-mini-grid) button{justify-self:center;width:min(100%,40px);aspect-ratio:1;height:auto}
+/* Interruptor "Compartir QR con clientes" en la tarjeta (solo lo ve la administración) */
+.person-qr-toggle{display:flex;align-items:center;gap:10px;align-self:flex-start;margin-top:8px;padding:6px 12px 6px 6px;border:1px solid var(--line);border-radius:999px;background:var(--raised);color:var(--ink);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.person-qr-switch{position:relative;width:34px;height:20px;border-radius:99px;background:color-mix(in srgb,var(--muted) 40%,transparent);transition:background .2s}
+.person-qr-switch::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}
+.person-qr-toggle[aria-pressed=true] .person-qr-switch{background:var(--palette-green)}
+.person-qr-toggle[aria-pressed=true] .person-qr-switch::after{transform:translateX(14px)}
+.person-qr-toggle:hover{border-color:var(--accent)}
+.person-qr-badge{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;margin:8px 0 0;padding:4px 10px;border-radius:99px;background:color-mix(in srgb,var(--palette-green) 18%,transparent);font-size:12px;font-weight:600;color:var(--ink)}
+.person-qr-badge .menu-icon{width:14px;height:14px;color:var(--palette-green-ink,var(--palette-green))}
+/* Interruptor dentro de la ventana de editar integrante */
+.share-permission{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:16px;background:var(--raised);cursor:pointer}
+.share-permission input{margin-top:3px;width:18px;height:18px;accent-color:var(--accent)}
+.share-permission span{display:grid;gap:2px}
+.share-permission small{font-size:12px;color:var(--muted)}
