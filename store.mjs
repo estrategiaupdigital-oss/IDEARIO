@@ -41,7 +41,7 @@ export function parseServiceAccount(text) {
   return account
 }
 
-function serviceAccount(env) {
+export function serviceAccount(env) {
   if (env.FIREBASE_SERVICE_ACCOUNT?.trim()) return parseServiceAccount(env.FIREBASE_SERVICE_ACCOUNT)
   for (const file of [env.GOOGLE_APPLICATION_CREDENTIALS,'/etc/secrets/firebase.json']) {
     if (file && existsSync(file)) return parseServiceAccount(readFileSync(file,'utf8'))

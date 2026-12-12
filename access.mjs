@@ -83,6 +83,8 @@ export function createAccess(storage,env = process.env,googleFetch = fetch,hooks
   const sessions = new StoredMap(Array.isArray(store.read('sessions')) ? store.read('sessions') : [])
   sessions.ready = true
   const pending = new Map()
+  // Códigos de un solo uso para pasar la sesión del navegador a la app de Android.
+  const appCodes = new Map()
   const loginAttempts = new Map()
   let access = store.read('client-access',{ comments:[] })
   access.invites ??= []
@@ -174,7 +176,7 @@ export function createAccess(storage,env = process.env,googleFetch = fetch,hooks
       prune(pending,1000)
       const key = randomToken()
       const verifier = randomToken()
-      pending.set(key,{ verifier,expires:Date.now() + 600_000 })
+      pending.set(key,{ verifier,app:url.searchParams.get('app') === '1',expires:Date.now() + 600_000 })
       const destination = new URL('https://accounts.google.com/o/oauth2/v2/auth')
       destination.search = new URLSearchParams({
         client_id:clientId,redirect_uri:callback,response_type:'code',scope:'openid email profile',
@@ -218,6 +220,20 @@ export function createAccess(storage,env = process.env,googleFetch = fetch,hooks
           const picture = new URL(profile.picture)
           if (picture.protocol === 'https:' && picture.hostname.endsWith('.googleusercontent.com')) user.picture = picture.href
         } catch {}
+        if (flow.app) {
+          // Viene de la app de Android: se vuelve a la app con un código que ella cambia por la sesión.
+          prune(appCodes,500)
+          const code = randomToken()
+          appCodes.set(code,{ user,expires:Date.now() + 120_000 })
+          const intent = `intent://login?code=${code}#Intent;scheme=ideario;package=app.ideario.workspace;end`
+          res.writeHead(200,{ 'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Set-Cookie':[expiredCookie],
+            'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff' })
+          return res.end(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Volviendo a Ideario App</title>
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0c10;color:#f2f3f7;font:16px system-ui;text-align:center">
+<main style="padding:28px"><h1 style="font-size:22px">Listo, ${user.name.replace(/[<>&"]/g,'')}</h1><p style="color:#b4b9c6">Volviendo a Ideario App…</p>
+<a href="${intent}" style="display:inline-block;margin-top:12px;padding:13px 22px;border-radius:12px;background:#ffc800;color:#111;font-weight:700;text-decoration:none">Abrir Ideario App</a></main>
+<script>location.href=${JSON.stringify(intent)}</script></body></html>`)
+        }
         sessions.set(session,{ user,expires:Date.now() + 43_200_000 })
         return redirect(res,'/',[expiredCookie,cookie('ideario_session',session,43200)])
       } catch {
@@ -225,6 +241,17 @@ export function createAccess(storage,env = process.env,googleFetch = fetch,hooks
       }
     }
 
+    if (path === '/auth/app' && req.method === 'GET') {
+      const code = url.searchParams.get('code') || ''
+      const entry = getCurrent(appCodes,code)
+      appCodes.delete(code)
+      if (!entry || !isMember(entry.user.email)) return redirect(res,'/?login=failed')
+      prune(sessions,2000)
+      sessions.delete(readCookie(req,'ideario_session'))
+      const session = randomToken()
+      sessions.set(session,{ user:entry.user,expires:Date.now() + 30 * 86_400_000 })
+      return redirect(res,'/',[cookie('ideario_session',session,30 * 86400)])
+    }
     if (path === '/api/profile-photo' && req.method === 'GET') {
       const user = userFor(req)
       if (!user?.picture) return json(res,404,{})

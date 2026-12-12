@@ -857,7 +857,24 @@ function editProfile() {
 }
 
 // Notificaciones push (app instalada desde Chrome/Safari/Edge).
-const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !window.IDEARIO_PREVIEW
+// App de Android propia (no navegador): avisos nativos a través de su puente con la página.
+const nativeApp = window.IdearioAndroid
+const nativePushState = () => { try { return nativeApp.pushState() } catch { return 'unavailable' } }
+function nativePush() {
+  return new Promise((resolve,reject) => {
+    const timer = setTimeout(() => reject(Error('timeout')),20000)
+    window.idearioNativePush = result => { clearTimeout(timer); resolve(result) }
+    nativeApp.requestPush()
+  })
+}
+async function registerNativePush() {
+  const result = await nativePush()
+  if (result.state !== 'granted' || !result.token) return result
+  await accessRequest('/api/push/native','POST',{ token:result.token })
+  return result
+}
+const pushSupported = () => nativeApp ? nativePushState() !== 'unavailable'
+  : 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !window.IDEARIO_PREVIEW
 const appleDevice = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const installedApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
 
@@ -865,7 +882,7 @@ const installedApp = () => matchMedia('(display-mode: standalone)').matches || n
 let installPrompt = null
 const devicePlatform = () => appleDevice() ? 'ios' : /Android/i.test(navigator.userAgent) ? 'android'
   : /Mac/i.test(navigator.platform || navigator.userAgent) ? 'mac' : 'windows'
-const installOffered = () => !window.IDEARIO_PREVIEW && !installedApp()
+const installOffered = () => !window.IDEARIO_PREVIEW && !installedApp() && !nativeApp
 window.addEventListener('beforeinstallprompt',event => {
   event.preventDefault()
   installPrompt = event
@@ -885,8 +902,8 @@ const installSteps = {
 async function installApp() {
   const current = devicePlatform()
   const downloads = [
-    ['android','Android','/descargas/Ideario-App.apk','Descargar APK para Android','Abre el archivo descargado y toca <strong>Instalar</strong>. Si el teléfono lo pide, permite instalar apps de esta fuente.'],
-    ['windows','Windows','/descargas/Ideario-Windows.zip','Descargar instalador para Windows','Abre el ZIP descargado, abre <strong>Ideario-App-Setup.exe</strong>, pulsa <strong>Siguiente</strong>, pega la dirección del equipo y pulsa <strong>Instalar</strong>. Si Windows muestra un aviso azul, pulsa <strong>Más información → Ejecutar de todas formas</strong>.']
+    ['android','Android','/descargas/Ideario-App.apk','Descargar APK para Android','Abre el archivo descargado y toca <strong>Instalar</strong>. Si el teléfono lo pide, permite instalar apps de esta fuente. Es una app propia: abre sola el inicio con Google y los avisos llegan como <strong>Ideario App</strong>.'],
+    ['windows','Windows','/descargas/Ideario-Windows.zip','Descargar instalador para Windows','Abre el ZIP descargado y abre <strong>Ideario-App-Setup.exe</strong>. Al terminar se abre Edge: pulsa <strong>Instalar Ideario App</strong>. Si Windows muestra un aviso azul, pulsa <strong>Más información → Ejecutar de todas formas</strong>.']
   ].sort((a,b) => (b[0] === current) - (a[0] === current))
   const order = ['ios','mac',...['android','windows']].filter(key => key in installSteps)
   const guide = key => {
@@ -895,7 +912,7 @@ async function installApp() {
   }
   openDialog('Instalar Ideario App',`<div class="install-guide">
     <p>La app instalada queda <strong>conectada al equipo</strong>: los mismos datos, inicio con Google, cambios en vivo y notificaciones.</p>
-    <p class="install-address">Dirección del equipo (la pide la app la primera vez):<br><code>${esc(location.origin)}</code> <button class="btn" type="button" data-copy-address>Copiar</button></p>
+    <p class="install-address">Dirección del equipo:<br><code>${esc(location.origin)}</code> <button class="btn" type="button" data-copy-address>Copiar</button></p>
     ${downloads.map(([key,name,href,label,help]) => `<div class="install-download">
       <a class="btn ${key === current || !['android','windows'].includes(current) ? 'primary' : ''}" href="${href}" download>${menuIcon('down')}<span>${esc(label)}</span></a>
       <small>${help}</small>
@@ -955,6 +972,26 @@ function setupPushSettings(form) {
   const test = section.querySelector('[data-push-test]')
   async function update() {
     enable.hidden = test.hidden = true
+    if (nativeApp) {
+      const current = nativePushState()
+      if (current === 'unavailable') { status.textContent = 'Esta versión de la app aún no tiene los avisos configurados.'; return }
+      if (current === 'denied') {
+        status.textContent = 'Las notificaciones de Ideario App están desactivadas en el teléfono.'
+        enable.hidden = false
+        enable.textContent = 'Abrir ajustes del teléfono'
+        enable.dataset.native = 'settings'
+        return
+      }
+      const active = current === 'granted'
+      status.textContent = active
+        ? 'Activas en este teléfono: te avisaremos de menciones, tareas y fechas importantes.'
+        : 'Recibe avisos de menciones, tareas completadas o vencidas, cambios y el resumen semanal.'
+      enable.textContent = 'Activar en este dispositivo'
+      delete enable.dataset.native
+      enable.hidden = active
+      test.hidden = !active
+      return
+    }
     if (!pushSupported()) {
       status.textContent = appleDevice() && !installedApp()
         ? 'En iPhone o iPad primero añade Ideario a la pantalla de inicio (Compartir → Añadir a pantalla de inicio) y ábrela desde ese icono.'
@@ -974,7 +1011,17 @@ function setupPushSettings(form) {
     test.hidden = !active
   }
   enable.addEventListener('click', async () => {
+    if (enable.dataset.native === 'settings') return nativeApp.openNotificationSettings()
     enable.disabled = true
+    if (nativeApp) {
+      try {
+        const result = await registerNativePush()
+        if (result.state === 'granted') notify('Notificaciones activadas en este teléfono.')
+        else status.textContent = 'No se concedió el permiso de notificaciones.'
+      } catch { status.textContent = 'No se pudieron activar las notificaciones. Inténtalo de nuevo.' }
+      enable.disabled = false
+      return update().catch(() => {})
+    }
     try {
       if (await Notification.requestPermission() !== 'granted') throw Object.assign(Error('No se concedió el permiso de notificaciones.'),{ spanish:true })
       await subscribePush()
@@ -4664,6 +4711,10 @@ async function showConnectionStatus() {
         : 'Falta configurar Google en Render: <code>GOOGLE_CLIENT_ID</code>, <code>GOOGLE_CLIENT_SECRET</code>, <code>IDEARIO_ORIGIN</code> e <code>IDEARIO_TEAM_EMAILS</code>.')}
       ${row(info.live > 0,'Sincronización en vivo',`${info.live} ${info.live === 1 ? 'pantalla conectada' : 'pantallas conectadas'} ahora. Los cambios llegan a todas al instante.`)}
       ${row(info.storage === 'firestore' || info.vapidFixed,'Notificaciones',`${devicesTotal} ${devicesTotal === 1 ? 'dispositivo activado' : 'dispositivos activados'}. ${info.storage === 'firestore' || info.vapidFixed ? 'Las claves de avisos se conservan.' : 'Sin Firebase, las claves de avisos se pierden al reiniciar y hay que activarlas de nuevo.'}`)}
+      ${row(info.fcm?.ready && !info.fcm?.lastError,'Avisos de la app de Android',!info.fcm?.ready
+        ? 'Falta la cuenta de servicio de Firebase (<code>FIREBASE_SERVICE_ACCOUNT</code>) para enviar avisos a la app de Android.'
+        : info.fcm.lastError ? `Firebase rechazó el último aviso: ${esc(info.fcm.lastError)}. Revisa que la <b>API de Firebase Cloud Messaging</b> esté habilitada en Google Cloud.`
+        : `${info.androidDevices} ${info.androidDevices === 1 ? 'teléfono registrado' : 'teléfonos registrados'} en la app de Android.`)}
       ${row(info.keepAwake,'Servidor despierto',info.keepAwake ? 'El servidor se mantiene activo para enviar los avisos de la mañana.' : 'El servidor puede dormirse y los avisos programados se retrasan.')}
     </ul>
     <h3 class="connection-title">Quién puede entrar</h3>
@@ -4796,7 +4847,37 @@ async function renderClientSchedule(key) {
   }
 }
 
+// Instalador de Windows: abre Edge en ?instalar=1 para instalar Ideario como app de Windows
+// (menú Inicio, barra de tareas y avisos con el nombre e ícono de Ideario App).
+function offerDesktopInstall() {
+  if (!new URLSearchParams(location.search).has('instalar') || installedApp() || nativeApp) return
+  history.replaceState(null,'',location.pathname + location.hash)
+  const draw = () => {
+    const ready = Boolean(installPrompt)
+    openDialog('Instalar Ideario App',`<div class="install-guide desktop-install">
+      <p>Instala Ideario App como una app de Windows: tendrá su propia ventana, estará en el menú Inicio y los avisos llegarán con el nombre de <strong>Ideario App</strong>.</p>
+      ${ready ? '<button class="btn primary" type="button" data-desktop-install>' + menuIcon('down') + ' Instalar Ideario App</button>'
+        : `<ol><li>Arriba a la derecha de Edge, toca el menú <strong>⋯</strong>.</li><li>Elige <strong>Aplicaciones → Instalar Ideario App</strong> (o <strong>Instalar este sitio como aplicación</strong>).</li><li>Confirma con <strong>Instalar</strong>.</li></ol>
+          <p class="install-note">Si no aparece la opción, puede que ya esté instalada: búscala en el menú Inicio como <strong>Ideario App</strong>.</p>`}
+      <p class="install-note">Luego entra con Google y activa los avisos en <strong>Editar perfil → Notificaciones</strong>.</p>
+    </div>`,'down')
+    const button = modal.querySelector('[data-desktop-install]')
+    if (button) button.onclick = async () => {
+      const prompt = installPrompt
+      installPrompt = null
+      try { await prompt.prompt() } catch {}
+      modal.close()
+    }
+  }
+  // Edge avisa que se puede instalar unos segundos después de cargar.
+  const started = Date.now()
+  const wait = setInterval(() => {
+    if (installPrompt || Date.now() - started > 4000) { clearInterval(wait); draw() }
+  },250)
+}
+
 async function startWorkspace() {
+  setTimeout(offerDesktopInstall,300)
   const response = await fetch('/api/session',{ cache:'no-store' })
   // Allow the existing local preview to render while its server is being restarted.
   workspaceSession = response.status === 404 ? { mode:'preview',role:'team' } : await response.json()
@@ -4824,7 +4905,12 @@ async function startWorkspace() {
   startLiveSync()
   loadClientActivity()
   linkTeamProfile().catch(() => {})
-  if (workspaceSession.user?.email && pushSupported()) {
+  if (workspaceSession.user?.email && nativeApp && pushSupported()) {
+    // App de Android: renueva el registro del teléfono o invita a activar los avisos.
+    const current = nativePushState()
+    if (current === 'granted') registerNativePush().catch(() => {})
+    else if (current === 'default') setTimeout(() => notify('Activa las notificaciones para recibir los avisos del equipo en este teléfono.','info',{ action:{ label:'Activar',run:() => registerNativePush().then(result => { if (result.state === 'granted') notify('Notificaciones activadas en este teléfono.') }).catch(() => {}) } }),2500)
+  } else if (workspaceSession.user?.email && pushSupported()) {
     if (Notification.permission === 'granted') subscribePush().catch(() => {})
     else if (Notification.permission === 'default' && !localStorage.getItem('ideario-push-hint')) {
       localStorage.setItem('ideario-push-hint','1')

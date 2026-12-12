@@ -163,7 +163,7 @@ createServer(async (req, res) => {
     return json(res, 200, {
       version, origin:access.origin, storage:store.kind, login:access.mode,
       render:Boolean(process.env.RENDER), keepAwake:Boolean(publicUrl && process.env.KEEP_AWAKE !== 'no'),
-      live:stats.live, vapidFixed:stats.vapidFixed,
+      live:stats.live, vapidFixed:stats.vapidFixed, fcm:stats.fcm, androidDevices:stats.androidDevices,
       team:access.directory(state).map(entry => ({ ...entry, devices:stats.devices[entry.email] || 0 })),
       peopleWithoutEmail:state.people.filter(person => !person.email?.trim()).map(person => person.name || 'Sin nombre')
     })

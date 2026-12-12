@@ -1,6 +1,7 @@
 // Conectividad del equipo: sincronización en vivo (SSE) y notificaciones push (Web Push).
 import { fileStore } from './store.mjs'
 import webpush from 'web-push'
+import { createFcm } from './fcm.mjs'
 
 const statusLabels = { todo:'Por hacer', doing:'En progreso', review:'En revisión', done:'Completada' }
 const plain = value => String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim()
@@ -97,6 +98,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
   }
   webpush.setVapidDetails(env.VAPID_SUBJECT || 'mailto:equipo@ideario.app',vapid.publicKey,vapid.privateKey)
 
+  const fcm = createFcm(env)
   const subsFile = 'push-subscriptions'
   let subscriptions = readJson(subsFile,[])
   const logFile = 'notification-log'
@@ -114,6 +116,13 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
     let sent = 0
     const gone = new Set()
     await Promise.all(subscriptions.filter(entry => targets.has(entry.email)).map(async entry => {
+      // App de Android: aviso por Firebase Cloud Messaging.
+      if (entry.fcm) {
+        const result = await fcm.send(entry.fcm,payload)
+        if (result === 'sent') sent++
+        else if (result === 'gone') gone.add(entry.fcm)
+        return
+      }
       try {
         await webpush.sendNotification(entry.subscription,message,{ TTL:86400,urgency:'normal' })
         sent++
@@ -122,7 +131,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
       }
     }))
     if (gone.size) {
-      subscriptions = subscriptions.filter(entry => !gone.has(entry.subscription.endpoint))
+      subscriptions = subscriptions.filter(entry => !gone.has(entry.fcm || entry.subscription?.endpoint))
       writeJson(subsFile,subscriptions)
     }
     return sent
@@ -281,7 +290,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
     if (path === '/api/push/key' && req.method === 'GET') {
       return json(res,200,{ publicKey:vapid.publicKey,linked:Boolean(user?.email) })
     }
-    if (!['/api/push/subscribe','/api/push/unsubscribe','/api/push/test'].includes(path)) return false
+    if (!['/api/push/subscribe','/api/push/unsubscribe','/api/push/test','/api/push/native'].includes(path)) return false
     if (req.method !== 'POST') return json(res,405,{})
     if (!user?.email) return json(res,401,{ error:'Inicia sesión con tu cuenta para recibir notificaciones.' })
     try {
@@ -291,9 +300,19 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
         const sent = await sendTo([email],{ title:'Ideario App',body:'¡Las notificaciones funcionan en este dispositivo!',url:'/#home',tag:'test' })
         return json(res,200,{ sent })
       }
+      // Registro del teléfono desde la app de Android (token de Firebase).
+      if (path === '/api/push/native') {
+        const deviceToken = body.token
+        if (typeof deviceToken !== 'string' || !/^[\w:.-]{20,4096}$/.test(deviceToken)) return json(res,400,{ error:'Dispositivo inválido.' })
+        subscriptions = subscriptions.filter(entry => entry.fcm !== deviceToken)
+        if (body.remove !== true) subscriptions.push({ email,fcm:deviceToken,platform:'android',at:Date.now() })
+        subscriptions = subscriptions.slice(-200)
+        writeJson(subsFile,subscriptions)
+        return json(res,200,{ ok:true,ready:fcm.ready })
+      }
       const endpoint = body.subscription?.endpoint
       if (typeof endpoint !== 'string' || !endpoint.startsWith('https://')) return json(res,400,{ error:'Suscripción inválida.' })
-      subscriptions = subscriptions.filter(entry => entry.subscription.endpoint !== endpoint)
+      subscriptions = subscriptions.filter(entry => entry.subscription?.endpoint !== endpoint)
       if (path === '/api/push/subscribe') {
         const { keys } = body.subscription
         if (typeof keys?.p256dh !== 'string' || typeof keys?.auth !== 'string') return json(res,400,{ error:'Suscripción inválida.' })
@@ -318,6 +337,8 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
   const stats = () => ({
     live:streams.size,
     vapidFixed:Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY),
+    fcm:fcm.status(),
+    androidDevices:subscriptions.filter(entry => entry.fcm).length,
     devices:subscriptions.reduce((counts,entry) => ({ ...counts,[entry.email]:(counts[entry.email] || 0) + 1 }),{})
   })
   return { handle,broadcast,emit,stream,workspaceChanged,commentAdded,clientActivity,scheduled,stats }
