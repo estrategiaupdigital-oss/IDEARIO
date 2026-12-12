@@ -940,7 +940,7 @@ function mobileNavigation() {
 
 function brandNavigation(activeBrand) {
   const entries = [...brandEntries()].sort(([,a],[,b]) => a.localeCompare(b,'es'))
-  entries.push(['','Sin marca'])
+  if (showUnbranded(entries)) entries.push(['','Sin marca'])
   return `<div class="sidebar-brands">
     <div class="sidebar-brands-head">
       ${nav('brands','Marcas')}
@@ -1071,6 +1071,8 @@ const brandEntries = () => new Map(state.projects.filter(project => brandKey(pro
 const brandRoute = key => 'brands/' + encodeURIComponent(key)
 const brandAddress = (key,month) => brandRoute(key) + '?mes=' + month
 const savedBrandMonths = (data,key) => (data.brandMonths ?? []).filter(entry => entry.key === key).map(entry => entry.month)
+// "Sin marca" solo aparece cuando tiene tareas o meses guardados (o si todavía no hay marcas).
+const showUnbranded = entries => !entries.length || tasksForBrand(state,'').length > 0 || savedBrandMonths(state,'').length > 0
 function rememberBrandMonth(data,key,month) {
   const months = data.brandMonths ??= []
   if (!months.some(entry => entry.key === key && entry.month === month)) months.push({ key,month })
@@ -1733,7 +1735,7 @@ function monthOptions(tasks, selected, key) {
 
 function renderBrands() {
   const entries = [...brandEntries()].sort(([,a],[,b]) => a.localeCompare(b,'es'))
-  entries.push(['','Sin marca'])
+  if (showUnbranded(entries)) entries.push(['','Sin marca'])
   const today = localDay()
   renderedDay = today
   const person = nameBy(state.people,personFilter)
@@ -1874,6 +1876,22 @@ function createSidebarBrand(source) {
 
 function removeBrandEntry(brand,month) {
   const title = month ? 'Eliminar mes' : 'Eliminar marca'
+  if (!month && !brand.key) {
+    const count = tasksForBrand(state,'').length
+    editForm('Eliminar Sin marca',`<p class="month-help">${count ? `Se eliminarán las ${count} ${count === 1 ? 'tarea' : 'tareas'} que no tienen marca. Esta acción es permanente.` : 'No hay tareas sin marca.'} Los proyectos sin marca se conservan en Proyectos.</p>`,async () => {
+      const saved = await change(data => {
+        const removed = new Set(tasksForBrand(data,'').map(task => task.id))
+        data.tasks = data.tasks.filter(task => !removed.has(task.id))
+        data.brandMonths = (data.brandMonths ?? []).filter(entry => entry.key !== '')
+      })
+      if (saved) {
+        go('brands')
+        notify('Sin marca eliminada.')
+      }
+      return saved
+    },null,'Eliminar',true)
+    return
+  }
   const detail = month
     ? `Se eliminarán el mes ${esc(month === 'undated' ? 'Sin mes' : monthLabel(month))} y todas sus tareas de ${esc(brand.name)}. Esta acción es permanente.`
     : `Se eliminará ${esc(brand.name)} de Marcas. Los proyectos, las tareas y los meses guardados quedarán en Sin marca y la portada y la foto de la marca se eliminarán.`
@@ -3257,7 +3275,7 @@ function openBrandOptions(entry,button) {
     ${month ? (month === 'undated' ? '' : item('duplicate','duplicate-sidebar-month','Duplicar mes') + item('timeline','move-sidebar-month','Mover a otro mes'))
       : item('page','open-sidebar-brand','Abrir tablero') + item('plus','add-brand-month-option','Añadir mes') +
         (key ? item('duplicate','duplicate-sidebar-brand','Duplicar marca') + item('edit','rename-sidebar-brand','Renombrar marca') : '')}
-    ${month || key ? item('trash','remove-sidebar-brand-entry',month ? 'Eliminar mes' : 'Eliminar marca',true) : ''}`
+    ${item('trash','remove-sidebar-brand-entry',month ? 'Eliminar mes' : key ? 'Eliminar marca' : 'Eliminar Sin marca y sus tareas',true)}`
   button.setAttribute('aria-expanded','true')
   popover.onbeforetoggle = event => {
     if (event.newState === 'closed') button.setAttribute('aria-expanded','false')
