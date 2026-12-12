@@ -1,0 +1,61 @@
+import groovy.json.JsonSlurper
+
+plugins { id 'com.android.application' }
+
+// Dirección del equipo: la app abre directo aquí (sin pedir dirección).
+def serverUrl = (project.findProperty('idearioUrl') ?: 'https://ideario.onrender.com').toString()
+
+// Configuración de Firebase (avisos): se lee de app/google-services.json si existe.
+// Sin ese archivo la app funciona igual, pero no recibe avisos.
+def firebase = [apiKey:'', appId:'', projectId:'', senderId:'']
+def servicesFile = file('google-services.json')
+if (servicesFile.exists()) {
+    def json = new JsonSlurper().parse(servicesFile)
+    def client = json.client.find { it.client_info.android_client_info.package_name == 'app.ideario.workspace' }
+    if (client == null) throw new GradleException('google-services.json no tiene una app Android con el paquete app.ideario.workspace')
+    firebase = [apiKey:client.api_key[0].current_key, appId:client.client_info.mobilesdk_app_id,
+                projectId:json.project_info.project_id, senderId:json.project_info.project_number]
+}
+
+android {
+    namespace 'app.ideario.workspace'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'app.ideario.workspace'
+        minSdk 24
+        targetSdk 35
+        versionCode 7
+        versionName '3.0.1'
+        buildConfigField 'String', 'SERVER_URL', "\"${serverUrl}\""
+        firebase.each { key, value -> buildConfigField 'String', 'FIREBASE_' + key.toUpperCase(), "\"${value}\"" }
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        // La misma llave de siempre: la app nueva se instala encima de la anterior.
+        release {
+            storeFile file('../../android/ideario-app.keystore')
+            storePassword 'ideario-app'
+            keyAlias 'ideario'
+            keyPassword 'ideario-app'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { checkReleaseBuilds false }
+}
+
+dependencies {
+    implementation platform('com.google.firebase:firebase-bom:33.7.0')
+    implementation 'com.google.firebase:firebase-messaging'
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.browser:browser:1.8.0'
+    implementation 'androidx.webkit:webkit:1.12.1'
+}

@@ -2446,3 +2446,64 @@ dialog:has(.connection-status){width:min(640px,94vw);max-width:min(640px,94vw)}
 @media(max-width:700px){.intro-actions{justify-content:flex-start}.connection-status{min-width:0}}
 .intro-actions .btn{gap:6px}
 .access-legal{justify-self:center;margin-top:6px;color:var(--muted);font-size:12.5px;text-underline-offset:3px}
+
+/* ===== App de Android: navegación de app normal ===== */
+@media(max-width:700px){
+  /* Sin franja lateral: el contenido usa todo el ancho */
+  .android-app main{margin-left:0}
+  .android-app .sidebar:not(.open){display:none}
+  /* Dock flotante: la sección activa es una píldora de color con su nombre; las demás, solo el ícono */
+  .android-app .mobile-nav{
+    display:flex!important;align-items:center;justify-content:space-between;gap:4px;
+    position:fixed;z-index:6;max-width:520px;margin:0 auto;
+    left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));
+    bottom:calc(10px + env(safe-area-inset-bottom,0px));
+    min-height:62px;padding:7px 8px;border:1px solid var(--line);border-radius:24px;
+    background:var(--surface);box-shadow:0 10px 30px rgb(15 23 42/.16),0 2px 6px rgb(15 23 42/.08)
+  }
+  .android-app .mobile-nav button{
+    --dock:#6d4aff;--dock-soft:#ebe5ff;--dock-ink:#4b2fd1;--dock-on:#fff;
+    flex:0 0 auto;display:grid;place-items:center;min-width:46px;min-height:48px;padding:0;
+    border:0;border-radius:999px;background:transparent;color:var(--muted);-webkit-tap-highlight-color:transparent
+  }
+  .android-app .mobile-nav [data-dock=brands]{--dock:#d6339f;--dock-soft:#fbe1f1;--dock-ink:#a81f7b}
+  .android-app .mobile-nav [data-dock=calendar]{--dock:#e9a019;--dock-soft:#fdf0d2;--dock-ink:#9a6400;--dock-on:#2a1c00}
+  .android-app .mobile-nav [data-dock=timeline]{--dock:#1798a8;--dock-soft:#d7f1f4;--dock-ink:#0c6f7c}
+  .android-app .mobile-nav [data-dock=more]{--dock:#4f6bed;--dock-soft:#e2e8fd;--dock-ink:#2f48c4}
+  .android-app .mobile-nav button[aria-current]{flex:1 1 auto;max-width:150px}
+  .android-app .mobile-nav-item{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 12px;
+    border-radius:999px;background:transparent;color:inherit;
+    transition:background-color 220ms ease,color 220ms ease,padding 220ms cubic-bezier(.2,.75,.24,1)
+  }
+  .android-app .mobile-nav-item>.menu-icon{width:23px;height:23px;padding:0;background:none!important}
+  .android-app .mobile-nav button[aria-current] .mobile-nav-item{padding:0 18px 0 15px;background:var(--dock-soft);color:var(--dock-ink)}
+  :root[data-theme=dark].android-app .mobile-nav button[aria-current] .mobile-nav-item{background:var(--dock);color:var(--dock-on)}
+  .android-app .mobile-nav .mobile-nav-label{display:none;font-size:14px;font-weight:750;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .android-app .mobile-nav button[aria-current] .mobile-nav-label{display:block;color:inherit}
+  .android-app .mobile-nav button:not([aria-current]):active .mobile-nav-item{background:var(--raised)}
+  .android-app .mobile-nav button[aria-expanded=true]:not([aria-current]){color:var(--dock)}
+  .android-app{--android-nav:calc(82px + env(safe-area-inset-bottom,0px))}
+  .android-app .sidebar .search kbd{display:none}
+  .android-app:has(.sidebar.open) :is(#assistant-bubble,#assistant-panel){display:none!important}
+  /* «Más»: el menú completo sube desde abajo como una hoja */
+  .android-app .sidebar.open{
+    display:flex;top:auto;left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));bottom:var(--android-nav);width:auto;max-height:min(74dvh,620px);
+    border-radius:24px;box-shadow:0 -14px 40px rgb(0 0 0/.28)
+  }
+  .android-app .sidebar.open::before{content:"";flex:none;width:40px;height:4px;margin:9px auto 0;border-radius:99px;background:var(--line)}
+  .android-app .sidebar.open .sidebar-toolbar{position:absolute;top:6px;right:8px;padding:0}
+  .android-app .sidebar.open .sidebar-toolbar .sidebar-toggle{display:none}
+  .android-app .sidebar.open .sidebar-toolbar .sidebar-close{display:grid}
+  .android-app .sidebar.open .sidebar-body{padding:8px 14px 14px;overflow:auto}
+  .android-app .sidebar.open :is(.nav,.search){min-height:48px;font-size:15px}
+  .android-app .sidebar.open .sidebar-foot{display:none}
+  .android-app .scrim{bottom:0}
+  /* Espacio para la barra: nada queda tapado */
+  .android-app :is(.content,.home-view .content,.calendar-content){padding-bottom:calc(var(--android-nav) + 18px)}
+  .android-app #assistant-bubble{bottom:calc(var(--android-nav) + 12px)}
+  .android-app #assistant-panel{bottom:calc(var(--android-nav) + 72px);max-height:calc(100dvh - var(--android-nav) - 90px)}
+  .android-app .home-view #assistant-panel{bottom:calc(var(--android-nav) + 10px)}
+  /* Encabezado más limpio: la sección actual a la izquierda */
+  .android-app .top{padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}
+}

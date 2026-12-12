@@ -109,7 +109,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
 
   const personByEmail = (state,email) => email ? state.people.find(person => plain(person.email) === plain(email)) : undefined
 
-  async function sendTo(emails,payload) {
+  async function sendTo(emails,payload,report) {
     const targets = new Set([...emails].map(plain).filter(Boolean))
     if (!targets.size) return 0
     const message = JSON.stringify(payload)
@@ -119,10 +119,13 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
       // App de Android: aviso por Firebase Cloud Messaging.
       if (entry.fcm) {
         const result = await fcm.send(entry.fcm,payload)
-        if (result === 'sent') sent++
+        if (report) report.phones++
+        if (result === 'sent') { sent++; if (report) report.phonesSent++ }
+        else if (report) report.phoneError = result === 'gone' ? 'Firebase dice que este teléfono ya no es válido; abre la app otra vez.' : (fcm.status().lastError || 'Firebase no aceptó el aviso.')
         else if (result === 'gone') gone.add(entry.fcm)
         return
       }
+      if (report) report.browsers++
       try {
         await webpush.sendNotification(entry.subscription,message,{ TTL:86400,urgency:'normal' })
         sent++
@@ -297,17 +300,20 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
       const body = await readBody(req)
       const email = plain(user.email)
       if (path === '/api/push/test') {
-        const sent = await sendTo([email],{ title:'Ideario App',body:'¡Las notificaciones funcionan en este dispositivo!',url:'/#home',tag:'test' })
-        return json(res,200,{ sent })
+        const report = { phones:0,phonesSent:0,browsers:0,phoneError:'' }
+        const sent = await sendTo([email],{ title:'Ideario App',body:'¡Las notificaciones funcionan en este dispositivo!',url:'/#home',tag:'test' },report)
+        return json(res,200,{ sent,...report })
       }
       // Registro del teléfono desde la app de Android (token de Firebase).
       if (path === '/api/push/native') {
         const deviceToken = body.token
         if (typeof deviceToken !== 'string' || !/^[\w:.-]{20,4096}$/.test(deviceToken)) return json(res,400,{ error:'Dispositivo inválido.' })
-        subscriptions = subscriptions.filter(entry => entry.fcm !== deviceToken)
+        // El teléfono ya tiene la app: se quitan los avisos de su navegador para que al tocarlos se abra la app.
+        subscriptions = subscriptions.filter(entry => entry.fcm !== deviceToken && !(entry.email === email && entry.device === 'android-browser'))
         if (body.remove !== true) subscriptions.push({ email,fcm:deviceToken,platform:'android',at:Date.now() })
         subscriptions = subscriptions.slice(-200)
         writeJson(subsFile,subscriptions)
+        console.log('Avisos de Android: teléfono registrado para',email.replace(/(^.).*(@.*$)/,'$1…$2'))
         return json(res,200,{ ok:true,ready:fcm.ready })
       }
       const endpoint = body.subscription?.endpoint
@@ -316,7 +322,8 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
       if (path === '/api/push/subscribe') {
         const { keys } = body.subscription
         if (typeof keys?.p256dh !== 'string' || typeof keys?.auth !== 'string') return json(res,400,{ error:'Suscripción inválida.' })
-        subscriptions.push({ email,subscription:{ endpoint,keys:{ p256dh:keys.p256dh,auth:keys.auth } },at:Date.now() })
+        const device = /Android/i.test(req.headers['user-agent'] || '') ? 'android-browser' : 'browser'
+        subscriptions.push({ email,device,subscription:{ endpoint,keys:{ p256dh:keys.p256dh,auth:keys.auth } },at:Date.now() })
         subscriptions = subscriptions.slice(-200)
       }
       writeJson(subsFile,subscriptions)

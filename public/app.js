@@ -21,6 +21,9 @@ function renderWithMotion(selector, x = 0) {
   animateEntrance(app.querySelector(selector),{ x,y:x ? 0 : 5,scale:1,opacity:.73,duration:220 })
 }
 const desktopView = new URLSearchParams(location.search).get('vista') === 'escritorio'
+// App de Android: navegación de app normal (barra inferior y menú que sube desde abajo).
+const androidApp = Boolean(window.IdearioAndroid) && !desktopView
+if (androidApp) document.documentElement.classList.add('android-app')
 if (desktopView) {
   document.documentElement.classList.add('desktop-view')
   document.querySelector('meta[name="viewport"]').content = 'width=1280, viewport-fit=cover'
@@ -440,7 +443,7 @@ try {
 function syncSidebar() {
   // En el celular la barra lateral queda como una franja de iconos; al abrir el menú se muestra completa.
   const phone = !desktopView && mobileLayout.matches
-  const compact = phone ? !mobileMenu : sidebarCollapsed
+  const compact = phone ? !mobileMenu && !androidApp : sidebarCollapsed
   document.documentElement.classList.toggle('sidebar-compact',compact)
   const toggle = app.querySelector('[data-action="sidebar-toggle"]')
   if (toggle) {
@@ -875,6 +878,17 @@ async function registerNativePush() {
 }
 const pushSupported = () => nativeApp ? nativePushState() !== 'unavailable'
   : 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !window.IDEARIO_PREVIEW
+// En un celular Android los avisos llegan solo por Ideario App: así al tocarlos se abre la app y no el navegador.
+const androidBrowser = () => !nativeApp && /Android/i.test(navigator.userAgent) && !window.IDEARIO_PREVIEW
+async function dropBrowserPush() {
+  try {
+    const registration = await navigator.serviceWorker?.getRegistration()
+    const subscription = await registration?.pushManager?.getSubscription()
+    if (!subscription) return
+    await accessRequest('/api/push/unsubscribe','POST',{ subscription:subscription.toJSON() }).catch(() => {})
+    await subscription.unsubscribe()
+  } catch {}
+}
 const appleDevice = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const installedApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
 
@@ -983,13 +997,34 @@ function setupPushSettings(form) {
         return
       }
       const active = current === 'granted'
-      status.textContent = active
-        ? 'Activas en este teléfono: te avisaremos de menciones, tareas y fechas importantes.'
-        : 'Recibe avisos de menciones, tareas completadas o vencidas, cambios y el resumen semanal.'
-      enable.textContent = 'Activar en este dispositivo'
+      enable.textContent = active ? 'Conectar de nuevo' : 'Activar en este dispositivo'
       delete enable.dataset.native
-      enable.hidden = active
+      if (active) {
+        // Con permiso: se conecta el teléfono a los avisos ahora mismo y se muestra el resultado real.
+        status.textContent = 'Conectando este teléfono a los avisos…'
+        try {
+          const result = await registerNativePush()
+          if (result.state === 'granted' && result.token) {
+            status.textContent = 'Activas en este teléfono: te avisaremos de menciones, tareas y fechas importantes.'
+            test.hidden = false
+          } else {
+            status.textContent = 'Este teléfono no pudo conectarse a los avisos de Firebase' + (result.error ? ': ' + result.error : '.')
+            enable.hidden = false
+          }
+        } catch (error) {
+          status.textContent = 'Este teléfono no pudo registrarse en el servidor: ' + (error.message === 'timeout' ? 'Firebase no respondió a tiempo.' : error.message)
+          enable.hidden = false
+        }
+        return
+      }
+      status.textContent = 'Recibe avisos de menciones, tareas completadas o vencidas, cambios y el resumen semanal.'
+      enable.hidden = false
       test.hidden = !active
+      return
+    }
+    if (androidBrowser()) {
+      dropBrowserPush()
+      status.innerHTML = 'En el celular los avisos llegan por <b>Ideario App</b>: al tocarlos se abre la app directamente. <a href="/descargas/Ideario-App.apk" download>Descargar Ideario App</a>'
       return
     }
     if (!pushSupported()) {
@@ -1037,8 +1072,11 @@ function setupPushSettings(form) {
   test.addEventListener('click', async () => {
     test.disabled = true
     try {
-      const { sent } = await accessRequest('/api/push/test','POST',{})
-      status.textContent = sent ? 'Prueba enviada. Debería llegar en unos segundos.' : 'No hay dispositivos activos para tu cuenta.'
+      const result = await accessRequest('/api/push/test','POST',{})
+      if (nativeApp && result.phones === undefined) status.textContent = result.sent ? 'Prueba enviada. Debería llegar en unos segundos.' : 'No hay dispositivos activos para tu cuenta.'
+      else if (nativeApp && !result.phones) status.textContent = 'El servidor no tiene registrado este teléfono. Toca «Conectar de nuevo».'
+      else if (nativeApp && !result.phonesSent) status.textContent = 'Firebase no entregó el aviso: ' + (result.phoneError || 'sin detalle') + '. Muestra este mensaje a la administración.'
+      else status.textContent = result.sent ? 'Prueba enviada' + (result.phones !== undefined ? ` (${result.phonesSent || 0} ${result.phonesSent === 1 ? 'teléfono' : 'teléfonos'} con la app, ${result.browsers || 0} ${result.browsers === 1 ? 'navegador' : 'navegadores'})` : '') + '. Debería llegar en unos segundos.' : 'No hay dispositivos activos para tu cuenta.'
     } catch (error) {
       status.textContent = error.message
     }
@@ -1106,9 +1144,9 @@ function mobileNavigation() {
   const items = [['home','Inicio','house'],['brands','Marcas','brands'],['calendar','Calendario','calendar'],['timeline','Cronograma','clock']]
   const more = !items.some(([key]) => key === active)
   return `<nav class="mobile-nav" aria-label="Navegación móvil">
-    ${items.map(([key,label,icon]) => `<button type="button" data-action="nav" data-id="${key}" aria-label="${label}" title="${label}"
+    ${items.map(([key,label,icon]) => `<button type="button" data-action="nav" data-id="${key}" data-dock="${key}" aria-label="${label}" title="${label}"
       ${active === key ? 'aria-current="page"' : ''}><span class="mobile-nav-item">${menuIcon(icon)}<span class="mobile-nav-label">${label}</span></span></button>`).join('')}
-    <button type="button" data-action="menu" aria-label="Más" title="Más" aria-controls="workspace-sidebar"
+    <button type="button" data-action="menu" data-dock="more" aria-label="Más" title="Más" aria-controls="workspace-sidebar"
       aria-expanded="${mobileMenu}" ${more ? 'aria-current="true"' : ''}>
       <span class="mobile-nav-item">${menuIcon('menu')}<span class="mobile-nav-label">Más</span></span>
     </button>
@@ -1195,6 +1233,7 @@ function render() {
       <div class="sidebar-foot"><span class="workspace-mark" aria-hidden="true"><svg viewBox="195 619 142 305" focusable="false"><use href="#ideario-i-cap"/></svg></span><div><strong>Mi espacio</strong><small>${state.people.length} integrantes</small></div></div>
     </aside>
     ${mobileMenu ? '<button class="scrim" data-action="menu" aria-label="Cerrar menú"></button>' : ''}
+    ${androidApp ? mobileNavigation() : ''}
     <main>
       <header class="top">
         <strong class="top-section" title="${esc(title)}">${esc(title)}</strong>
@@ -3514,7 +3553,7 @@ const actions = {
   menu: () => {
     mobileMenu = !mobileMenu
     render()
-    if (mobileMenu) animateEntrance(app.querySelector('.sidebar'),{ x:-16,y:0,scale:1,duration:220 })
+    if (mobileMenu) animateEntrance(app.querySelector('.sidebar'),androidApp && mobileLayout.matches ? { x:0,y:24,scale:1,opacity:1,duration:240 } : { x:-16,y:0,scale:1,duration:220 })
     const focus = mobileMenu ? app.querySelector('.sidebar-close') : app.querySelector('.sidebar-toggle')
     focus?.focus({ preventScroll:true })
   },
@@ -4910,6 +4949,8 @@ async function startWorkspace() {
     const current = nativePushState()
     if (current === 'granted') registerNativePush().catch(() => {})
     else if (current === 'default') setTimeout(() => notify('Activa las notificaciones para recibir los avisos del equipo en este teléfono.','info',{ action:{ label:'Activar',run:() => registerNativePush().then(result => { if (result.state === 'granted') notify('Notificaciones activadas en este teléfono.') }).catch(() => {}) } }),2500)
+  } else if (workspaceSession.user?.email && androidBrowser()) {
+    dropBrowserPush()
   } else if (workspaceSession.user?.email && pushSupported()) {
     if (Notification.permission === 'granted') subscribePush().catch(() => {})
     else if (Notification.permission === 'default' && !localStorage.getItem('ideario-push-hint')) {
