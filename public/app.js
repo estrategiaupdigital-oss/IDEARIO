@@ -756,7 +756,7 @@ window.addEventListener('hashchange', () => {
 const findPage = (data = state) => nameBy(data.pages, route.startsWith('page/') ? route.slice(5) : '')
 const initials = name => name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()
 const avatar = (person, small = false) => person
-  ? `<span class="avatar ${esc(person.color)} ${small ? 'small' : ''}" title="${esc(person.name)}">${esc(initials(person.name))}</span>` : ''
+  ? `<span class="avatar ${esc(person.color)} ${small ? 'small' : ''} ${workspaceImage(person.photo) ? 'has-photo' : ''}" title="${esc(person.name)}">${workspaceImage(person.photo) ? `<img src="${esc(workspaceImage(person.photo))}" alt="">` : esc(initials(person.name))}</span>` : ''
 const iconShapes = {
   house:'<path d="m3 11 9-8 9 8M5.5 9v10a1 1 0 0 0 1 1H10v-5h4v5h3.5a1 1 0 0 0 1-1V9"/>',
   home:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
@@ -2634,30 +2634,39 @@ function renderBrandTasks(brand) {
   const brandTasks = tasksForBrand(state,brand.key)
   const monthlyTasks = tasksInBrandMonth(brandTasks,month)
   const tasks = filteredBrandTasks(monthlyTasks)
+  const coverDone = monthlyTasks.filter(task => task.status === 'done').length
+  const coverLate = monthlyTasks.filter(task => isOverdue(task,localDay())).length
+  const coverPercent = monthlyTasks.length ? Math.round(coverDone / monthlyTasks.length * 100) : 0
+  const coverMonth = monthPattern.test(month) ? monthLabel(month).replace(/^./,c => c.toUpperCase()) : month === 'undated' ? 'Sin mes' : 'Todos los meses'
   return `<section class="brand-board">
-    <div class="brand-cover">
-      <div class="brand-cover-hero">
-        ${cover ? `<img class="brand-cover-image" src="${esc(cover)}" alt="">` : ''}
-        <div class="brand-cover-actions">
-          <button class="btn" type="button" data-action="brand-cover-upload">${cover ? 'Cambiar portada' : '＋ Añadir portada'}</button>
-          ${cover ? '<button class="btn" type="button" data-action="brand-cover-remove">Quitar portada</button>' : ''}
-          <input type="file" accept="image/*" id="brandCover" hidden>
-        </div>
+    <div class="brand-cover brand-cover-card ${cover ? 'with-cover' : ''}">
+      <div class="brand-cover-hero" aria-hidden="true">${cover ? `<img class="brand-cover-image" src="${esc(cover)}" alt="">` : ''}</div>
+      <div class="brand-cover-actions">
+        <button class="btn" type="button" data-action="brand-cover-upload">${cover ? 'Cambiar portada' : '＋ Añadir portada'}</button>
+        ${cover ? '<button class="btn" type="button" data-action="brand-cover-remove">Quitar portada</button>' : ''}
+        <input type="file" accept="image/*" id="brandCover" hidden>
+      </div>
+      <div class="brand-cover-meta">
+        <button class="brand-back" type="button" data-action="nav" data-id="brands" aria-label="Volver a Marcas" title="Volver a Marcas">←</button>
         <div class="brand-photo-control">
           <button class="brand-letter brand-photo" type="button" data-action="brand-photo" title="${photo ? 'Cambiar foto de la marca' : 'Subir foto de la marca'}" aria-label="${photo ? 'Cambiar foto de la marca' : 'Subir foto de la marca'}">
             ${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(brand.name))}<span class="brand-photo-badge" aria-hidden="true">${photo ? '↻' : '+'}</span>
           </button>
           <input type="file" accept="image/*" id="brandPhoto" hidden>
         </div>
-      </div>
-      <div class="brand-cover-meta">
-        <button class="brand-back" type="button" data-action="nav" data-id="brands" aria-label="Volver a Marcas" title="Volver a Marcas">←</button>
-        <div class="brand-kicker">TAREAS POR MARCA</div>
-        <div class="brand-heading"><h1>${esc(brand.name)}</h1><button class="icon-btn brand-name-edit" type="button" data-action="rename-brand" aria-label="Cambiar nombre de la marca" title="Cambiar nombre de la marca">${menuIcon('edit')}</button></div>
-        <p>${projects.length} ${projects.length === 1 ? 'proyecto' : 'proyectos'}</p>
+        <div class="brand-cover-title">
+          <div class="brand-kicker">TAREAS POR MARCA</div>
+          <div class="brand-heading"><h1>${esc(brand.name)}</h1><button class="icon-btn brand-name-edit" type="button" data-action="rename-brand" aria-label="Cambiar nombre de la marca" title="Cambiar nombre de la marca">${menuIcon('edit')}</button></div>
+          <p>${projects.length} ${projects.length === 1 ? 'proyecto' : 'proyectos'} <span class="brand-cover-month">${menuIcon('calendar')}${esc(coverMonth)}</span></p>
+        </div>
+        <dl class="brand-cover-stats">
+          <div><dt>${menuIcon('page')}Tareas</dt><dd>${monthlyTasks.length}</dd></div>
+          <div><dt>${menuIcon('timeline')}Abiertas</dt><dd>${monthlyTasks.length - coverDone}</dd></div>
+          <div><dt>${menuIcon('check')}Avance</dt><dd>${coverPercent}%</dd></div>
+          <div><dt>${menuIcon('clock')}Vencidas</dt><dd>${coverLate}</dd></div>
+        </dl>
       </div>
     </div>
-    ${renderSectionKpis(monthlyTasks,localDay(),[['Proyectos',projects.length,'projects','pink']])}
     <div class="brand-board-head">
       <div><h2>Tareas</h2><p aria-live="polite"><span class="brand-board-count">${brandTaskCount(tasks)}</span> · Selecciona una celda para editar.</p></div>
     </div>
@@ -2717,7 +2726,7 @@ function inlineControl(task, key) {
   switch (key) {
     case 'people':
       return `<fieldset class="task-assignees"><legend>${label}</legend>
-        ${state.people.map(person => `<label><input type="checkbox" name="people" value="${esc(person.id)}" ${assigneeIds(task).includes(person.id) ? 'checked' : ''}>${esc(person.name)}</label>`).join('') || '<small>Añade integrantes en Equipo.</small>'}
+        ${state.people.map(person => `<label class="assignee-pick"><input type="checkbox" name="people" value="${esc(person.id)}" ${assigneeIds(task).includes(person.id) ? 'checked' : ''}>${avatar(person,true)}<span>${esc(person.name)}</span></label>`).join('') || '<small>Añade integrantes en Equipo.</small>'}
       </fieldset>`
     case 'status':
     case 'format':
@@ -3256,6 +3265,9 @@ const statusPillSlots = { todo:'purple',doing:'sky',review:'pink',done:'green' }
 const formatPillSlots = { reel:'cyan',carrusel:'orchid',historia:'pink',imagen:'gold' }
 const projectPillSlots = { lavender:'purple',blue:'sky',rose:'pink',green:'green',amber:'gold' }
 const priorityPillSlots = { baja:'green',media:'gold',alta:'red' }
+// Colores de etiqueta iguales para todo el equipo (no dependen del tema de cada persona).
+const teamLabelColors = { purple:'#8b5cf6',sky:'#38bdf8',pink:'#ec4899',green:'#22c55e',gold:'#facc15',cyan:'#22d3ee',orchid:'#d946ef',red:'#ef4444' }
+const teamSlotColor = slot => teamLabelColors[slot] || teamLabelColors.purple
 function taskPillSlot(key,option) {
   const slots = { status:statusPillSlots,format:formatPillSlots,project:projectPillSlots,priority:priorityPillSlots }[key]
   const tone = key === 'status' ? option.stage : key === 'project'
@@ -3266,8 +3278,9 @@ function taskPillStyle(key,option) {
   const value = option.id
   const custom = state.taskLabelColors?.[labelColorKey(key,value)]
   const slot = taskPillSlot(key,option)
-  const fill = hexColor(custom) ? custom : value ? `var(--palette-${slot})` : 'var(--raised)'
-  const ink = hexColor(custom) ? onColor(rgb(custom)) : value ? `var(--on-palette-${slot})` : 'var(--muted)'
+  const color = hexColor(custom) ? custom : teamSlotColor(slot)
+  const fill = value ? color : 'var(--raised)'
+  const ink = value ? onColor(rgb(color)) : 'var(--muted)'
   return `--task-pill-fill:${fill};--task-pill-ink:${ink}`
 }
 function taskPill(key,option) {
@@ -3358,8 +3371,7 @@ function editTaskColors() {
     const pill = row.querySelector('.task-pill')
     const swatches = row.querySelector('.task-color-swatches')
     const slot = row.dataset.labelSlot
-    const defaultColor = getComputedStyle(document.documentElement).getPropertyValue('--palette-' + slot)
-    const defaultHex = '#' + (defaultColor.match(/\d+/g) ?? [0,0,0]).slice(0,3).map(value => Number(value).toString(16).padStart(2,'0')).join('')
+    const defaultHex = teamSlotColor(slot)
     if (reset.disabled) input.value = defaultHex
     const markSwatch = () => {
       swatches.querySelectorAll('[data-label-swatch]').forEach(button => {
@@ -3371,8 +3383,8 @@ function editTaskColors() {
       pending.set(key,color)
       input.value = color || defaultHex
       reset.disabled = color === null
-      pill.style.setProperty('--task-pill-fill',color || `var(--palette-${slot})`)
-      pill.style.setProperty('--task-pill-ink',color ? onColor(rgb(color)) : `var(--on-palette-${slot})`)
+      pill.style.setProperty('--task-pill-fill',color || defaultHex)
+      pill.style.setProperty('--task-pill-ink',onColor(rgb(color || defaultHex)))
       markSwatch()
     }
     markSwatch()
@@ -3460,7 +3472,7 @@ function editTask(task, initialStatus, presetDue, taskBrand = currentBrand()) {
     </fieldset>
     <fieldset class="task-editor-section"><legend>Responsables</legend>
       <div class="task-assignees">
-        ${state.people.map(person => `<label><input type="checkbox" name="people" value="${esc(person.id)}" ${selectedPeople.includes(person.id) ? 'checked' : ''}><span>${esc(person.name)}</span></label>`).join('') || '<small>Añade integrantes en Equipo.</small>'}
+        ${state.people.map(person => `<label class="assignee-pick"><input type="checkbox" name="people" value="${esc(person.id)}" ${selectedPeople.includes(person.id) ? 'checked' : ''}>${avatar(person,true)}<span>${esc(person.name)}</span></label>`).join('') || '<small>Añade integrantes en Equipo.</small>'}
       </div>
     </fieldset>
     <details class="task-editor-details" ${task?.description || task?.copy || task?.references ? 'open' : ''}>

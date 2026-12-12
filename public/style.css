@@ -3432,3 +3432,84 @@ dialog:has(.connection-status){width:min(640px,94vw);max-width:min(640px,94vw)}
   .client-schedule td.client-long{grid-column:1/-1;max-width:none}
 }
 .client-schedule tbody :is(th,td){vertical-align:top}
+
+/* ===== Neón: menús desplegables con su propio color de texto ===== */
+:root.bg-neon :is(.tab-menu,.account-menu,.task-picker,.cell-editor,dialog){--ink:var(--theme-ink);--muted:var(--theme-muted);color:var(--ink)}
+
+/* ===== Fotos de los responsables ===== */
+.avatar.has-photo{padding:0;overflow:hidden;background:var(--raised)}
+.avatar.has-photo>img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
+.assignee-pick{display:inline-flex;align-items:center;gap:8px}
+.assignee-pick .avatar.small{width:24px;height:24px;font-size:9px;flex:none}
+:root:not(#a):not(#b) .task-assignees{display:flex;flex-wrap:wrap;gap:8px}
+:root:not(#a):not(#b) .task-assignees>label.assignee-pick{padding:5px 12px 5px 6px;border:1px solid var(--line);border-radius:999px;background:var(--raised);cursor:pointer;font-weight:700;font-size:13px;transition:border-color .15s,background .15s}
+:root:not(#a):not(#b) .task-assignees>label.assignee-pick:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--surface))}
+.task-assignees>label.assignee-pick>input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.task-assignees>label.assignee-pick:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.task-assignees>label.assignee-pick:has(input:checked) .avatar{box-shadow:0 0 0 2px var(--accent)}
+
+/* ===== Menús de selección (proyecto, prioridad, estado, formato) ===== */
+:root:not(#a):not(#b) .task-choice-toggle{min-height:44px;padding:6px 10px 6px 8px;border-radius:14px;background:var(--raised);border:1px solid var(--line)}
+:root:not(#a):not(#b) .task-choice-toggle>.menu-icon{width:22px;height:22px;padding:4px;border-radius:50%;background:none!important;border:0!important;box-shadow:none!important;color:var(--muted);transition:transform .2s}
+:root:not(#a):not(#b) .task-choice-toggle[aria-expanded=true]{border-color:var(--accent)}
+:root:not(#a):not(#b) .task-choice-toggle[aria-expanded=true]>.menu-icon{transform:rotate(-90deg)}
+:root:not(#a):not(#b) .task-picker{padding:6px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:0 18px 40px #0006;display:none;gap:2px}
+:root:not(#a):not(#b) .task-picker:popover-open{display:grid}
+:root:not(#a):not(#b) .task-picker-options>button{min-height:38px;padding:5px 8px;border-radius:11px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+:root:not(#a):not(#b) .task-picker-options>button:is(:hover,:focus-visible){background:var(--raised)}
+:root:not(#a):not(#b) .task-picker-options>button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
+
+/* ===== Calendario: Festivos y Fechas importantes con colores distintos ===== */
+:root:not(#a):not(#b) .cal-holiday{--event-bg:#ffd166;--event-ink:#4a3300}
+:root:not(#a):not(#b) .cal-observance{--event-bg:#c4b5fd;--event-ink:#2e1a66}
+:root.dark:not(#a):not(#b) .cal-holiday{--event-bg:#5a4512;--event-ink:#ffd98a}
+:root.dark:not(#a):not(#b) .cal-observance{--event-bg:#3b2d6b;--event-ink:#d9ccff}
+:root:not(#a):not(#b) .cal-dot.cal-holiday{background:#f5b301;border-color:#f5b301}
+:root:not(#a):not(#b) .cal-dot.cal-observance{background:#8b5cf6;border-color:#8b5cf6}
+:root:not(#a):not(#b) .cal-dot.cal-delivery{background:#38bdf8;border-color:#38bdf8}
+:root:not(#a):not(#b) .cal-dot.cal-publication{background:#34d399;border-color:#34d399}
+
+/* ===== Portada de la marca estilo tarjeta ===== */
+:root:not(#a):not(#b) .brand-cover.brand-cover-card{position:relative;isolation:isolate;overflow:hidden;min-height:250px;margin-bottom:22px;border:0;border-radius:28px;color:#fff;
+  background:radial-gradient(120% 140% at 50% 120%,#0b0b12 18%,transparent 60%),linear-gradient(115deg,color-mix(in srgb,var(--accent) 35%,#ff3d5a) 0%,#7b2ff7 52%,#1f5bff 100%);box-shadow:0 18px 40px #0003}
+:root:not(#a):not(#b) .brand-cover-card .brand-cover-hero{position:absolute;inset:0;z-index:-1;height:auto;background:none}
+:root:not(#a):not(#b) .brand-cover-card.with-cover .brand-cover-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#000c 0%,#0008 55%,#0003 100%)}
+:root:not(#a):not(#b) .brand-cover-card .brand-cover-image{z-index:0}
+:root:not(#a):not(#b) .brand-cover-card .brand-cover-actions{position:absolute;top:16px;right:16px;z-index:2}
+:root:not(#a):not(#b) .brand-cover-card .brand-cover-actions .btn{min-height:34px;padding:0 14px;border-radius:999px;font-size:12px;color:#fff;background:#ffffff1f;border:1px solid #ffffff38;backdrop-filter:blur(10px);box-shadow:none}
+:root:not(#a):not(#b) .brand-cover-card .brand-cover-meta{position:relative;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"photo title stats";align-items:end;gap:18px 24px;padding:64px 28px 26px;background:none;border:0}
+:root:not(#a):not(#b) .brand-cover-card .brand-back{position:absolute;top:16px;left:16px;width:40px;height:40px;border-radius:50%;color:#fff;background:#ffffff1f;border:1px solid #ffffff38;backdrop-filter:blur(10px)}
+:root:not(#a):not(#b) .brand-cover-card .brand-photo-control{grid-area:photo;position:relative;left:auto;bottom:auto}
+:root:not(#a):not(#b) .brand-cover-card .brand-photo{width:96px;height:96px;border:3px solid #ffffffd9;border-radius:50%;font-size:28px;color:#fff;background:#ffffff24;box-shadow:0 8px 24px #0005}
+:root:not(#a):not(#b) .brand-cover-card .brand-cover-title{grid-area:title;min-width:0}
+:root:not(#a):not(#b) .brand-cover-card .brand-kicker{color:#ffffffb3;letter-spacing:.12em;font-size:11px}
+:root:not(#a):not(#b) .brand-cover-card h1{color:#fff;margin:4px 0 6px;font-size:clamp(30px,3.6vw,48px);line-height:1}
+:root:not(#a):not(#b) .brand-cover-card .brand-name-edit{color:#fff;background:#ffffff1f;border:1px solid #ffffff30}
+:root:not(#a):not(#b) .brand-cover-card .brand-cover-title>p{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0;color:#ffffffc7;font-size:14px}
+:root:not(#a):not(#b) .brand-cover-month{display:inline-flex;align-items:center;gap:6px;padding:4px 12px 4px 8px;border-radius:999px;background:#ffffff1f;border:1px solid #ffffff30;color:#fff;font-weight:700;font-size:12.5px;backdrop-filter:blur(8px)}
+:root:not(#a):not(#b) .brand-cover-month .menu-icon{width:14px;height:14px}
+:root:not(#a):not(#b) .brand-cover-stats{grid-area:stats;display:flex;margin:0;padding:6px;border-radius:20px;background:#ffffff17;border:1px solid #ffffff2e;backdrop-filter:blur(12px)}
+:root:not(#a):not(#b) .brand-cover-stats>div{display:grid;gap:4px;min-width:96px;padding:8px 16px}
+:root:not(#a):not(#b) .brand-cover-stats>div+div{border-left:1px solid #ffffff26}
+:root:not(#a):not(#b) .brand-cover-stats dt{display:flex;align-items:center;gap:6px;color:#ffffffb8;font-size:11.5px;font-weight:700}
+:root:not(#a):not(#b) .brand-cover-stats dt .menu-icon{width:14px;height:14px;color:#ffd166}
+:root:not(#a):not(#b) .brand-cover-stats>div:nth-child(2) dt .menu-icon{color:#7dd3fc}
+:root:not(#a):not(#b) .brand-cover-stats>div:nth-child(3) dt .menu-icon{color:#86efac}
+:root:not(#a):not(#b) .brand-cover-stats>div:nth-child(4) dt .menu-icon{color:#fca5a5}
+:root:not(#a):not(#b) .brand-cover-stats dd{margin:0;color:#fff;font-size:24px;font-weight:800;line-height:1}
+@media(max-width:1100px){
+  :root:not(#a):not(#b) .brand-cover-card .brand-cover-meta{grid-template-columns:auto 1fr;grid-template-areas:"photo title" "stats stats"}
+  :root:not(#a):not(#b) .brand-cover-stats>div{flex:1;min-width:0}
+}
+@media(max-width:700px){
+  :root:not(#a):not(#b) .brand-cover.brand-cover-card{border-radius:22px;min-height:0}
+  :root:not(#a):not(#b) .brand-cover-card .brand-cover-meta{grid-template-columns:1fr;grid-template-areas:"photo" "title" "stats";justify-items:center;text-align:center;padding:62px 14px 16px;gap:12px}
+  :root:not(#a):not(#b) .brand-cover-card .brand-photo{width:80px;height:80px}
+  :root:not(#a):not(#b) .brand-cover-card .brand-heading{justify-content:center}
+  :root:not(#a):not(#b) .brand-cover-card .brand-cover-title>p{justify-content:center}
+  :root:not(#a):not(#b) .brand-cover-stats{width:100%}
+  :root:not(#a):not(#b) .brand-cover-stats>div{padding:6px 4px;justify-items:center}
+  :root:not(#a):not(#b) .brand-cover-stats dt{font-size:10.5px}
+  :root:not(#a):not(#b) .brand-cover-stats dd{font-size:20px}
+}
+:root:not(#a):not(#b) :is(.task-choice-toggle,.task-picker-options>button,.task-editor-details>summary)>.menu-icon::before{display:none}
