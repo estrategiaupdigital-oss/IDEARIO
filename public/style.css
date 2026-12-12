@@ -2450,10 +2450,10 @@ dialog:has(.connection-status){width:min(640px,94vw);max-width:min(640px,94vw)}
 /* ===== App de Android: navegación de app normal ===== */
 @media(max-width:700px){
   /* Sin franja lateral: el contenido usa todo el ancho */
-  .android-app main{margin-left:0}
-  .android-app .sidebar:not(.open){display:none}
+  .dock-nav main{margin-left:0}
+  .dock-nav .sidebar:not(.open){display:none}
   /* Dock flotante: la sección activa es una píldora de color con su nombre; las demás, solo el ícono */
-  .android-app .mobile-nav{
+  .dock-nav .mobile-nav{
     display:flex!important;align-items:center;justify-content:space-between;gap:4px;
     position:fixed;z-index:6;max-width:520px;margin:0 auto;
     left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));
@@ -2461,51 +2461,51 @@ dialog:has(.connection-status){width:min(640px,94vw);max-width:min(640px,94vw)}
     min-height:62px;padding:7px 8px;border:1px solid var(--line);border-radius:24px;
     background:var(--surface);box-shadow:0 10px 30px rgb(15 23 42/.16),0 2px 6px rgb(15 23 42/.08)
   }
-  .android-app .mobile-nav button{
+  .dock-nav .mobile-nav button{
     --dock:#6d4aff;--dock-soft:#ebe5ff;--dock-ink:#4b2fd1;--dock-on:#fff;
     flex:0 0 auto;display:grid;place-items:center;min-width:46px;min-height:48px;padding:0;
     border:0;border-radius:999px;background:transparent;color:var(--muted);-webkit-tap-highlight-color:transparent
   }
-  .android-app .mobile-nav [data-dock=brands]{--dock:#d6339f;--dock-soft:#fbe1f1;--dock-ink:#a81f7b}
-  .android-app .mobile-nav [data-dock=calendar]{--dock:#e9a019;--dock-soft:#fdf0d2;--dock-ink:#9a6400;--dock-on:#2a1c00}
-  .android-app .mobile-nav [data-dock=timeline]{--dock:#1798a8;--dock-soft:#d7f1f4;--dock-ink:#0c6f7c}
-  .android-app .mobile-nav [data-dock=more]{--dock:#4f6bed;--dock-soft:#e2e8fd;--dock-ink:#2f48c4}
-  .android-app .mobile-nav button[aria-current]{flex:1 1 auto;max-width:150px}
-  .android-app .mobile-nav-item{
+  .dock-nav .mobile-nav [data-dock=brands]{--dock:#d6339f;--dock-soft:#fbe1f1;--dock-ink:#a81f7b}
+  .dock-nav .mobile-nav [data-dock=calendar]{--dock:#e9a019;--dock-soft:#fdf0d2;--dock-ink:#9a6400;--dock-on:#2a1c00}
+  .dock-nav .mobile-nav [data-dock=timeline]{--dock:#1798a8;--dock-soft:#d7f1f4;--dock-ink:#0c6f7c}
+  .dock-nav .mobile-nav [data-dock=more]{--dock:#4f6bed;--dock-soft:#e2e8fd;--dock-ink:#2f48c4}
+  .dock-nav .mobile-nav button[aria-current]{flex:1 1 auto;max-width:150px}
+  .dock-nav .mobile-nav-item{
     display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 12px;
     border-radius:999px;background:transparent;color:inherit;
     transition:background-color 220ms ease,color 220ms ease,padding 220ms cubic-bezier(.2,.75,.24,1)
   }
-  .android-app .mobile-nav-item>.menu-icon{width:23px;height:23px;padding:0;background:none!important}
-  .android-app .mobile-nav button[aria-current] .mobile-nav-item{padding:0 18px 0 15px;background:var(--dock-soft);color:var(--dock-ink)}
-  :root[data-theme=dark].android-app .mobile-nav button[aria-current] .mobile-nav-item{background:var(--dock);color:var(--dock-on)}
-  .android-app .mobile-nav .mobile-nav-label{display:none;font-size:14px;font-weight:750;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .android-app .mobile-nav button[aria-current] .mobile-nav-label{display:block;color:inherit}
-  .android-app .mobile-nav button:not([aria-current]):active .mobile-nav-item{background:var(--raised)}
-  .android-app .mobile-nav button[aria-expanded=true]:not([aria-current]){color:var(--dock)}
-  .android-app{--android-nav:calc(82px + env(safe-area-inset-bottom,0px))}
-  .android-app .sidebar .search kbd{display:none}
-  .android-app:has(.sidebar.open) :is(#assistant-bubble,#assistant-panel){display:none!important}
+  .dock-nav .mobile-nav-item>.menu-icon{width:23px;height:23px;padding:0;background:none!important}
+  .dock-nav .mobile-nav button[aria-current] .mobile-nav-item{padding:0 18px 0 15px;background:var(--dock-soft);color:var(--dock-ink)}
+  :root[data-theme=dark].dock-nav .mobile-nav button[aria-current] .mobile-nav-item{background:var(--dock);color:var(--dock-on)}
+  .dock-nav .mobile-nav .mobile-nav-label{display:none;font-size:14px;font-weight:750;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dock-nav .mobile-nav button[aria-current] .mobile-nav-label{display:block;color:inherit}
+  .dock-nav .mobile-nav button:not([aria-current]):active .mobile-nav-item{background:var(--raised)}
+  .dock-nav .mobile-nav button[aria-expanded=true]:not([aria-current]){color:var(--dock)}
+  .dock-nav{--android-nav:calc(82px + env(safe-area-inset-bottom,0px))}
+  .dock-nav .sidebar .search kbd{display:none}
+  .dock-nav:has(.sidebar.open) :is(#assistant-bubble,#assistant-panel){display:none!important}
   /* «Más»: el menú completo sube desde abajo como una hoja */
-  .android-app .sidebar.open{
+  .dock-nav .sidebar.open{
     display:flex;top:auto;left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));bottom:var(--android-nav);width:auto;max-height:min(74dvh,620px);
     border-radius:24px;box-shadow:0 -14px 40px rgb(0 0 0/.28)
   }
-  .android-app .sidebar.open::before{content:"";flex:none;width:40px;height:4px;margin:9px auto 0;border-radius:99px;background:var(--line)}
-  .android-app .sidebar.open .sidebar-toolbar{position:absolute;top:6px;right:8px;padding:0}
-  .android-app .sidebar.open .sidebar-toolbar .sidebar-toggle{display:none}
-  .android-app .sidebar.open .sidebar-toolbar .sidebar-close{display:grid}
-  .android-app .sidebar.open .sidebar-body{padding:8px 14px 14px;overflow:auto}
-  .android-app .sidebar.open :is(.nav,.search){min-height:48px;font-size:15px}
-  .android-app .sidebar.open .sidebar-foot{display:none}
-  .android-app .scrim{bottom:0}
+  .dock-nav .sidebar.open::before{content:"";flex:none;width:40px;height:4px;margin:9px auto 0;border-radius:99px;background:var(--line)}
+  .dock-nav .sidebar.open .sidebar-toolbar{position:static;display:flex;justify-content:flex-end;margin-top:-14px;padding:0 10px 2px}
+  .dock-nav .sidebar.open .sidebar-toolbar .sidebar-toggle{display:none}
+  .dock-nav .sidebar.open .sidebar-toolbar .sidebar-close{display:grid}
+  .dock-nav .sidebar.open .sidebar-body{padding:8px 14px 14px;overflow:auto}
+  .dock-nav .sidebar.open :is(.nav,.search){min-height:48px;font-size:15px}
+  .dock-nav .sidebar.open .sidebar-foot{display:none}
+  .dock-nav .scrim{bottom:0}
   /* Espacio para la barra: nada queda tapado */
-  .android-app :is(.content,.home-view .content,.calendar-content){padding-bottom:calc(var(--android-nav) + 18px)}
-  .android-app #assistant-bubble{bottom:calc(var(--android-nav) + 12px)}
-  .android-app #assistant-panel{bottom:calc(var(--android-nav) + 72px);max-height:calc(100dvh - var(--android-nav) - 90px)}
-  .android-app .home-view #assistant-panel{bottom:calc(var(--android-nav) + 10px)}
+  .dock-nav :is(.content,.home-view .content,.calendar-content){padding-bottom:calc(var(--android-nav) + 18px)}
+  .dock-nav #assistant-bubble{bottom:calc(var(--android-nav) + 12px)}
+  .dock-nav #assistant-panel{bottom:calc(var(--android-nav) + 72px);max-height:calc(100dvh - var(--android-nav) - 90px)}
+  .dock-nav .home-view #assistant-panel{bottom:calc(var(--android-nav) + 10px)}
   /* Encabezado más limpio: la sección actual a la izquierda */
-  .android-app .top{padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}
+  .dock-nav .top{padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}
 }
 
 /* ===== Avisos dentro de la app ===== */
@@ -2537,3 +2537,288 @@ dialog:has(.connection-status){width:min(640px,94vw);max-width:min(640px,94vw)}
   .inbox{padding:4px 2px 12px}
   .inbox-button .top-action-label{display:none}
 }
+
+/* ===== Celulares: barra superior con lo esencial; lo demás está en «Más» ===== */
+.sheet-only{display:none!important}
+@media(max-width:700px){
+  .dock-nav .sidebar.open .sheet-only{display:flex!important}
+  .dock-nav .sidebar.open .section-label.sheet-only{display:block!important}
+  .dock-nav .top-actions :is(.appearance-button,.install-app-button,.top-team){display:none}
+  .dock-nav .top{min-height:56px}
+  .dock-nav .top-actions{gap:6px}
+  .dock-nav .top-actions .btn{min-width:42px;min-height:42px}
+}
+
+/* ===== Estilo panel: tarjetas amplias en capas, píldoras y cifras grandes ===== */
+:root{
+  --r-card:22px;--r-inner:16px;
+  --pro-shadow:0 1px 2px #1018280d,0 10px 28px #10182809
+}
+:root[data-theme=dark]{
+  --canvas:#0a0b0e;--chrome:#0a0b0e;--surface:#16171c;--raised:#202229;--inset:#0f1014;--line:#272930;
+  --pro-shadow:inset 0 1px 0 #ffffff0a,0 12px 32px #00000059
+}
+/* Tarjetas: esquinas amplias y capas suaves */
+:root :is(.dashboard-panel,.metric,.timeline-panel,.project-panel,.calendar-board,.cal-side-main,.cal-side-details,.cal-quick,
+  .brand-overview-card,.collection>.item,.assistant-home,.person-card,.profile-notifications,.table-wrap,.brand-week,.calendar-aside){border-radius:var(--r-card)}
+:root :is(.timeline-board-stats>div,.timeline-card,.inbox li>button,.connection-checks>li,.client-activity li){border-radius:var(--r-inner)}
+:root dialog{border-radius:26px}
+.sidebar{border-radius:24px}
+/* Botones en píldora y botones de ícono redondos */
+:root .btn{border-radius:999px;padding-inline:15px}
+:root .icon-btn,:root .sidebar-brand-control{border-radius:999px}
+:root .btn.primary{box-shadow:0 6px 16px color-mix(in srgb,var(--accent) 28%,transparent)}
+:root[data-theme=dark] .btn.primary{box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 60%,transparent),0 8px 22px color-mix(in srgb,var(--accent) 22%,transparent)}
+:root .btn:not(.primary){background:var(--surface)}
+:root .top-actions .btn:not(.primary){background:transparent}
+/* Selectores (Mes · Semana · Día, Tablero · Semana): píldora con la opción activa rellena */
+:root .toggle{gap:2px;padding:4px;border-radius:999px;background:var(--inset)}
+:root .toggle button{border-radius:999px;padding:7px 14px;transition:background-color 180ms ease,color 180ms ease}
+:root .toggle .selected{background:var(--accent);color:var(--on-accent);box-shadow:0 2px 8px color-mix(in srgb,var(--accent) 30%,transparent)}
+/* Barra superior: acciones agrupadas en una píldora */
+:root .top-actions{gap:2px;padding:4px;border-radius:999px}
+:root .top-actions .btn{border-radius:999px;min-height:36px;padding-inline:11px}
+/* Menú lateral: opciones en píldora */
+:root .sidebar :is(.nav,.search){border-radius:999px}
+:root .sidebar .nav.active,:root .sidebar .nav[aria-current=page]{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent)}
+/* Cifras grandes y finas, con la etiqueta pequeña */
+:root .metric strong{font-size:clamp(26px,2.3vw,34px);font-weight:500;letter-spacing:-.045em}
+:root :is(.timeline-board-stats,.person-card-stats,.projects-stats) strong{font-family:Manrope,system-ui,sans-serif;font-weight:550;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+:root .metric-label{font-size:12.5px;letter-spacing:.01em}
+@media(max-width:700px){
+  :root .home-view .metric strong{font-size:clamp(22px,6.4vw,28px)}
+  :root{--r-card:20px}
+}
+/* Barra superior: si no cabe todo junto al logo, los botones muestran solo su ícono */
+@container (max-width:1240px){
+  .top-actions .top-action-label{display:none}
+  .top-actions .btn{min-width:38px;padding-inline:9px}
+}
+
+/* =====================================================================
+   Fusión neón: base grafito, una tarjeta protagonista rellena de neón,
+   flechas redondas en neón, menú activo en píldora y brillo en lo importante.
+   Los colores son los de la paleta elegida, en su versión fluorescente.
+   ===================================================================== */
+:root.neon{
+  --canvas:#eef0ea;--chrome:#eef0ea;--surface:#ffffff;--raised:#f1f2ec;--inset:#e7e9e2;--line:#dcdfd5;
+  --ink:#0c0c0d;--muted:#5b5e57;--r-card:24px;--r-inner:18px;
+  --glow:0 0 0 1px color-mix(in srgb,var(--accent) 70%,transparent),0 8px 22px color-mix(in srgb,var(--accent) 35%,transparent);
+  --pro-shadow:0 1px 2px #0c0c0d0d,0 10px 26px #0c0c0d0a
+}
+:root.neon[data-theme=dark]{
+  --canvas:#060607;--chrome:#060607;--surface:#121214;--raised:#1b1b1f;--inset:#0b0b0d;--line:#232327;
+  --ink:#f4f4f1;--muted:#a4a5a0;
+  --glow:0 0 0 1px color-mix(in srgb,var(--accent) 80%,transparent),0 0 24px color-mix(in srgb,var(--accent) 45%,transparent);
+  --pro-shadow:inset 0 1px 0 #ffffff08,0 14px 34px #00000073
+}
+/* Tarjeta protagonista: el resumen del inicio, relleno con el neón de la sección */
+:root.neon:not(#_) .assistant-home{
+  --card-ink:var(--on-accent);--card-detail:color-mix(in srgb,var(--on-accent) 14%,var(--accent));
+  background:var(--accent);border-color:transparent;color:var(--on-accent);box-shadow:var(--glow)
+}
+:root.neon:not(#_) .assistant-home :is(h1,h2,h3,p,small,strong,span,.dashboard-date){color:var(--on-accent)}
+:root.neon:not(#_) .assistant-home .dashboard-date>span{background:var(--on-accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--on-accent) 18%,transparent)}
+:root.neon:not(#_) .assistant-home-actions>.btn.primary{background:#0c0c0d;color:var(--accent);border-color:#0c0c0d;box-shadow:none}
+:root.neon:not(#_) .assistant-home-actions>.btn:not(.primary){background:transparent;color:var(--on-accent);border-color:color-mix(in srgb,var(--on-accent) 35%,transparent)}
+:root.neon:not(#_) .assistant-home-actions>.btn:hover{background:#0c0c0d;color:var(--accent);border-color:#0c0c0d}
+/* En oscuro, las demás tarjetas de color pasan a grafito con un filo de su neón */
+:root.neon[data-theme=dark]:not(#_) :is(.dashboard-progress,.dashboard-publishing,.timeline-page .timeline-snapshot,.cal-side-main,
+  .collection>.item:nth-child(3n+1),.projects-stats>.project-panel:first-child,.projects-completion){
+  background:var(--surface);border-color:color-mix(in srgb,var(--card-accent) 55%,var(--line));
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--card-accent) 35%,transparent),0 0 26px color-mix(in srgb,var(--card-accent) 10%,transparent)
+}
+:root.neon[data-theme=dark]:not(#_) :is(.dashboard-progress,.dashboard-publishing,.timeline-snapshot,.cal-side-main) :is(h2,h3){color:var(--card-accent)}
+/* Cifras grandes con flecha redonda de neón (↗) */
+:root.neon .metric strong{font-size:clamp(28px,2.5vw,38px);font-weight:500;letter-spacing:-.05em}
+:root.neon .metric-arrow{
+  display:grid;place-items:center;width:30px;height:30px;border-radius:999px;flex:none;
+  background:var(--accent);color:var(--on-accent);box-shadow:0 0 14px color-mix(in srgb,var(--accent) 40%,transparent)
+}
+:root.neon .metric-arrow .menu-icon{display:none}
+:root.neon .metric-arrow::before{content:"↗";font-size:15px;font-weight:800;line-height:1}
+:root.neon .metric:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+:root.neon .metric[aria-pressed=true]{border-color:var(--accent);box-shadow:var(--glow)}
+/* Botones: principal en neón con brillo; secundarios en píldora con filo */
+:root.neon .btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);box-shadow:var(--glow)}
+:root.neon .btn.primary:hover{filter:brightness(1.08)}
+:root.neon .btn:not(.primary){background:transparent;border-color:var(--line)}
+:root.neon .btn:not(.primary):hover{border-color:color-mix(in srgb,var(--accent) 60%,var(--line));background:var(--raised)}
+:root.neon .top-actions{background:var(--surface)}
+/* Selectores: opción activa rellena de neón */
+:root.neon .toggle{background:var(--inset);border-color:var(--line)}
+:root.neon .toggle .selected,:root.neon .dashboard-task-actions [aria-pressed=true]{background:var(--accent);color:var(--on-accent);box-shadow:0 0 16px color-mix(in srgb,var(--accent) 40%,transparent)}
+/* Menú lateral: en oscuro la opción activa es una píldora neón; en claro, una píldora negra */
+:root.neon .sidebar{background:var(--surface)}
+:root.neon[data-theme=dark] .sidebar .nav:is(.active,[aria-current=page]){background:var(--accent);color:var(--on-accent);box-shadow:0 0 18px color-mix(in srgb,var(--accent) 35%,transparent)}
+:root.neon[data-theme=light] .sidebar .nav:is(.active,[aria-current=page]){background:#0c0c0d;color:#fff;box-shadow:none}
+:root.neon .sidebar .nav:is(.active,[aria-current=page]) .menu-icon{color:inherit}
+/* Dock del celular: cada sección con su neón de la paleta */
+:root.neon .mobile-nav [data-dock=home]{--dock:var(--palette-gold);--dock-on:var(--on-palette-gold);--dock-ink:var(--palette-gold-ink)}
+:root.neon .mobile-nav [data-dock=brands]{--dock:var(--palette-purple);--dock-on:var(--on-palette-purple);--dock-ink:var(--palette-purple-ink)}
+:root.neon .mobile-nav [data-dock=calendar]{--dock:var(--palette-cyan);--dock-on:var(--on-palette-cyan);--dock-ink:var(--palette-cyan-ink)}
+:root.neon .mobile-nav [data-dock=timeline]{--dock:var(--palette-green);--dock-on:var(--on-palette-green);--dock-ink:var(--palette-green-ink)}
+:root.neon .mobile-nav [data-dock=more]{--dock:var(--palette-sky);--dock-on:var(--on-palette-sky);--dock-ink:var(--palette-sky-ink)}
+:root.neon .mobile-nav button{--dock-soft:color-mix(in srgb,var(--dock) 22%,var(--surface))}
+:root.neon[data-theme=dark] .mobile-nav button[aria-current] .mobile-nav-item{box-shadow:0 0 18px color-mix(in srgb,var(--dock) 45%,transparent)}
+:root.neon[data-theme=light] .mobile-nav button[aria-current] .mobile-nav-item{background:#0c0c0d;color:var(--dock)}
+/* Insignias y detalles */
+:root.neon .client-activity-badge{background:var(--palette-red);color:var(--on-palette-red)}
+:root.neon .inbox li.unread>button{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+:root.neon dialog{background:var(--surface);border-color:var(--line)}
+/* Interruptor de «Tonos neón» en Apariencia */
+.appearance-neon .appearance-switch{margin-left:auto;position:relative;width:38px;height:22px;border-radius:99px;background:var(--line);transition:background-color 180ms ease}
+.appearance-neon .appearance-switch i{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:99px;background:var(--surface);box-shadow:0 1px 3px #0004;transition:transform 180ms ease}
+.appearance-neon[aria-pressed=true] .appearance-switch{background:var(--accent)}
+.appearance-neon[aria-pressed=true] .appearance-switch i{transform:translateX(16px)}
+
+/* ===== PC y tablet: pestañas arriba y menú completo como cajón ===== */
+.top-menu,.top-tabs,.top-avatar{display:none}
+@media(min-width:701px){
+  .tabs-nav main{margin-left:0}
+  .tabs-nav .sidebar:not(.open){display:none}
+  .tabs-nav .sidebar.open{
+    display:flex;z-index:30;top:12px;bottom:12px;left:12px;width:min(310px,calc(100vw - 24px));
+    box-shadow:0 24px 60px #0000004d
+  }
+  .tabs-nav .sidebar.open .sidebar-toolbar .sidebar-toggle{display:none}
+  .tabs-nav .sidebar.open .sidebar-toolbar .sidebar-close{display:grid;width:34px;height:34px;place-items:center;border-radius:999px}
+  .tabs-nav .scrim{display:block;position:fixed;inset:0;z-index:29;border:0;background:#0007;backdrop-filter:blur(2px)}
+  .tabs-nav .top{
+    position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:12px;min-height:72px;
+    padding:12px clamp(16px,2.4vw,32px);border-bottom:0;background:color-mix(in srgb,var(--canvas) 88%,transparent);backdrop-filter:blur(12px)
+  }
+  .tabs-nav .top-section{display:none}
+  .tabs-nav .top .top-brand,.tabs-nav .top>a:has(.top-brand){flex:none;order:1}
+  .tabs-nav .top-menu{
+    order:0;display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:1px solid var(--line);
+    border-radius:999px;background:var(--surface);color:var(--ink)
+  }
+  .tabs-nav .top-menu:hover{border-color:color-mix(in srgb,var(--accent) 60%,var(--line))}
+  .tabs-nav .top-tabs{
+    order:2;display:flex;align-items:center;gap:2px;margin-inline:auto;min-width:0;padding:4px;overflow-x:auto;scrollbar-width:none;
+    border:1px solid var(--line);border-radius:999px;background:var(--surface)
+  }
+  .tabs-nav .top-tabs::-webkit-scrollbar{display:none}
+  .tabs-nav .top-tab{
+    display:inline-flex;align-items:center;gap:7px;flex:none;min-height:40px;padding:0 15px;border:0;border-radius:999px;
+    background:transparent;color:var(--muted);font-weight:700;font-size:13px;white-space:nowrap;
+    transition:background-color 180ms ease,color 180ms ease,box-shadow 180ms ease
+  }
+  .tabs-nav .top-tab .menu-icon{width:17px;height:17px}
+  .tabs-nav .top-tab:hover{color:var(--ink);background:var(--raised)}
+  .tabs-nav .top-tab[aria-current]{background:var(--accent);color:var(--on-accent);box-shadow:0 0 18px color-mix(in srgb,var(--accent) 35%,transparent)}
+  :root[data-theme=light].tabs-nav .top-tab[aria-current]{box-shadow:0 4px 12px color-mix(in srgb,var(--accent) 35%,transparent)}
+  .tabs-nav .top-actions{order:3;flex:none}
+  .tabs-nav .top-actions .top-team{display:none}
+  .tabs-nav .top-actions .top-action-label{display:none}
+  .tabs-nav .top-actions .btn{min-width:40px;min-height:40px;padding-inline:10px}
+  .tabs-nav .top-avatar{
+    display:grid;place-items:center;width:36px;height:36px;padding:0;overflow:hidden;border:2px solid var(--accent);border-radius:999px;
+    background:var(--raised);color:var(--ink);font-size:12px;font-weight:800
+  }
+  .tabs-nav .top-avatar img{width:100%;height:100%;object-fit:cover}
+  .tabs-nav .content{max-width:1480px;margin-inline:auto}
+}
+/* Tablet y PC pequeño: pestañas solo con ícono cuando no caben */
+@media(min-width:701px) and (max-width:1180px){
+  .tabs-nav .top-tab .top-tab-label{display:none}
+  .tabs-nav .top-tab{padding:0 12px}
+  .tabs-nav .top-tab[aria-current] .top-tab-label{display:inline}
+}
+
+/* ===== Fondo neón (Apariencia → Fondo): la sección pinta el fondo; las tarjetas van encima ===== */
+:root.neon{--theme-ink:#0c0c0d;--theme-muted:#5b5e57}
+:root.neon[data-theme=dark]{--theme-ink:#f4f4f1;--theme-muted:#a4a5a0}
+:root.bg-neon:not(#_){--canvas:var(--accent);--chrome:var(--accent)}
+:root.bg-neon main{color:var(--on-accent)}
+:root.bg-neon .content,:root.bg-neon .top{
+  --ink:var(--on-accent);--muted:color-mix(in srgb,var(--on-accent) 86%,var(--accent))
+}
+:root.bg-neon .content :is(.dashboard-panel,.metric,.timeline-panel,.project-panel,.calendar-board,.cal-side-main,.cal-side-details,.cal-quick,
+  .brand-overview-card,.collection>.item,.person-card,.table-wrap,.brand-week,.calendar-aside,.timeline-card,.timeline-board-stats>div,
+  .timeline-scroll,.brand-cover,.document .block,.brand-board,.timeline-column,.profile-notifications,.result),
+:root.bg-neon :is(dialog,.sidebar,.mobile-nav,.top-tabs,.top-actions,.top-menu,#assistant-panel,.brand-options,.toaster,.toggle,.timeline-lane){
+  --ink:var(--theme-ink);--muted:var(--theme-muted);color:var(--ink)
+}
+:root.bg-neon .content :is(.dashboard-panel,.metric,.timeline-panel,.project-panel,.calendar-board,.cal-side-details,.cal-quick,
+  .brand-overview-card,.collection>.item,.table-wrap,.brand-week,.calendar-aside,.timeline-card,.timeline-board-stats>div,
+  .timeline-scroll,.document .block,.brand-board,.timeline-column,.profile-notifications,.result){color:var(--ink)}
+:root.bg-neon .top{background:color-mix(in srgb,var(--accent) 90%,transparent);border-color:transparent}
+:root.bg-neon:not(#_) :is(.dashboard-progress,.dashboard-publishing,.timeline-snapshot,.cal-side-main,.projects-completion){
+  background:var(--surface);border-color:transparent
+}
+/* La tarjeta protagonista se invierte: negra con su neón */
+:root.bg-neon:not(#_) .assistant-home{background:#0c0c0d;color:#fff;box-shadow:0 18px 40px #0000002e}
+:root.bg-neon:not(#_) .assistant-home :is(h1,h2,h3,p,small,strong,span,.dashboard-date){color:#fff}
+:root.bg-neon:not(#_) .assistant-home .dashboard-date>span{background:var(--accent)}
+:root.bg-neon:not(#_) .assistant-home-actions>.btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+:root.bg-neon:not(#_) .assistant-home-actions>.btn:not(.primary){color:#fff;border-color:#ffffff40}
+/* Botones: el principal negro con letras neón; los demás con filo */
+:root.bg-neon .btn.primary{background:#0c0c0d;color:var(--accent);border-color:#0c0c0d;box-shadow:0 8px 18px #0000002e}
+:root.bg-neon .btn:not(.primary){color:var(--ink);border-color:color-mix(in srgb,var(--ink) 28%,transparent)}
+/* Pestañas: píldora negra para la activa, como en la referencia */
+@media(min-width:701px){
+  :root.bg-neon .top-tabs{background:var(--surface);border-color:transparent}
+  :root.bg-neon .top-tab{color:var(--theme-muted)}
+  :root.bg-neon .top-tab:hover{background:var(--raised);color:var(--theme-ink)}
+  :root.bg-neon .top-tab[aria-current]{background:#0c0c0d;color:var(--accent);box-shadow:none}
+  :root.bg-neon .top-avatar{border-color:#0c0c0d}
+  :root.bg-neon[data-theme=dark] .top-tab[aria-current]{background:var(--accent);color:var(--on-accent)}
+}
+:root.bg-neon .ideario-shadow,:root.bg-neon .ideario-lettering{stroke:#0c0c0d}
+.appearance-backdrops{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:700px){:root.neon .home-view .metric-arrow{display:none}}
+
+/* ===== Resumen reestructurado (PC y tablet) ===== */
+@media(min-width:701px){
+  .tabs-nav .overview .dashboard-panels{
+    display:grid;grid-template-columns:minmax(0,2fr) minmax(250px,1fr);grid-template-areas:"metrics metrics" "work side";gap:16px;align-items:start
+  }
+  .tabs-nav .overview .metrics{grid-area:metrics;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+  .tabs-nav .overview .dashboard-work{grid-area:work;display:grid;gap:16px;align-content:start;min-width:0}
+  .tabs-nav .overview .dashboard-work>*{grid-area:auto}
+  .tabs-nav .overview .dashboard-panels{grid-template-rows:auto}
+  .tabs-nav .overview .dashboard-side{grid-area:side;display:grid;gap:16px;min-width:0}
+  /* Tarjeta de cifra: ícono y nombre arriba, cifra grande abajo, flecha en la esquina */
+  .tabs-nav .overview .metric{
+    position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto 1fr;align-items:center;
+    gap:10px 10px;min-height:132px;padding:16px 16px 14px;text-align:left
+  }
+  .tabs-nav .overview .metric>.menu-icon{grid-column:1;grid-row:1}
+  .tabs-nav .overview .metric .metric-label{grid-column:2;grid-row:1;padding-right:34px;font-weight:700}
+  .tabs-nav .overview .metric strong{grid-column:1 / -1;grid-row:2;align-self:end;font-size:clamp(38px,3.6vw,54px);line-height:.9}
+  .tabs-nav .overview .metric .metric-arrow{position:absolute;top:12px;right:12px}
+  .tabs-nav .overview .dashboard-deadlines{min-height:100%}
+}
+@media(min-width:701px) and (max-width:1180px){
+  .tabs-nav .overview .metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+/* Títulos de página grandes y livianos, como en las referencias */
+@media(min-width:701px){
+  .tabs-nav .content :is(.intro,.dashboard-intro) h1{font-weight:500;letter-spacing:-.045em}
+  .tabs-nav .content>.intro h1,.tabs-nav .content .intro h1{font-size:clamp(34px,3.4vw,52px)}
+}
+
+/* ===== Ajustes: íconos visibles, cada cifra con su color y fondo blanco ===== */
+/* Íconos de pestañas, dock y botones: siempre del mismo color que su texto */
+:root .top-tab>.menu-icon,:root .top-tab[aria-current]>.menu-icon,
+:root .mobile-nav .menu-icon,:root .btn>.menu-icon{color:inherit}
+:root .top-tab>.menu-icon::before,:root .mobile-nav .menu-icon::before{display:none}
+/* Cada cifra con su propio color (no todas con el acento) */
+.metric-todo{--metric-on:var(--on-palette-orchid)}
+.metric-doing{--metric-on:var(--on-palette-sky)}
+.metric-review{--metric-on:var(--on-palette-pink)}
+.metric-done{--metric-on:var(--on-palette-green)}
+.metric-late{--metric-on:var(--on-palette-red)}
+:root.neon .metric-arrow{background:var(--metric-tone,var(--accent));color:var(--metric-on,var(--on-accent));box-shadow:0 0 14px color-mix(in srgb,var(--metric-tone,var(--accent)) 40%,transparent)}
+:root.neon .metric:hover{border-color:color-mix(in srgb,var(--metric-tone,var(--accent)) 60%,var(--line))}
+:root.neon .metric[aria-pressed=true]{border-color:var(--metric-tone,var(--accent));box-shadow:0 0 0 1px var(--metric-tone,var(--accent)),0 0 22px color-mix(in srgb,var(--metric-tone,var(--accent)) 35%,transparent)}
+:root.neon .metric[aria-pressed=true]>.menu-icon{color:var(--metric-ink)}
+/* Fondo blanco: lienzo blanco puro y tarjetas gris muy suave con borde fino */
+:root.bg-white:not(#_){
+  --canvas:#ffffff;--chrome:#ffffff;--surface:#f6f7f4;--raised:#eceee9;--inset:#e9ebe5;--line:#e1e3dc;
+  --pro-shadow:none
+}
+:root.bg-white .top{background:color-mix(in srgb,#fff 90%,transparent)}
+:root.bg-white:not(#_) .content :is(.dashboard-panel,.metric,.timeline-panel,.project-panel,.calendar-board,.cal-side-details,.brand-overview-card,.table-wrap,.brand-week){box-shadow:none}

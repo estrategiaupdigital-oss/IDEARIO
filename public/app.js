@@ -21,8 +21,13 @@ function renderWithMotion(selector, x = 0) {
   animateEntrance(app.querySelector(selector),{ x,y:x ? 0 : 5,scale:1,opacity:.73,duration:220 })
 }
 const desktopView = new URLSearchParams(location.search).get('vista') === 'escritorio'
-// App de Android: navegación de app normal (barra inferior y menú que sube desde abajo).
+// Celulares (app de Android, iPhone o cualquier navegador): navegación de app normal,
+// con dock inferior y menú «Más» que sube desde abajo. En tablet y PC se mantiene la barra lateral.
 const androidApp = Boolean(window.IdearioAndroid) && !desktopView
+const dockNav = !desktopView
+if (dockNav) document.documentElement.classList.add('dock-nav')
+// PC y tablet: pestañas arriba; el menú completo (marcas por mes, páginas) se abre como cajón.
+document.documentElement.classList.add('tabs-nav')
 if (androidApp) document.documentElement.classList.add('android-app')
 if (desktopView) {
   document.documentElement.classList.add('desktop-view')
@@ -38,6 +43,23 @@ if (desktopView) {
 const paletteSlots = ['gold','sky','green','red','cyan','pink','purple','orchid','cream','neutral-100']
 const shadeNames = ['Muy claro','Claro suave','Claro','Medio claro','Medio','Medio oscuro','Oscuro','Oscuro profundo','Muy oscuro']
 const rgb = hex => [1,3,5].map(start => parseInt(hex.slice(start,start+2),16))
+// Tonos neón: los mismos colores de la paleta, llevados a su versión fluorescente (más saturada y luminosa).
+const neonBrand = { '#FFC800':'#FFE81A','#86D2DB':'#4FE3FF','#3FF18B':'#2BFF7A','#FF240E':'#FF2D3D','#00E8FC':'#00F6FF',
+  '#FF3E96':'#FF2FB4','#752A9E':'#B23BFF','#D890D3':'#F35CFF','#FFEDE6':'#FFF4EE' }
+function neonColor(color) {
+  const hex = '#' + color.map(value => value.toString(16).padStart(2,'0')).join('').toUpperCase()
+  if (neonBrand[hex]) return rgb(neonBrand[hex])
+  const [r,g,b] = color.map(value => value / 255)
+  const max = Math.max(r,g,b), min = Math.min(r,g,b), light = (max + min) / 2, delta = max - min
+  if (delta < .12 || light > .9 || light < .08) return color
+  const sat = delta / (1 - Math.abs(2 * light - 1))
+  let hue = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4
+  hue = (hue * 60 + 360) % 360
+  const s2 = Math.min(1,Math.max(sat,.96)), l2 = Math.min(.62,Math.max(light,.52))
+  const c = (1 - Math.abs(2 * l2 - 1)) * s2, x = c * (1 - Math.abs((hue / 60) % 2 - 1)), m = l2 - c / 2
+  const [r2,g2,b2] = hue < 60 ? [c,x,0] : hue < 120 ? [x,c,0] : hue < 180 ? [0,c,x] : hue < 240 ? [0,x,c] : hue < 300 ? [x,0,c] : [c,0,x]
+  return [r2,g2,b2].map(value => Math.round((value + m) * 255))
+}
 const mixColor = (color,target,amount) => color.map(value => Math.round(value + (target - value) * amount))
 const tintHex = (hex,amount) => '#' + mixColor(rgb(hex),255,amount)
   .map(value => value.toString(16).padStart(2,'0')).join('').toUpperCase()
@@ -141,7 +163,7 @@ const normalizedAccent = () => {
   return index < 0 ? appearance.accent : paletteSlots[index % appearancePalettes[appearance.palette].colors.length]
 }
 const appearanceModes = { light:'Claro', dark:'Oscuro negro', system:'Sistema' }
-const appearance = { mode:'dark', palette:'nexo', accent:'section', customColor:'#7C5CFC' }
+const appearance = { mode:'dark', palette:'nexo', accent:'section', customColor:'#7C5CFC', neon:true, backdrop:'graphite' }
 const hexColor = value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)
 const idearioLetters = [
   ['i-cap','gold'],['d','purple'],['e','sky'],['a','orchid'],['r','red'],['i','green'],['o','cyan']
@@ -178,6 +200,8 @@ try {
   if (Object.hasOwn(appearancePalettes,palette)) appearance.palette = palette
   if (paletteSlots.includes(saved?.accent) || saved?.accent === 'custom') appearance.accent = saved.accent
   if (hexColor(saved?.customColor)) appearance.customColor = saved.customColor
+  if (saved?.neon === false) appearance.neon = false
+  if (['neon','white'].includes(saved?.backdrop)) appearance.backdrop = saved.backdrop
   appearance.accent = normalizedAccent()
 } catch {
   // Appearance remains usable when storage is unavailable.
@@ -224,20 +248,25 @@ function saveAppearance() {
 
 function applyAppearance(view = location.hash.slice(1)) {
   const root = document.documentElement
-  const dark = appearance.mode === 'dark' || (appearance.mode === 'system' && systemTheme.matches)
+  // El fondo blanco usa siempre los colores claros.
+  const dark = appearance.backdrop !== 'white' && (appearance.mode === 'dark' || (appearance.mode === 'system' && systemTheme.matches))
   const palette = appearancePalettes[appearance.palette]
   const slot = sectionColors[appearanceSection(view)] || 'gold'
   const defaultIndex = palette.baseIndex ?? (palette.group === 'scales' ? palette.colors.length - 1 : paletteSlots.indexOf(slot))
   const accentIndex = appearance.accent === 'section' ? defaultIndex : paletteSlots.indexOf(appearance.accent)
-  const accent = appearance.accent === 'custom' ? rgb(appearance.customColor) : rgb(paletteColor(palette,accentIndex))
+  const glow = color => appearance.neon ? neonColor(color) : color
+  const accent = appearance.accent === 'custom' ? rgb(appearance.customColor) : glow(rgb(paletteColor(palette,accentIndex)))
+  root.classList.toggle('neon',appearance.neon)
+  root.classList.toggle('bg-neon',appearance.backdrop === 'neon')
+  root.classList.toggle('bg-white',appearance.backdrop === 'white')
   root.dataset.theme = dark ? 'dark' : 'light'
   root.style.setProperty('--accent',`rgb(${accent.join(' ')})`)
   root.style.setProperty('--on-accent',onColor(accent))
   root.style.setProperty('--accent-ink',readableAccent(accent,dark))
-  const paletteKey = `${appearance.palette}/${dark}`
+  const paletteKey = `${appearance.palette}/${dark}/${appearance.neon}`
   if (lastPalette !== paletteKey) {
     for (const [i,name] of paletteSlots.entries()) {
-      const color = rgb(paletteColor(palette,i))
+      const color = glow(rgb(paletteColor(palette,i)))
       root.style.setProperty('--palette-' + name,`rgb(${color.join(' ')})`)
       root.style.setProperty('--palette-' + name + '-ink',readableAccent(color,dark))
       root.style.setProperty('--on-palette-' + name,onColor(color))
@@ -247,13 +276,13 @@ function applyAppearance(view = location.hash.slice(1)) {
       const paletteIndex = timelineIndexes ? timelineIndexes[index] : paletteSlots.indexOf(name)
       const color = paletteIndex === null
         ? mixColor(rgb(palette.colors[0]),128,.72)
-        : rgb(palette.colors[paletteIndex])
+        : glow(rgb(palette.colors[paletteIndex]))
       root.style.setProperty('--timeline-' + stage,`rgb(${color.join(' ')})`)
       root.style.setProperty('--timeline-' + stage + '-ink',readableAccent(color,dark))
     }
     lastPalette = paletteKey
   }
-  document.querySelector('meta[name="theme-color"]').content = dark ? '#000000' : '#f0f1ec'
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#08080a' : '#f3f4ef'
 }
 
 function editAppearance() {
@@ -277,6 +306,9 @@ function editAppearance() {
           <span>${appearanceModes[mode]}</span>
         </button>`).join('')}
       </div>
+    </fieldset>
+    <fieldset class="appearance-display appearance-backdrop"><legend>Fondo</legend>
+      <div class="appearance-backdrops">${choices('backdrop',{ graphite:'Según el modo', white:'Blanco', neon:'Neón de la sección' })}</div>
     </fieldset>
     <section class="appearance-settings" aria-labelledby="appearance-colors-heading">
       <h3 id="appearance-colors-heading">Colores</h3>
@@ -306,6 +338,9 @@ function editAppearance() {
             </div>
           </div>
         </details>
+        <button type="button" class="appearance-setting-link appearance-neon" data-neon-toggle aria-pressed="${appearance.neon}">
+          ${menuIcon('palette')}<span>Tonos neón</span><span class="appearance-switch" aria-hidden="true"><i></i></span>
+        </button>
         <button type="button" class="appearance-setting-link" data-action="edit-task-colors">
           ${menuIcon('label')}<span>Colores de etiquetas</span>${menuIcon('chevron')}
         </button>
@@ -381,7 +416,7 @@ function editAppearance() {
   }
   swatches.onclick = selectAccent
   modal.querySelector('.appearance-custom').onclick = selectAccent
-  for (const key of ['mode','palette']) {
+  for (const key of ['mode','palette','backdrop']) {
     const buttons = modal.querySelectorAll(`[data-theme-${key}]`)
     buttons.forEach(button => {
       button.onclick = () => {
@@ -397,6 +432,11 @@ function editAppearance() {
     if (palette !== appearance.palette) animateIdearioLogo(previousColors)
   }, { once:true })
   modal.querySelector('[data-appearance-done]').onclick = () => modal.close()
+  modal.querySelector('[data-neon-toggle]').onclick = event => {
+    appearance.neon = !appearance.neon
+    event.currentTarget.setAttribute('aria-pressed',String(appearance.neon))
+    saveAppearance()
+  }
 }
 
 applyAppearance()
@@ -443,7 +483,7 @@ try {
 function syncSidebar() {
   // En el celular la barra lateral queda como una franja de iconos; al abrir el menú se muestra completa.
   const phone = !desktopView && mobileLayout.matches
-  const compact = phone ? !mobileMenu && !androidApp : sidebarCollapsed
+  const compact = phone ? !mobileMenu && !dockNav : false
   document.documentElement.classList.toggle('sidebar-compact',compact)
   const toggle = app.querySelector('[data-action="sidebar-toggle"]')
   if (toggle) {
@@ -1141,6 +1181,21 @@ function startLiveSync() {
   } catch {}
 }
 
+function topTabs() {
+  const active = route.startsWith('brands/') ? 'brands' : route.split('/')[0]
+  const items = [['home','Resumen','house'],['brands','Marcas','brands'],['calendar','Calendario','calendar'],['timeline','Cronograma','clock'],['projects','Proyectos','projects'],['people','Equipo','people']]
+  return `<nav class="top-tabs" aria-label="Secciones">
+    ${items.map(([key,label,icon]) => `<button type="button" class="top-tab" data-action="nav" data-id="${key}" data-dock="${key === 'people' || key === 'projects' ? 'more' : key}" ${active === key ? 'aria-current="page"' : ''} title="${label}">${menuIcon(icon)}<span class="top-tab-label">${label}</span></button>`).join('')}
+  </nav>`
+}
+function topAvatar() {
+  const { name,photo } = myProfile()
+  const image = workspaceImage(photo)
+  return `<button type="button" class="top-avatar" data-action="edit-profile" aria-label="Mi perfil: ${esc(name || 'Editar perfil')}" title="${esc(name || 'Mi perfil')}">
+    ${image ? `<img src="${esc(image)}" alt="">` : `<span>${esc(initials(name || 'Mi perfil'))}</span>`}
+  </button>`
+}
+
 function mobileNavigation() {
   const active = route.startsWith('brands/') ? 'brands' : route
   const items = [['home','Inicio','house'],['brands','Marcas','brands'],['calendar','Calendario','calendar'],['timeline','Cronograma','clock']]
@@ -1150,7 +1205,7 @@ function mobileNavigation() {
       ${active === key ? 'aria-current="page"' : ''}><span class="mobile-nav-item">${menuIcon(icon)}<span class="mobile-nav-label">${label}</span></span></button>`).join('')}
     <button type="button" data-action="menu" data-dock="more" aria-label="Más" title="Más" aria-controls="workspace-sidebar"
       aria-expanded="${mobileMenu}" ${more ? 'aria-current="true"' : ''}>
-      <span class="mobile-nav-item">${menuIcon('menu')}<span class="mobile-nav-label">Más</span></span>
+      <span class="mobile-nav-item">${menuIcon(more ? (({ projects:'projects',people:'people' })[active] || (active.startsWith('page/') ? 'page' : 'menu')) : 'menu')}<span class="mobile-nav-label">${more ? esc(({ projects:'Proyectos',people:'Equipo' })[active] || findPage()?.title || 'Más') : 'Más'}</span></span>
     </button>
   </nav>`
 }
@@ -1230,16 +1285,21 @@ function render() {
       <div class="section-label page-label">PÁGINAS <button class="icon-btn" data-action="new-page" aria-label="Nueva página">${menuIcon('add')}</button></div>
       ${state.pages.map(p => nav('page/' + p.id, p.title)).join('')}
       <button class="nav new-page" data-action="new-page" aria-label="Nueva página" title="Nueva página">${menuIcon('add')}<span>Nueva página</span></button>
+      <div class="section-label sheet-only">AJUSTES</div>
+      <button class="nav sheet-only" type="button" data-action="appearance" aria-label="Apariencia" title="Apariencia">${menuIcon('appearance')}<span>Apariencia</span></button>
+      ${installOffered() ? `<button class="nav sheet-only" type="button" data-action="install-app" aria-label="Instalar app" title="Instalar app">${menuIcon('down')}<span>Instalar app</span></button>` : ''}
       ${workspaceSession.user ? `<button class="nav" type="button" data-action="logout" aria-label="Cerrar sesión" title="Cerrar sesión">${menuIcon('people')}<span>Cerrar sesión</span></button>` : ''}
       </div>
       <div class="sidebar-foot"><span class="workspace-mark" aria-hidden="true"><svg viewBox="195 619 142 305" focusable="false"><use href="#ideario-i-cap"/></svg></span><div><strong>Mi espacio</strong><small>${state.people.length} integrantes</small></div></div>
     </aside>
     ${mobileMenu ? '<button class="scrim" data-action="menu" aria-label="Cerrar menú"></button>' : ''}
-    ${androidApp ? mobileNavigation() : ''}
+    ${dockNav ? mobileNavigation() : ''}
     <main>
       <header class="top">
+        <button class="top-menu" type="button" data-action="menu" aria-label="Menú completo: marcas, páginas y búsqueda" title="Menú completo" aria-controls="workspace-sidebar" aria-expanded="${mobileMenu}">${menuIcon('menu')}</button>
         <strong class="top-section" title="${esc(title)}">${esc(title)}</strong>
         ${idearioLogo}
+        ${topTabs()}
         <div class="top-actions">
           ${workspaceSession?.user?.email && !window.IDEARIO_PREVIEW ? `<button class="btn inbox-button" type="button" data-action="inbox" aria-label="Avisos${inbox.unread ? ': ' + inbox.unread + ' sin leer' : ''}" title="Avisos">
             ${menuIcon('bell')}<span class="top-action-label">Avisos</span>${inbox.unread ? `<span class="client-activity-badge inbox-badge">${inbox.unread > 99 ? '99+' : inbox.unread}</span>` : ''}
@@ -1253,6 +1313,7 @@ function render() {
           <button class="btn appearance-button" type="button" data-action="appearance" aria-label="Apariencia" title="Apariencia">
             ${menuIcon('appearance')}<span class="top-action-label">Apariencia</span>
           </button>
+          ${workspaceSession?.user ? topAvatar() : ''}
           <button class="btn top-team" type="button" data-action="nav" data-id="people" aria-label="Ver equipo" title="Ver equipo">
             ${state.people.length ? `<span class="stack" aria-hidden="true">${state.people.slice(0,3).map(p => avatar(p,true)).join('')}</span>` : ''}
             ${menuIcon('people')}<span class="top-action-label">Equipo</span>
@@ -3551,6 +3612,7 @@ const actions = {
   },
   'sidebar-toggle': () => {
     if (!desktopView && mobileLayout.matches) return actions.menu()
+    if (mobileMenu) return actions.menu()
     sidebarCollapsed = !sidebarCollapsed
     try { localStorage.setItem('nexo-sidebar',sidebarCollapsed ? 'compact' : 'expanded') } catch {}
     syncSidebar()
@@ -3558,7 +3620,7 @@ const actions = {
   menu: () => {
     mobileMenu = !mobileMenu
     render()
-    if (mobileMenu) animateEntrance(app.querySelector('.sidebar'),androidApp && mobileLayout.matches ? { x:0,y:24,scale:1,opacity:1,duration:240 } : { x:-16,y:0,scale:1,duration:220 })
+    if (mobileMenu) animateEntrance(app.querySelector('.sidebar'),dockNav && mobileLayout.matches ? { x:0,y:24,scale:1,opacity:1,duration:240 } : { x:-16,y:0,scale:1,duration:220 })
     const focus = mobileMenu ? app.querySelector('.sidebar-close') : app.querySelector('.sidebar-toggle')
     focus?.focus({ preventScroll:true })
   },
@@ -3978,7 +4040,7 @@ app.addEventListener('toggle', event => {
   }
 }, true)
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && mobileMenu && mobileLayout.matches && !desktopView && !modal.open
+  if (event.key === 'Escape' && mobileMenu && !modal.open
     && event.target.closest?.('#workspace-sidebar,.mobile-nav,.scrim')) {
     event.preventDefault()
     actions.menu()
