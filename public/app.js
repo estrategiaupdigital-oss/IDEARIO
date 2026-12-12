@@ -4565,7 +4565,7 @@ function renderAssistantHome({ date,today,total,percent = 0 }) {
     <div class="assistant-home-body">
       <p>${alerts.overdue.length} vencidas · ${alerts.today.length} ${alerts.today.length === 1 ? 'entrega' : 'entregas'} hoy · ${alerts.ready.length} recordatorios activos</p>
     </div>
-    <div class="assistant-home-art" title="Toca al asistente">${assistantFigure()}<span class="assistant-say" aria-hidden="true"></span></div>
+    <div class="assistant-home-art" aria-label="Toca al asistente">${assistantFigure()}<span class="assistant-say" aria-hidden="true"></span></div>
     <div class="assistant-home-actions">
       ${assistantDotLink()}
       <button class="btn" type="button" data-assistant="open-alerts">Ver avisos ${menuIcon('bell')}</button>
@@ -5064,7 +5064,7 @@ async function showTaskComments(task) {
     accessRequest('/api/client-activity','POST',{ task:task.id }).then(() => loadClientActivity()).catch(() => {})
   }
 }
-const commentKinds = { suggestion:'Sugerencia',change:'Solicitud de cambio' }
+const commentKinds = { suggestion:'Sugerencia',change:'Solicitud de cambio',observation:'Observación de la pieza' }
 let liveComments = null
 
 // ---- Cronogramas compartidos con clientes (enlace por marca y mes, sin registro) ----
@@ -5296,6 +5296,14 @@ async function shareMonth(brand,month) {
 }
 
 let clientScheduleRequest = 0
+function clientReferences(value) {
+  const lines = String(value || '').split(/\n+/).map(line => line.trim()).filter(Boolean)
+  if (!lines.length) return '—'
+  return `<ul class="client-refs">${lines.map(line => /^https?:\/\/\S+$/i.test(line)
+    ? `<li><a href="${esc(line)}" target="_blank" rel="noopener noreferrer">${esc(line.replace(/^https?:\/\/(www\.)?/i,'').slice(0,40))}</a></li>`
+    : `<li>${esc(line)}</li>`).join('')}</ul>`
+}
+
 async function renderClientSchedule(key) {
   const request = ++clientScheduleRequest
   try {
@@ -5309,14 +5317,35 @@ async function renderClientSchedule(key) {
       ${brands.length > 1 ? `<label>Marca<select data-client-brand>${options(brands.map(brand => [brand.key,brand.name]),selected.key)}</select></label>` : ''}
       </div>
       ${tasks.length ? `<div class="table-wrap" role="region" aria-label="Cronograma" tabindex="0"><table role="table">
-        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Tarea</th><th scope="col" role="columnheader">Estado</th><th scope="col" role="columnheader">Entrega</th><th scope="col" role="columnheader">Publicación</th><th scope="col" role="columnheader">Formato</th><th scope="col" role="columnheader">Comentarios</th></tr></thead>
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Tarea</th><th scope="col" role="columnheader">Estado</th><th scope="col" role="columnheader">Entrega</th><th scope="col" role="columnheader">Publicación</th><th scope="col" role="columnheader">Formato</th><th scope="col" role="columnheader">Tipo de publicación</th><th scope="col" role="columnheader">Texto o copy</th><th scope="col" role="columnheader">Observaciones de la pieza</th><th scope="col" role="columnheader">Recursos referentes</th><th scope="col" role="columnheader">Comentarios</th></tr></thead>
         <tbody role="rowgroup">${tasks.map(task => `<tr role="row">
           <th scope="row" role="rowheader">${esc(task.title)}</th><td role="cell"><span class="client-field-label" aria-hidden="true">Estado</span>${esc(task.status)}</td><td role="cell"><span class="client-field-label" aria-hidden="true">Entrega</span>${esc(dateLabel(task.due))}</td><td role="cell"><span class="client-field-label" aria-hidden="true">Publicación</span>${esc(dateLabel(task.publishOn))}</td>
-          <td role="cell"><span class="client-field-label" aria-hidden="true">Formato</span>${esc(task.format || '—')}</td><td class="client-comments-cell" role="cell"><button class="btn" type="button" data-client-task="${esc(task.id)}" aria-label="Comentarios de ${esc(task.title)}">Comentarios</button></td>
+          <td role="cell"><span class="client-field-label" aria-hidden="true">Formato</span>${esc(task.format || '—')}</td>
+          <td role="cell"><span class="client-field-label" aria-hidden="true">Tipo de publicación</span>${esc(task.postType || '—')}</td>
+          <td class="client-long" role="cell"><span class="client-field-label" aria-hidden="true">Texto o copy</span>${task.copy ? `<div class="client-text">${esc(task.copy)}</div>` : '—'}</td>
+          <td class="client-long client-notes-cell" role="cell"><span class="client-field-label" aria-hidden="true">Observaciones de la pieza</span>
+            ${task.notes ? `<div class="client-text">${esc(task.notes)}</div>` : ''}
+            ${(task.observations || []).length ? `<ul class="client-observations">${task.observations.map(entry => `<li><strong>${esc(entry.author)}</strong><span>${esc(entry.text)}</span></li>`).join('')}</ul>` : ''}
+            <form class="client-observe" data-client-observe="${esc(task.id)}"><textarea name="text" rows="2" maxlength="1200" required placeholder="Escribe tu observación" aria-label="Tu observación sobre ${esc(task.title)}"></textarea><button class="btn primary" type="submit">Enviar</button></form>
+          </td>
+          <td class="client-long" role="cell"><span class="client-field-label" aria-hidden="true">Recursos referentes</span>${clientReferences(task.references)}</td>
+          <td class="client-comments-cell" role="cell"><button class="btn" type="button" data-client-task="${esc(task.id)}" aria-label="Comentarios de ${esc(task.title)}">Comentarios</button></td>
         </tr>`).join('')}</tbody></table></div>` : '<p class="empty">Aún no hay tareas en el cronograma.</p>'}
     </main>`
     app.querySelector('[data-client-brand]')?.addEventListener('change',event => renderClientSchedule(event.target.value))
     app.querySelectorAll('[data-client-task]').forEach(button => button.addEventListener('click',() => showTaskComments(nameBy(tasks,button.dataset.clientTask))))
+    app.querySelectorAll('[data-client-observe]').forEach(form => form.addEventListener('submit',async event => {
+      event.preventDefault()
+      const button = form.querySelector('button')
+      const text = form.elements.text.value.trim()
+      if (!text || button.disabled) return
+      button.disabled = true
+      try {
+        await accessRequest('/api/task-comments','POST',{ task:form.dataset.clientObserve,text,kind:'observation' })
+        notify('Observación enviada al equipo.','success')
+        await renderClientSchedule(selected.key)
+      } catch(error) { notify(error.message,'error'); button.disabled = false }
+    }))
     animateEntrance(app.querySelector('.client-schedule'))
   } catch (error) {
     if (request !== clientScheduleRequest) return

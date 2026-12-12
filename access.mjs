@@ -345,6 +345,8 @@ export function createAccess(storage,env = process.env,googleFetch = fetch,hooks
         const projects = new Set(state.projects.filter(project => brandKey(project.brand) === selected.key).map(project => project.id))
         const tasks = state.tasks.filter(task => projects.has(task.project)).map(task => ({
           id:task.id,title:task.title,due:task.due,publishOn:task.publishOn,format:task.format,
+          postType:task.postType || '',copy:task.copy || '',notes:task.notes || '',references:task.references || '',
+          observations:access.comments.filter(comment => comment.task === task.id && comment.brand === selected.key && !comment.team && comment.kind === 'observation').map(({ text,author,at }) => ({ text,author,at })),
           status:state.taskStatuses?.find(option => option.id === task.statusOption)?.name ?? (Object.hasOwn(statusLabels,task.status) ? statusLabels[task.status] : 'Sin estado')
         }))
         return json(res,200,{ brands,selected,tasks })
@@ -366,6 +368,7 @@ export function createAccess(storage,env = process.env,googleFetch = fetch,hooks
         if (!text || text.length > 1200) return json(res,400,{ error:'Escribe un comentario de hasta 1200 caracteres.' })
         if (comments.length >= 300) return json(res,409,{ error:'Este hilo alcanzó su límite de comentarios.' })
         const comment = { task:taskId,brand,text,author:user.name,team,at:new Date().toISOString() }
+        if (!team && body.kind === 'observation') comment.kind = 'observation'
         commit(draft => draft.comments.push(comment))
         comments.push(comment)
         hooks.onComment?.(task,{ ...comment,email:user.email },current)
