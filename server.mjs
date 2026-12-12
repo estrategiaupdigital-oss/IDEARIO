@@ -110,7 +110,7 @@ createServer(async (req, res) => {
     if (!access.isTeam(req)) return json(res,403,{ error:'Acceso reservado al equipo.' })
     if (req.method !== 'GET' && !access.allowsMutation(req)) return json(res,403,{ error:'Origen no autorizado.' })
   }
-  if (path === '/api/events' || path.startsWith('/api/push/')) {
+  if (path === '/api/events' || path === '/api/inbox' || path.startsWith('/api/push/')) {
     if (!access.isTeam(req)) return json(res,403,{ error:'Acceso reservado al equipo.' })
     if (req.method !== 'GET' && !access.allowsMutation(req)) return json(res,403,{ error:'Origen no autorizado.' })
     const teamHandled = await team.handle(req,res,path,access.userFor(req),json,access.readBody)
@@ -179,7 +179,7 @@ createServer(async (req, res) => {
   if (path === '/api/backup' && req.method === 'GET') {
     if (!access.isAdmin(req)) return json(res, 403, { error:'Solo la administración puede descargar la copia.' })
     const backup = { creada:new Date().toISOString(), almacenamiento:store.kind }
-    for (const name of ['workspace','client-access','client-shares','push-subscriptions','notification-log']) backup[name] = store.read(name)
+    for (const name of ['workspace','client-access','client-shares','push-subscriptions','notification-log','notification-inbox']) backup[name] = store.read(name)
     res.writeHead(200, { 'Content-Type':'application/json', 'Cache-Control':'no-store',
       'Content-Disposition':`attachment; filename="ideario-copia-${new Date().toISOString().slice(0,10)}.json"` })
     return res.end(JSON.stringify(backup))

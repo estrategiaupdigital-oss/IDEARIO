@@ -745,6 +745,7 @@ const iconShapes = {
   left:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="m13.5 8-4 4 4 4"/>',
   right:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="m10.5 8 4 4-4 4"/>',
   more:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 12h.1m3.9 0h.1m3.9 0h.1"/>',
+  chat:'<path d="M5 19V6.5A1.5 1.5 0 0 1 6.5 5h11A1.5 1.5 0 0 1 19 6.5v8a1.5 1.5 0 0 1-1.5 1.5H8zM8.5 9.5h7m-7 3h4.5"/>',
   bell:'<path d="M9.5 20a2.5 2.5 0 0 0 5 0m-9-3h13l-1.5-2.5V10a5 5 0 0 0-10 0v4.5z"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   progress:'<path d="M12 3a9 9 0 1 0 9 9h-9Z"/><path d="M16 3.9a9 9 0 0 1 4.1 4.1"/>',
@@ -865,7 +866,7 @@ const nativeApp = window.IdearioAndroid
 const nativePushState = () => { try { return nativeApp.pushState() } catch { return 'unavailable' } }
 function nativePush() {
   return new Promise((resolve,reject) => {
-    const timer = setTimeout(() => reject(Error('timeout')),20000)
+    const timer = setTimeout(() => reject(Error('timeout')),60000)
     window.idearioNativePush = result => { clearTimeout(timer); resolve(result) }
     nativeApp.requestPush()
   })
@@ -1001,7 +1002,7 @@ function setupPushSettings(form) {
       delete enable.dataset.native
       if (active) {
         // Con permiso: se conecta el teléfono a los avisos ahora mismo y se muestra el resultado real.
-        status.textContent = 'Conectando este teléfono a los avisos…'
+        status.textContent = 'Conectando este teléfono a los avisos… (puede tardar hasta un minuto)'
         try {
           const result = await registerNativePush()
           if (result.state === 'granted' && result.token) {
@@ -1135,6 +1136,7 @@ function startLiveSync() {
     })
     source.addEventListener('error', () => { liveSync = false })
     source.addEventListener('activity', () => loadClientActivity(true))
+    source.addEventListener('inbox', () => loadInbox(true))
     source.addEventListener('comments', () => liveComments?.())
   } catch {}
 }
@@ -1239,8 +1241,11 @@ function render() {
         <strong class="top-section" title="${esc(title)}">${esc(title)}</strong>
         ${idearioLogo}
         <div class="top-actions">
+          ${workspaceSession?.user?.email && !window.IDEARIO_PREVIEW ? `<button class="btn inbox-button" type="button" data-action="inbox" aria-label="Avisos${inbox.unread ? ': ' + inbox.unread + ' sin leer' : ''}" title="Avisos">
+            ${menuIcon('bell')}<span class="top-action-label">Avisos</span>${inbox.unread ? `<span class="client-activity-badge inbox-badge">${inbox.unread > 99 ? '99+' : inbox.unread}</span>` : ''}
+          </button>` : ''}
           ${clientActivity.enabled ? `<button class="btn client-activity-button" type="button" data-action="client-activity" aria-label="Actividad de clientes${clientActivity.pending ? ': ' + clientActivity.pending + ' por revisar' : ''}" title="Actividad de clientes">
-            ${menuIcon('bell')}<span class="top-action-label">Clientes</span>${clientActivity.pending ? `<span class="client-activity-badge">${clientActivity.pending > 99 ? '99+' : clientActivity.pending}</span>` : ''}
+            ${menuIcon('chat')}<span class="top-action-label">Clientes</span>${clientActivity.pending ? `<span class="client-activity-badge">${clientActivity.pending > 99 ? '99+' : clientActivity.pending}</span>` : ''}
           </button>` : ''}
           ${installOffered() ? `<button class="btn install-app-button" type="button" data-action="install-app" aria-label="Instalar app en este dispositivo" title="Instalar app en este dispositivo">
             ${menuIcon('down')}<span class="top-action-label">Instalar app</span>
@@ -3562,6 +3567,7 @@ const actions = {
   'task-comments': key => showTaskComments(nameBy(state.tasks,key)),
   'share-month': key => { const [brand,month] = JSON.parse(key); shareMonth(brand,month) },
   'client-activity': showClientActivity,
+  inbox: showInbox,
   'connection-status': showConnectionStatus,
   'install-app': installApp,
   appearance: editAppearance,
@@ -4699,6 +4705,68 @@ function shareMonthButton(brand,month) {
     ${menuIcon('link')}<span>Compartir y sincronizar</span>${pendingHere ? `<span class="client-activity-badge" title="Cambios del cliente por revisar">${pendingHere}</span>` : ''}
   </button>`
 }
+// Avisos dentro de la app: lo mismo que llega al celular o al PC, guardado para cada persona.
+let inbox = { items:[],unread:0 }
+const inboxTime = new Intl.DateTimeFormat('es',{ day:'numeric',month:'short',hour:'numeric',minute:'2-digit' })
+async function loadInbox(live = false) {
+  if (window.IDEARIO_PREVIEW || !workspaceSession?.user?.email || workspaceSession.role !== 'team') return
+  try {
+    const before = inbox
+    const result = await accessRequest('/api/inbox')
+    inbox = result
+    const fresh = live ? result.items.filter(item => !item.read && !before.items.some(old => old.id === item.id)) : []
+    if (fresh.length) {
+      const first = fresh[0]
+      notify(fresh.length === 1 ? `${first.title}: ${first.body}` : `Tienes ${fresh.length} avisos nuevos.`,'info',{ action:{ label:'Ver',run:showInbox } })
+    }
+    if (before.unread !== result.unread || fresh.length) {
+      if (modal.open && modal.querySelector('.inbox')) renderInboxList()
+      else if (!inlineEdit && !modal.open && !dragging) render()
+    }
+  } catch {}
+}
+function inboxAge(at) {
+  const minutes = Math.round((Date.now() - at) / 60000)
+  if (minutes < 1) return 'Ahora'
+  if (minutes < 60) return `Hace ${minutes} min`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `Hace ${hours} h`
+  return inboxTime.format(new Date(at))
+}
+function renderInboxList() {
+  const root = modal.querySelector('.inbox')
+  if (!root) return
+  const items = inbox.items
+  root.innerHTML = `<div class="inbox-head"><p>${inbox.unread ? `<strong>${inbox.unread}</strong> ${inbox.unread === 1 ? 'aviso sin leer' : 'avisos sin leer'}` : 'Estás al día'}</p>
+      ${inbox.unread ? '<button class="btn" type="button" data-inbox-all>Marcar todo como leído</button>' : ''}</div>
+    <ol>${items.length ? items.map(item => `<li class="${item.read ? '' : 'unread'}">
+      <button type="button" data-inbox-open="${esc(item.id)}">
+        <span class="inbox-dot" aria-hidden="true"></span>
+        <span class="inbox-text"><strong>${esc(item.title)}</strong>${item.body ? `<span>${esc(item.body)}</span>` : ''}
+        <time datetime="${new Date(item.at).toISOString()}">${esc(inboxAge(item.at))}</time></span>
+        ${menuIcon('right')}
+      </button></li>`).join('') : `<li class="inbox-empty">${menuIcon('bell')}<p>Aquí verás los avisos del equipo: menciones, tareas completadas, cambios en tus tareas, fechas importantes y actividad de clientes.</p></li>`}</ol>`
+}
+function showInbox() {
+  openDialog('Avisos','<div class="inbox"></div>','bell')
+  renderInboxList()
+  modal.querySelector('.inbox').addEventListener('click',async event => {
+    const all = event.target.closest('[data-inbox-all]')
+    const open = event.target.closest('[data-inbox-open]')
+    if (all) {
+      inbox = await accessRequest('/api/inbox','POST',{ all:true }).catch(() => inbox)
+      renderInboxList()
+      render()
+    } else if (open) {
+      const item = inbox.items.find(entry => entry.id === open.dataset.inboxOpen)
+      if (item && !item.read) accessRequest('/api/inbox','POST',{ ids:[item.id] }).then(result => { inbox = result; render() }).catch(() => {})
+      modal.close()
+      const hash = new URL(item?.url || '/',location.origin).hash.slice(1)
+      if (hash && hash !== route) go(hash)
+    }
+  })
+}
+
 async function loadClientActivity(live = false) {
   if (window.IDEARIO_PREVIEW || !workspaceSession || workspaceSession.role !== 'team') return
   try {
@@ -4943,6 +5011,7 @@ async function startWorkspace() {
   animateIdearioLogo()
   startLiveSync()
   loadClientActivity()
+  loadInbox()
   linkTeamProfile().catch(() => {})
   if (workspaceSession.user?.email && nativeApp && pushSupported()) {
     // App de Android: renueva el registro del teléfono o invita a activar los avisos.

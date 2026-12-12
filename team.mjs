@@ -107,11 +107,32 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
   log.completed ??= {}
   const saveLog = () => writeJson(logFile,log)
 
+  // Bandeja de avisos dentro de la app: cada persona ve aquí todo lo que se le avisó, tenga o no activados sus dispositivos.
+  const inboxFile = 'notification-inbox'
+  let inbox = readJson(inboxFile,{})
+  if (!inbox || typeof inbox !== 'object' || Array.isArray(inbox)) inbox = {}
+  function remember(emails,payload) {
+    const at = Date.now()
+    for (const email of emails) {
+      const items = Array.isArray(inbox[email]) ? inbox[email] : []
+      items.unshift({ id:at.toString(36) + Math.random().toString(36).slice(2,8),title:String(payload.title || 'Ideario App').slice(0,200),
+        body:String(payload.body || '').slice(0,600),url:String(payload.url || '/'),at,read:false })
+      inbox[email] = items.slice(0,60)
+    }
+    writeJson(inboxFile,inbox)
+    emit('inbox')
+  }
+  const inboxFor = email => {
+    const items = Array.isArray(inbox[email]) ? inbox[email] : []
+    return { items,unread:items.filter(item => !item.read).length }
+  }
+
   const personByEmail = (state,email) => email ? state.people.find(person => plain(person.email) === plain(email)) : undefined
 
   async function sendTo(emails,payload,report) {
     const targets = new Set([...emails].map(plain).filter(Boolean))
     if (!targets.size) return 0
+    if (!report) remember(targets,payload)
     const message = JSON.stringify(payload)
     let sent = 0
     const gone = new Set()
@@ -292,6 +313,24 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
     if (path === '/api/events' && req.method === 'GET') return stream(req,res)
     if (path === '/api/push/key' && req.method === 'GET') {
       return json(res,200,{ publicKey:vapid.publicKey,linked:Boolean(user?.email) })
+    }
+    if (path === '/api/inbox') {
+      if (!user?.email) return json(res,401,{ error:'Inicia sesión con tu cuenta para ver tus avisos.' })
+      const email = plain(user.email)
+      if (req.method === 'GET') return json(res,200,inboxFor(email))
+      if (req.method !== 'POST') return json(res,405,{})
+      try {
+        const body = await readBody(req)
+        const ids = Array.isArray(body.ids) ? new Set(body.ids.map(String)) : null
+        let changed = false
+        for (const item of inbox[email] || []) {
+          if (!item.read && (body.all === true || ids?.has(item.id))) { item.read = true; changed = true }
+        }
+        if (changed) writeJson(inboxFile,inbox)
+        return json(res,200,inboxFor(email))
+      } catch {
+        return json(res,400,{ error:'No se pudo completar la solicitud.' })
+      }
     }
     if (!['/api/push/subscribe','/api/push/unsubscribe','/api/push/test','/api/push/native'].includes(path)) return false
     if (req.method !== 'POST') return json(res,405,{})

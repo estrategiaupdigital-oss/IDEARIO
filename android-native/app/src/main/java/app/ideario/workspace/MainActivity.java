@@ -261,15 +261,27 @@ public class MainActivity extends Activity {
         else reply(pushState(), null);
     }
 
-    private void sendToken() {
+    private void sendToken() { sendToken(0); }
+
+    // Pide a Google la dirección de avisos de este teléfono. Si Google Play no responde, reintenta (2 s, 6 s, 15 s).
+    private void sendToken(int attempt) {
+        int play = com.google.android.gms.common.GoogleApiAvailabilityLight.getInstance().isGooglePlayServicesAvailable(this);
+        if (play != com.google.android.gms.common.ConnectionResult.SUCCESS) {
+            reply("error", null, "Servicios de Google Play no disponibles o desactualizados en este teléfono (código " + play + "). Actualízalos desde Play Store.");
+            return;
+        }
         FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
-            if (task.isSuccessful() && task.getResult() != null) reply("granted", task.getResult());
-            else {
-                Exception problem = task.getException();
-                String detail = problem == null ? "sin respuesta" : String.valueOf(problem.getMessage());
-                if (problem != null && problem.getCause() != null) detail += " / " + problem.getCause().getMessage();
-                reply("error", null, detail);
-            }
+            if (task.isSuccessful() && task.getResult() != null) { reply("granted", task.getResult()); return; }
+            Throwable problem = task.getException();
+            while (problem != null && problem.getCause() != null && problem.getCause() != problem) problem = problem.getCause();
+            String code = problem == null ? "sin respuesta" : String.valueOf(problem.getMessage());
+            long[] waits = {2000, 6000, 15000};
+            if (attempt < waits.length) { web.postDelayed(() -> sendToken(attempt + 1), waits[attempt]); return; }
+            String help = code.contains("SERVICE_NOT_AVAILABLE") || code.contains("TIMEOUT")
+                ? "Google Play no respondió (" + code + "). En Ajustes → Aplicaciones → Servicios de Google Play: actualízalo y en Batería elige Sin restricciones; revisa que la hora del teléfono sea automática y prueba con datos móviles."
+                : code.contains("AUTHENTICATION_FAILED") ? "Google no reconoce la cuenta del teléfono (" + code + "). Revisa que haya una cuenta de Google en Ajustes → Cuentas."
+                : code;
+            reply("error", null, help);
         });
     }
 
