@@ -2916,7 +2916,13 @@ function editTask(task, initialStatus, presetDue, taskBrand = currentBrand()) {
   const projectChoices = brand?.key ? projects.map(p => [p.id,p.name]) : entities(projects,'Sin proyecto')
   const selectedProject = task?.project ?? (projectFilter || (brand?.key ? projects[0]?.id : ''))
   const selectedPeople = task ? assigneeIds(task) : personFilter ? [personFilter] : []
-  const planningMonth = task ? task.planningMonth : brand && monthPattern.test(brandMonth()) ? brandMonth() : ''
+  // Una tarea nueva siempre queda en un mes del tablero (el que se está viendo o el actual),
+  // para que aparezca en la tabla del mes y en el cronograma compartido con el cliente.
+  const planningMonth = task ? task.planningMonth
+    : brand && monthPattern.test(brandMonth()) ? brandMonth()
+    : presetDue ? presetDue.slice(0,7)
+    : route === 'timeline' && monthPattern.test(timelineMonth) ? timelineMonth
+    : localDay().slice(0,7)
   editForm(task ? 'Editar tarea' : 'Nueva tarea',`<div class="task-editor-body">
     ${field('Nombre de la tarea','title',task?.title,'required maxlength="150"')}
     <fieldset class="task-editor-section"><legend>Organización</legend>

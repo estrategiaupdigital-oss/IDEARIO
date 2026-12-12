@@ -169,7 +169,12 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
       const current = assigneeIds(task).map(id => byId.get(id)).filter(Boolean)
       const previousIds = new Set(old ? assigneeIds(old) : [])
       for (const person of current) {
-        if (!previousIds.has(person.id) && isDesigner(person)) add(person,task,`${actorName} te puso como responsable`)
+        if (!previousIds.has(person.id)) add(person,task,`${actorName} te puso como responsable`)
+      }
+      // Tarea nueva: avisa a todo el equipo (a los responsables ya les llegó el aviso de arriba).
+      if (!old) {
+        const brand = next.projects?.find(project => project.id === task.project)?.brand?.trim()
+        for (const person of people) if (!current.includes(person)) add(person,task,`📌 Nueva tarea de ${actorName}${brand ? ' en ' + brand : ''}`)
       }
       // Menciones nuevas en la descripción o el copy.
       const mentionText = task => `${task?.description ?? ''}\n${task?.copy ?? ''}`
