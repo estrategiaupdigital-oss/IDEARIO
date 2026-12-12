@@ -1,5 +1,6 @@
 import { createServer } from 'node:http'
 import { readFileSync, mkdirSync, existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { handleAssistant } from './assistant.mjs'
@@ -15,7 +16,7 @@ const store = await openStore(storage)
 const read = file => JSON.parse(readFileSync(file, 'utf8'))
 let state = store.read('workspace') ?? read(join(root, 'seed.json'))
 const team = createTeam(storage,() => state,process.env,store)
-const access = createAccess(storage,process.env,fetch,{ store,onComment:(task,comment,current) => {
+const access = createAccess(storage,process.env,fetch,{ store,getState:() => state,onComment:(task,comment,current) => {
   team.commentAdded(task,comment,current)
   team.emit('comments')
   // Cuando el equipo responde en una publicación, sus comentarios de clientes quedan revisados.
@@ -33,12 +34,22 @@ const files = {
   '/fonts/manrope.woff2': ['fonts/manrope.woff2', 'font/woff2'],
   '/assistant-robot.webp': ['assistant-robot.webp', 'image/webp'],
   '/share.js': ['share.js', 'text/javascript'],
-  '/share.css': ['share.css', 'text/css']
+  '/share.css': ['share.css', 'text/css'],
+  '/privacidad': ['privacidad.html', 'text/html; charset=utf-8']
 }
+// Versión de la app: cambia cada vez que se suben archivos nuevos. Las pantallas abiertas la comparan
+// y ofrecen "Actualizar" para que nadie se quede con una versión vieja.
+const version = createHash('sha256').update(Object.values(files).map(([file]) => {
+  try { return readFileSync(join(root,'public',file)) } catch { return '' }
+}).join('|')).digest('hex').slice(0,12)
 const json = (res, status, value) => res.writeHead(status, {
   'Content-Type': 'application/json',
-  'Cache-Control': 'no-store'
+  'Cache-Control': 'no-store',
+  'X-Ideario-Version': version
 }).end(JSON.stringify(value))
+if (store.kind !== 'firestore' && process.env.RENDER) {
+  console.warn('ATENCIÓN: los datos se guardan en archivos del servidor y Render los borra al reiniciar. Configura FIREBASE_SERVICE_ACCOUNT.')
+}
 
 // Guarda un cambio hecho desde el servidor (por ejemplo, desde un cronograma compartido) sobre los mismos datos del panel.
 async function updateWorkspace(mutate,actor) {
@@ -52,6 +63,7 @@ async function updateWorkspace(mutate,actor) {
   try { team.workspaceChanged(previous,next,actor) } catch (error) { console.error('Notificaciones:',error) }
   return state
 }
+const publicUrl = process.env.KEEP_AWAKE_URL || process.env.RENDER_EXTERNAL_URL
 const events = Object.assign(name => team.emit(name),{ stream:(req,res) => team.stream(req,res) })
 const shares = createShares({
   store,origin:access.origin,getState:() => state,updateWorkspace,comments:access.comments,
@@ -122,6 +134,15 @@ createServer(async (req, res) => {
         return json(res, 400, {})
       }
       if (next.revision !== state.revision) return json(res, 409, state)
+      // Los correos del Equipo dan acceso a la app: solo la administración los cambia.
+      // Cualquier integrante puede, eso sí, enlazar su propio correo a su tarjeta.
+      if (!access.isAdmin(req) && access.mode !== 'preview') {
+        const before = access.peopleEmails(state), after = access.peopleEmails(next)
+        const own = access.userFor(req)?.email
+        const removed = [...before].some(email => !after.has(email))
+        const added = [...after].some(email => !before.has(email) && email !== own)
+        if (removed || added) return json(res, 403, { error:'Solo la administración puede agregar, cambiar o quitar correos del Equipo.' })
+      }
       next.revision++
       store.write('workspace', next)
       const previous = state
@@ -135,6 +156,18 @@ createServer(async (req, res) => {
     }
   }
   if (path === '/api/health') return json(res, 200, { ok:true })
+  // Estado de la conexión (solo administración): qué está funcionando y qué falta configurar.
+  if (path === '/api/status' && req.method === 'GET') {
+    if (!access.isAdmin(req)) return json(res, 403, { error:'Solo la administración puede ver el estado.' })
+    const stats = team.stats()
+    return json(res, 200, {
+      version, origin:access.origin, storage:store.kind, login:access.mode,
+      render:Boolean(process.env.RENDER), keepAwake:Boolean(publicUrl && process.env.KEEP_AWAKE !== 'no'),
+      live:stats.live, vapidFixed:stats.vapidFixed,
+      team:access.directory(state).map(entry => ({ ...entry, devices:stats.devices[entry.email] || 0 })),
+      peopleWithoutEmail:state.people.filter(person => !person.email?.trim()).map(person => person.name || 'Sin nombre')
+    })
+  }
   // Permite que la app de Android (Ideario-App.apk) abra este servidor a pantalla completa, sin barra del navegador.
   if (path === '/.well-known/assetlinks.json') {
     const fingerprints = (process.env.IDEARIO_ANDROID_FINGERPRINTS || '8E:D2:FF:FD:6C:B2:15:B4:E8:B2:F3:6C:E0:5E:93:83:DC:24:47:87:AE:C7:56:08:19:52:56:8C:E7:8D:F6:00')
@@ -160,7 +193,6 @@ createServer(async (req, res) => {
 
 // En Render gratis el servidor se duerme tras 15 minutos sin visitas: se visita a sí mismo para seguir
 // despierto y poder enviar notificaciones y avisos programados.
-const publicUrl = process.env.KEEP_AWAKE_URL || process.env.RENDER_EXTERNAL_URL
 if (publicUrl && process.env.KEEP_AWAKE !== 'no') {
   setInterval(() => fetch(new URL('/api/health', publicUrl), { signal:AbortSignal.timeout(20000) }).catch(() => {}), 10 * 60_000).unref()
 }

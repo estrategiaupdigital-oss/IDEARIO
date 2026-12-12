@@ -452,19 +452,145 @@ function syncSidebar() {
 }
 mobileLayout.addEventListener('change',syncSidebar)
 let saving = false
-let toastTimer
+// Avisos emergentes (estilo Sonner): con ícono según el tipo, hasta 3 apilados,
+// se pausan al pasar el mouse y se cierran con la X o deslizándolos.
+const toastIcon = { success:'check',error:'alert',warning:'alert',info:'bell' }
+const toastTimers = new Map()
+let toastPaused = false
+const toastType = message => /^(No se pudo|Error)/i.test(message) ? 'error'
+  : /^(Elige|Escribe|Completa|Guarda o cancela|Espera|Cada formato)|no puede/i.test(message) ? 'warning'
+  : /(actualizad|cread|eliminad|copiad|generad|revocad|activad|programad|quitad|trasladad|duplicad|instalad)/i.test(message) ? 'success'
+  : 'info'
 
-function notify(message) {
-  toast.textContent = message
+function raiseToaster() {
   toast.hidden = false
-  animateEntrance(toast,{ y:8,scale:1,duration:220 })
-  clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => { toast.hidden = true }, 3500)
+  if (typeof toast.showPopover !== 'function') return
+  try {
+    // Por encima de una ventana abierta: se vuelve a abrir para quedar al frente.
+    if (toast.matches(':popover-open') && modal.open) toast.hidePopover()
+    if (!toast.matches(':popover-open')) toast.showPopover()
+  } catch {}
 }
 
+function startToastTimer(item) {
+  clearTimeout(toastTimers.get(item))
+  if (toastPaused) return
+  if (!Number.isFinite(Number(item.dataset.duration))) return
+  toastTimers.set(item,setTimeout(() => dismissToast(item),Number(item.dataset.duration)))
+}
+
+function dismissToast(item, direction = '') {
+  if (!item.isConnected || item.classList.contains('leaving')) return
+  clearTimeout(toastTimers.get(item))
+  toastTimers.delete(item)
+  item.classList.add('leaving')
+  if (direction) item.dataset.leave = direction
+  const remove = () => {
+    item.remove()
+    if (!toast.children.length) {
+      toast.hidden = true
+      try { if (toast.matches(':popover-open')) toast.hidePopover() } catch {}
+    }
+  }
+  if (reducedMotion.matches) remove()
+  else { item.addEventListener('animationend',remove,{ once:true }); setTimeout(remove,400) }
+}
+
+function notify(message, type = toastType(String(message)), options = {}) {
+  message = String(message)
+  const same = [...toast.children].find(item => item.dataset.message === message && !item.classList.contains('leaving'))
+  if (same) {
+    same.classList.remove('nudge'); void same.offsetWidth; same.classList.add('nudge')
+    startToastTimer(same)
+    raiseToaster()
+    return
+  }
+  const item = document.createElement('li')
+  item.className = `toast-item toast-${type in toastIcon ? type : 'info'}`
+  item.dataset.message = message
+  item.dataset.duration = type === 'error' || type === 'warning' ? 6000 : 4000
+  item.setAttribute('role',type === 'error' ? 'alert' : 'status')
+  item.innerHTML = `${menuIcon(toastIcon[type] || 'bell')}<p>${esc(message)}</p>
+    ${options.action ? `<button class="toast-action" type="button">${esc(options.action.label)}</button>` : ''}
+    <button class="toast-close" type="button" aria-label="Cerrar aviso">${menuIcon('close')}</button>`
+  if (options.action) {
+    item.classList.add('has-action')
+    item.dataset.duration = options.duration ?? 8000
+    item.querySelector('.toast-action').addEventListener('click',() => { dismissToast(item); options.action.run() })
+  }
+  item.addEventListener('animationend',event => { if (event.target === item && !item.classList.contains('leaving')) item.classList.add('shown') })
+  toast.append(item)
+  const active = [...toast.children].filter(entry => !entry.classList.contains('leaving'))
+  active.slice(0,Math.max(0,active.length - 3)).forEach(entry => dismissToast(entry))
+  raiseToaster()
+  startToastTimer(item)
+}
+
+toast.addEventListener('click',event => {
+  const close = event.target.closest('.toast-close')
+  if (close) dismissToast(close.closest('.toast-item'))
+})
+const pauseToasts = paused => {
+  toastPaused = paused
+  for (const item of toast.children) paused ? clearTimeout(toastTimers.get(item)) : startToastTimer(item)
+}
+toast.addEventListener('pointerenter',event => { if (event.pointerType === 'mouse') pauseToasts(true) })
+toast.addEventListener('pointerleave',event => { if (event.pointerType === 'mouse') pauseToasts(false) })
+toast.addEventListener('focusin',() => pauseToasts(true))
+toast.addEventListener('focusout',event => { if (!toast.contains(event.relatedTarget)) pauseToasts(false) })
+// Deslizar para cerrar: a los lados en cualquier pantalla y hacia arriba en el celular.
+toast.addEventListener('pointerdown',event => {
+  const item = event.target.closest('.toast-item')
+  if (!item || event.target.closest('.toast-close,.toast-action') || event.button > 0) return
+  const start = { x:event.clientX,y:event.clientY }
+  let axis = ''
+  item.setPointerCapture(event.pointerId)
+  const move = moveEvent => {
+    const dx = moveEvent.clientX - start.x, dy = moveEvent.clientY - start.y
+    if (!axis && Math.hypot(dx,dy) > 6) axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
+    if (!axis) return
+    item.classList.add('dragging')
+    // Hacia abajo solo cede un poco: no es una dirección para cerrar.
+    item.style.transform = axis === 'x' ? `translateX(${dx}px)` : `translateY(${dy < 0 ? dy : dy / 6}px)`
+    item.style.opacity = String(1 - Math.min(.6,Math.abs(axis === 'x' ? dx : Math.min(dy,0)) / 260))
+  }
+  const end = upEvent => {
+    item.removeEventListener('pointermove',move)
+    item.removeEventListener('pointerup',end)
+    item.removeEventListener('pointercancel',end)
+    const dx = upEvent.clientX - start.x, dy = upEvent.clientY - start.y
+    item.classList.remove('dragging')
+    const upward = axis === 'y' && dy < -36 && mobileLayout.matches
+    if ((axis === 'x' && Math.abs(dx) > 70) || upward) {
+      item.style.setProperty('--drag-x',axis === 'x' ? dx + 'px' : '0px')
+      item.style.setProperty('--drag-y',axis === 'y' ? dy + 'px' : '0px')
+      item.style.transform = ''
+      dismissToast(item,axis === 'x' ? (dx > 0 ? 'right' : 'left') : 'up')
+    } else {
+      item.style.transform = ''
+      item.style.opacity = ''
+    }
+  }
+  item.addEventListener('pointermove',move)
+  item.addEventListener('pointerup',end)
+  item.addEventListener('pointercancel',end)
+})
+
+// Versión nueva subida al servidor: se ofrece "Actualizar" una sola vez para no quedarse con archivos viejos.
+let appVersion = '', versionNoticeShown = false
+function checkVersion(response) {
+  const current = response.headers.get('X-Ideario-Version')
+  if (!current) return
+  if (!appVersion) appVersion = current
+  else if (current !== appVersion && !versionNoticeShown) {
+    versionNoticeShown = true
+    notify('Hay una versión nueva de Ideario App.','info',{ duration:Infinity,action:{ label:'Actualizar',run:() => location.reload() } })
+  }
+}
 async function refresh() {
   lastRefresh = Date.now()
   const response = await fetch('/api/workspace')
+  checkVersion(response)
   if (response.status === 403 && loginEnabled()) {
     location.assign('/')
     return
@@ -496,7 +622,10 @@ async function change(update) {
         state = await response.json()
         continue
       }
-      if (!response.ok) throw Error()
+      if (!response.ok) {
+        const reason = (await response.json().catch(() => ({}))).error
+        throw Object.assign(Error(reason || ''),{ spanish:Boolean(reason) })
+      }
       const doneBefore = state.tasks.filter(task => task.status === 'done').length
       const tasksBefore = state.tasks.length
       state = await response.json()
@@ -508,8 +637,9 @@ async function change(update) {
       return true
     }
     throw Error()
-  } catch {
-    notify('No se pudo guardar el cambio. Inténtalo de nuevo.')
+  } catch (error) {
+    notify(error.spanish ? error.message : 'No se pudo guardar el cambio. Revisa tu conexión e inténtalo de nuevo.','error')
+    render()
     return false
   } finally {
     saving = false
@@ -1338,7 +1468,7 @@ function renderWeeklyBrands(now, today, openBrands) {
       return `<details class="brand-week" data-brand-key="${esc(key)}" ${openBrands.has(key) ? 'open' : ''}>
         <summary>
           <span class="brand-week-name"><strong>${esc(group.name)}</strong><span class="brand-health ${status[0]}">${status[1]}</span></span>
-          <span class="brand-week-counts">${metrics.map(([id,label]) => `<span><strong>${counts[id]}</strong> ${label}</span>`).join('')}</span>
+          <span class="brand-week-counts">${metrics.map(([id,label]) => `<span${counts[id] ? '' : ' class="is-zero"'}><strong>${counts[id]}</strong> ${label}</span>`).join('')}</span>
         </summary>
         ${tasks.length ? renderList(tasks,today) : '<p class="brand-week-empty">Esta marca no tiene entregas registradas para el período.</p>'}
       </details>`
@@ -1528,7 +1658,7 @@ function renderTimelineStats(tasks,today) {
   }
   return `<dl class="timeline-board-stats">${metrics.map(([stage,label,icon]) => {
     const total = stage === 'todo'
-    return `<div class="${stage}">
+    return `<div class="${stage}${counts[stage] ? '' : ' is-zero'}">
       <dt>${menuIcon(total ? 'page' : icon)}<span>${total ? 'Tareas' : label}</span></dt>
       <dd>${counts[stage]}</dd>
     </div>`
@@ -1772,7 +1902,7 @@ function renderBrandOverview(key, name, today) {
       <progress value="${counts.done}" max="${tasks.length}" aria-label="Avance de ${esc(name)}"></progress>
     </div>
     <dl class="brand-overview-metrics">
-      ${metrics.map(([status,label]) => `<div class="brand-overview-metric ${status}"><dt>${label}</dt><dd>${counts[status]}</dd></div>`).join('')}
+      ${metrics.map(([status,label]) => `<div class="brand-overview-metric ${status}${counts[status] ? '' : ' is-zero'}"><dt>${label}</dt><dd>${counts[status]}</dd></div>`).join('')}
     </dl>
     <div class="brand-overview-next">
       <div><span>Próxima entrega</span>${upcoming ? `<button class="text-btn" data-action="edit-task" data-id="${esc(upcoming.id)}">${esc(upcoming.title)}</button>` : '<strong>Sin entregas programadas</strong>'}</div>
@@ -2620,7 +2750,8 @@ const profileGradientStyle = slot => paletteSlots.includes(slot) ? `--person-mai
 const profileBackground = person => person?.profileBackground === 'gradient' || !workspaceImage(person?.cover) ? 'gradient' : 'cover'
 
 function renderPeople() {
-  return `<div class="intro"><div><h1>Equipo</h1><p>Consulta quién se encarga de cada tarea.</p></div><button class="btn primary" data-action="new-person">＋ Añadir integrante</button></div>
+  return `<div class="intro"><div><h1>Equipo</h1><p>Consulta quién se encarga de cada tarea.</p></div><div class="intro-actions">${loginEnabled() && workspaceSession.admin ? `<button class="btn" type="button" data-action="connection-status">${menuIcon('check')} Estado de la conexión</button>` : ''}<button class="btn primary" data-action="new-person">＋ Añadir integrante</button></div></div>
+    ${loginEnabled() ? '<p class="people-access-note">Cada integrante entra con el <strong>correo de Google</strong> escrito en su tarjeta. Sin correo no puede entrar ni recibir avisos.</p>' : ''}
     <div class="people-grid">${state.people.map(person => {
       const photo = workspaceImage(person.photo)
       const cover = profileBackground(person) === 'cover' ? workspaceImage(person.cover) : ''
@@ -2633,6 +2764,7 @@ function renderPeople() {
           ${photo ? `<span class="person-card-photo avatar"><img class="person-framed-image" src="${esc(photo)}" style="${personFrameStyle(person.photoFrame)}" alt=""></span>` : avatar(person)}
           <h2>${esc(person.name)}</h2>
           ${person.role ? `<p class="person-card-role">${esc(person.role)}</p>` : ''}
+          ${loginEnabled() && !person.email?.trim() ? `<p class="person-card-noaccess">${menuIcon('alert')} Sin correo: no puede entrar</p>` : ''}
           <dl class="person-card-stats">
             <div><dt>Abiertas</dt><dd>${assigned.length - done}</dd></div>
             <div><dt>Completadas</dt><dd>${done}</dd></div>
@@ -3036,7 +3168,8 @@ function editEntity(kind, item) {
         <h3>Perfil</h3>
         <div class="appearance-settings-list person-settings-fields">
           ${nameField}${field('Cargo','role',item?.role,'maxlength="80"')}
-          ${field('Correo de Google','email',item?.email,'type="email" maxlength="120" autocomplete="off" placeholder="nombre@gmail.com"')}
+          ${field('Correo de Google','email',item?.email,'type="email" maxlength="120" autocomplete="off" placeholder="nombre@gmail.com"' + (loginEnabled() && !workspaceSession.admin ? ' readonly title="Solo la administración cambia los correos del Equipo"' : ''))}
+          ${loginEnabled() ? `<p class="month-help">${workspaceSession.admin ? 'Con este correo la persona entra con Google y recibe sus avisos. Al quitarlo pierde el acceso.' : 'Solo la administración cambia los correos del Equipo.'}</p>` : ''}
         </div>
       </section>
       <section class="appearance-settings">
@@ -3343,6 +3476,7 @@ const actions = {
   'task-comments': key => showTaskComments(nameBy(state.tasks,key)),
   'share-month': key => { const [brand,month] = JSON.parse(key); shareMonth(brand,month) },
   'client-activity': showClientActivity,
+  'connection-status': showConnectionStatus,
   'install-app': installApp,
   appearance: editAppearance,
   'edit-profile': editProfile,
@@ -4013,7 +4147,7 @@ function renderAssistantHome({ date,today,total }) {
       </div>
       <div class="assistant-home-body">
         <h2>Asistente de Ideario</h2>
-        <p>${alerts.overdue.length} vencidas · ${alerts.today.length} entregas hoy · ${alerts.ready.length} recordatorios activos</p>
+        <p>${alerts.overdue.length} vencidas · ${alerts.today.length} ${alerts.today.length === 1 ? 'entrega' : 'entregas'} hoy · ${alerts.ready.length} recordatorios activos</p>
         <div class="assistant-home-actions">
           ${assistantDotLink()}
           <button class="btn" type="button" data-assistant="open-alerts">${menuIcon('bell')} Ver avisos</button>
@@ -4080,7 +4214,7 @@ function renderAssistantShell(announce = false) {
     if (pending.length) {
       pending.forEach(reminder => announcedReminders.add(reminder.id))
       reactAssistant('alert')
-      notify(pending.length === 1 ? 'Recordatorio: ' + pending[0].title : 'Tienes ' + pending.length + ' recordatorios activos.')
+      notify(pending.length === 1 ? 'Recordatorio: ' + pending[0].title : 'Tienes ' + pending.length + ' recordatorios activos.','info')
     }
   }
 }
@@ -4259,7 +4393,7 @@ async function signOut() {
   try {
     await accessRequest('/api/logout','POST')
     location.assign('/')
-  } catch (error) { notify(error.message) }
+  } catch (error) { notify(error.message,'error') }
 }
 
 function renderLogin() {
@@ -4268,7 +4402,7 @@ function renderLogin() {
   let detail = 'Ingresa al espacio de trabajo del equipo.'
   if (!loginEnabled()) detail = 'Falta completar la configuración del acceso al servidor.'
   else if (status === 'failed') detail = 'No se pudo iniciar sesión con Google. Inténtalo de nuevo.'
-  else if (status === 'unauthorized') detail = 'Ese correo no está autorizado para entrar al equipo.'
+  else if (status === 'unauthorized') detail = 'Ese correo no está en el Equipo. Pide a la administradora que lo escriba en tu tarjeta del Equipo (campo Correo de Google) y vuelve a entrar.'
   app.innerHTML = `<main class="access-shell"><section class="access-signin">
     ${idearioLogo}<h1>Acceso a Ideario App</h1><p>${detail}</p>
     ${mode === 'local' ? `<form class="client-entry-form" data-team-entry>
@@ -4276,8 +4410,9 @@ function renderLogin() {
       <label>Contraseña<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
       <button class="btn primary" type="submit">Iniciar sesión</button><p class="access-message" role="status"></p>
     </form>` : ''}
-    ${mode === 'google' ? '<a class="btn primary" href="/auth/google">Continuar con Google</a>' : ''}
-    ${loginEnabled() ? '<a class="btn" href="/?cliente=1">Entrar con código de cliente</a>' : ''}
+    ${mode === 'google' ? `<a class="btn primary access-google" href="/auth/google"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continuar con Google</a>` : ''}
+    ${loginEnabled() ? '<span class="access-divider">o</span><a class="btn" href="/?cliente=1">Entrar con código de cliente</a>' : ''}
+    <a class="access-legal" href="/privacidad">Política de privacidad</a>
   </section></main>`
   const form = app.querySelector('[data-team-entry]')
   if (!form) return
@@ -4486,7 +4621,7 @@ async function loadClientActivity(live = false) {
     const result = await accessRequest('/api/client-activity')
     clientActivity = { enabled:true,...result }
     const newest = result.activity[0]
-    if (live && newest && newest.id !== latest && !newest.reviewed) notify(`${newest.brandName}: ${activitySummary(newest)}`)
+    if (live && newest && newest.id !== latest && !newest.reviewed) notify(`${newest.brandName}: ${activitySummary(newest)}`,'info')
     if (before !== result.pending || live) {
       if (modal.open && modal.querySelector('.client-activity')) renderClientActivityList()
       if (!inlineEdit && !modal.open && !dragging) render()
@@ -4512,6 +4647,34 @@ function renderClientActivityList() {
         ${entry.reviewed ? '' : `<button class="btn" type="button" data-activity-review="${esc(entry.id)}">Revisado</button>`}
       </div></li>`).join('') : '<li class="client-activity-empty">Cuando un cliente comente o edite su cronograma compartido, lo verás aquí.</li>'}</ol>`
 }
+// Estado de la conexión (administración): muestra en un solo lugar si todo el equipo está conectado.
+async function showConnectionStatus() {
+  openDialog('Estado de la conexión','<div class="connection-status"><p class="month-help">Revisando…</p></div>','check')
+  const root = modal.querySelector('.connection-status')
+  let info
+  try { info = await accessRequest('/api/status') } catch (error) { root.innerHTML = `<p class="month-help">${esc(error.message || 'No se pudo revisar el estado.')}</p>`; return }
+  const row = (ok,title,detail) => `<li class="${ok ? 'ok' : 'bad'}">${menuIcon(ok ? 'check' : 'alert')}<div><strong>${title}</strong><p>${detail}</p></div></li>`
+  const devicesTotal = info.team.reduce((sum,entry) => sum + entry.devices,0)
+  root.innerHTML = `<ul class="connection-checks">
+      ${row(info.storage === 'firestore','Datos guardados en Firebase',info.storage === 'firestore'
+        ? 'Todo el equipo comparte los mismos datos y no se pierden al reiniciar el servidor.'
+        : 'Los datos están en archivos del servidor: Render los borra al reiniciar y cada reinicio deja al equipo con datos distintos. En Render, agrega la variable <code>FIREBASE_SERVICE_ACCOUNT</code>.')}
+      ${row(info.login === 'google','Entrada con Google',info.login === 'google'
+        ? `Activa en <code>${esc(info.origin)}</code>. Todos deben usar esta misma dirección.`
+        : 'Falta configurar Google en Render: <code>GOOGLE_CLIENT_ID</code>, <code>GOOGLE_CLIENT_SECRET</code>, <code>IDEARIO_ORIGIN</code> e <code>IDEARIO_TEAM_EMAILS</code>.')}
+      ${row(info.live > 0,'Sincronización en vivo',`${info.live} ${info.live === 1 ? 'pantalla conectada' : 'pantallas conectadas'} ahora. Los cambios llegan a todas al instante.`)}
+      ${row(info.storage === 'firestore' || info.vapidFixed,'Notificaciones',`${devicesTotal} ${devicesTotal === 1 ? 'dispositivo activado' : 'dispositivos activados'}. ${info.storage === 'firestore' || info.vapidFixed ? 'Las claves de avisos se conservan.' : 'Sin Firebase, las claves de avisos se pierden al reiniciar y hay que activarlas de nuevo.'}`)}
+      ${row(info.keepAwake,'Servidor despierto',info.keepAwake ? 'El servidor se mantiene activo para enviar los avisos de la mañana.' : 'El servidor puede dormirse y los avisos programados se retrasan.')}
+    </ul>
+    <h3 class="connection-title">Quién puede entrar</h3>
+    <ul class="connection-team">${info.team.map(entry => `<li>
+      <span><strong>${esc(entry.name || entry.email)}</strong><small>${esc(entry.email)}</small></span>
+      <span class="connection-tags">${entry.admin ? '<em>Administración</em>' : ''}${entry.inTeam ? '' : '<em class="warn">Sin tarjeta en el Equipo</em>'}<em class="${entry.devices ? '' : 'muted'}">${entry.devices ? `${entry.devices} ${entry.devices === 1 ? 'dispositivo' : 'dispositivos'} con avisos` : 'Avisos sin activar'}</em></span>
+    </li>`).join('')}</ul>
+    ${info.peopleWithoutEmail.length ? `<p class="connection-missing">${menuIcon('alert')} Sin correo (no pueden entrar): ${info.peopleWithoutEmail.map(esc).join(', ')}. Edita su tarjeta y escribe su correo de Google.</p>` : ''}
+    <p class="month-help">Versión ${esc(info.version)} · Las apps "Ideario Preview" no se conectan con el equipo: desinstálalas y usa esta dirección o las apps de Descargas.</p>`
+}
+
 function showClientActivity() {
   openDialog('Actividad de clientes','<div class="client-activity"></div>','bell')
   renderClientActivityList()
@@ -4665,7 +4828,7 @@ async function startWorkspace() {
     if (Notification.permission === 'granted') subscribePush().catch(() => {})
     else if (Notification.permission === 'default' && !localStorage.getItem('ideario-push-hint')) {
       localStorage.setItem('ideario-push-hint','1')
-      setTimeout(() => notify('Activa las notificaciones en Editar perfil para recibir avisos en este dispositivo.'),2500)
+      setTimeout(() => notify('Activa las notificaciones en Editar perfil para recibir avisos en este dispositivo.','info',{ action:{ label:'Activar',run:editProfile } }),2500)
     }
   }
   setInterval(() => {
@@ -4677,7 +4840,7 @@ async function startWorkspace() {
         if (state && route === 'home') {
           const homeSummary = app.querySelector('.assistant-home-body p')
           const snapshot = assistantSnapshot()
-          if (homeSummary) homeSummary.textContent = `${snapshot.overdue.length} vencidas · ${snapshot.today.length} entregas hoy · ${snapshot.ready.length} recordatorios activos`
+          if (homeSummary) homeSummary.textContent = `${snapshot.overdue.length} vencidas · ${snapshot.today.length} ${snapshot.today.length === 1 ? 'entrega' : 'entregas'} hoy · ${snapshot.ready.length} recordatorios activos`
         }
       })
     }

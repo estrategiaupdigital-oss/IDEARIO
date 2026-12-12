@@ -314,5 +314,11 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
     notifyPeople(state,state.people,{ title:`${entry.brandName} · ${entry.taskTitle || 'Publicación'}`,body:`${entry.author} — ${what}`,url:'/#brands',tag:'client-' + entry.task }).catch(() => {})
   }
 
-  return { handle,broadcast,emit,stream,workspaceChanged,commentAdded,clientActivity,scheduled }
+  // Datos para el panel de estado: pantallas conectadas en vivo y dispositivos con avisos por correo.
+  const stats = () => ({
+    live:streams.size,
+    vapidFixed:Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY),
+    devices:subscriptions.reduce((counts,entry) => ({ ...counts,[entry.email]:(counts[entry.email] || 0) + 1 }),{})
+  })
+  return { handle,broadcast,emit,stream,workspaceChanged,commentAdded,clientActivity,scheduled,stats }
 }

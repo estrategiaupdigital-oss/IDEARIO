@@ -46,6 +46,11 @@ export function createAccess(storage,env = process.env,googleFetch = fetch,hooks
   const adminEmails = new Set(env.IDEARIO_ADMIN_EMAILS
     ? env.IDEARIO_ADMIN_EMAILS.split(',').map(accountEmail).filter(email => teamEmails.has(email))
     : [...teamEmails].slice(0,1))
+  // Quién puede entrar: las cuentas de administración (IDEARIO_TEAM_EMAILS) más cada correo de Google
+  // escrito en una tarjeta del Equipo. Así se agrega o se quita a alguien desde la app, sin tocar Render.
+  const getState = hooks.getState || (() => ({ people:[] }))
+  const peopleEmails = state => new Set((state?.people || []).map(person => accountEmail(person?.email)).filter(validAccountEmail))
+  const isMember = email => Boolean(email) && (teamEmails.has(email) || peopleEmails(getState()).has(email))
   const localAccounts = readAccounts(storage)
   const localRequested = env.IDEARIO_AUTH === 'local' || (!env.IDEARIO_AUTH && localAccounts.length > 0)
   const google = !localRequested && Boolean(origin && clientId && secret && teamEmails.size)
@@ -108,7 +113,7 @@ export function createAccess(storage,env = process.env,googleFetch = fetch,hooks
   }
   const isTeam = req => {
     const user = userFor(req)
-    return mode === 'preview' || (local && user?.team === true) || (google && teamEmails.has(user?.email))
+    return mode === 'preview' || (local && user?.team === true) || (google && isMember(user?.email))
   }
   const isAdmin = user => local ? user?.admin === true : adminEmails.has(user?.email)
   function allowLoginAttempt(key,limit) {
@@ -201,7 +206,7 @@ export function createAccess(storage,env = process.env,googleFetch = fetch,hooks
         if (!info.ok) throw Error()
         const profile = await info.json()
         const email = accountEmail(profile.email)
-        if (profile.email_verified !== true || !profile.sub || !teamEmails.has(email)) {
+        if (profile.email_verified !== true || !profile.sub || !isMember(email)) {
           return redirect(res,'/?login=unauthorized',[expiredCookie])
         }
         prune(sessions,2000)
@@ -346,5 +351,15 @@ export function createAccess(storage,env = process.env,googleFetch = fetch,hooks
     list:filter => access.comments.filter(filter),
     add:comment => commit(draft => draft.comments.push(comment))
   }
-  return { handle,isTeam,isAdmin:req => isTeam(req) && (mode === 'preview' || isAdmin(userFor(req))),userFor,readBody,comments,origin,allowsMutation:req => mode === 'preview' || req.headers.origin === origin }
+  // Lista del equipo con su origen, para el panel de estado.
+  function directory(state) {
+    const fromPeople = peopleEmails(state)
+    const emails = [...new Set([...teamEmails,...fromPeople])]
+    return emails.map(email => ({
+      email,admin:adminEmails.has(email),
+      name:state.people.find(person => accountEmail(person?.email) === email)?.name || '',
+      inTeam:fromPeople.has(email)
+    }))
+  }
+  return { mode,directory,peopleEmails,isAdminUser:isAdmin,handle,isTeam,isAdmin:req => isTeam(req) && (mode === 'preview' || isAdmin(userFor(req))),userFor,readBody,comments,origin,allowsMutation:req => mode === 'preview' || req.headers.origin === origin }
 }
