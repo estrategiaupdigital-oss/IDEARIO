@@ -288,7 +288,9 @@ function applyAppearance(view = location.hash.slice(1)) {
 function editAppearance() {
   const { palette } = appearance
   const activeGroup = appearancePalettes[palette].group
-  const previousColors = Array.from(logoLetters(),letter => getComputedStyle(letter).fill)
+  // Los colores del logo se leen solo si se cambia la paleta: abrir la ventana no fuerza cálculos de estilo.
+  let previousColors = null
+  const rememberLogo = () => { previousColors ??= Array.from(logoLetters(),letter => getComputedStyle(letter).fill) }
   const choices = (key,items) => Object.entries(items).map(([value,label]) =>
     `<button type="button" class="btn" data-theme-${key}="${value}" aria-pressed="${appearance[key] === value}">${label}</button>`
   ).join('')
@@ -420,6 +422,7 @@ function editAppearance() {
     const buttons = modal.querySelectorAll(`[data-theme-${key}]`)
     buttons.forEach(button => {
       button.onclick = () => {
+        if (key === 'palette') rememberLogo()
         appearance[key] = button.getAttribute(`data-theme-${key}`)
         if (key === 'palette') appearance.accent = normalizedAccent()
         saveAppearance()
@@ -429,7 +432,7 @@ function editAppearance() {
     })
   }
   modal.addEventListener('close',() => {
-    if (palette !== appearance.palette) animateIdearioLogo(previousColors)
+    if (palette !== appearance.palette) animateIdearioLogo(previousColors || [])
   }, { once:true })
   modal.querySelector('[data-appearance-done]').onclick = () => modal.close()
   modal.querySelector('[data-neon-toggle]').onclick = event => {
@@ -1474,6 +1477,7 @@ function render() {
   }
   renderAssistantShell(true)
   watchOffscreenMotion()
+  syncCovered()
 }
 
 // Los personajes animados que no se ven en pantalla se pausan: ahorra batería y el scroll va más suelto.
@@ -3282,7 +3286,11 @@ function renderPage(page) {
     <button class="btn primary add-block" data-action="new-block">＋ Añadir bloque</button></div>`
 }
 
-modal.addEventListener('close', () => modal.querySelector('.date-popover:popover-open')?.hidePopover())
+modal.addEventListener('close', () => { modal.querySelector('.date-popover:popover-open')?.hidePopover(); syncCovered() })
+// Con una ventana o el menú abiertos, lo de atrás (el robot) se pausa: todo responde más rápido.
+function syncCovered() {
+  document.documentElement.toggleAttribute('data-covered',modal.open || mobileMenu)
+}
 
 function openDialog(title, body, icon) {
   modal.querySelector('.date-popover:popover-open')?.hidePopover()
@@ -3290,6 +3298,7 @@ function openDialog(title, body, icon) {
   modal.innerHTML = `<header><h2 id="workspace-dialog-title">${icon ? menuIcon(icon) : ''}${esc(title)}</h2><button class="icon-btn" data-close aria-label="Cerrar">${menuIcon('close')}</button></header>${body}`
   modal.querySelector('[data-close]').onclick = () => modal.close()
   if (!modal.open) modal.showModal()
+  syncCovered()
   animateEntrance(modal,{ y:13,scale:.98,duration:240 })
 }
 const field = (label, name, value = '', extra = '') => `<label>${label}<input name="${name}" value="${esc(value)}" ${extra}></label>`
@@ -3629,7 +3638,7 @@ function editEntity(kind, item) {
   const check = `<span class="appearance-mode-check">${menuIcon('check')}</span>`
   const body = project ? `<div class="project-editor-fields">${nameField}<div>${brandField}${colorField}</div></div>` :
     `<div class="person-settings">
-      <fieldset class="appearance-display"><legend>Fondo de la tarjeta</legend>
+      <fieldset class="appearance-display" hidden><legend>Fondo de la tarjeta</legend>
         <input type="hidden" name="profileBackground" value="${backgroundStyle}">
         <div class="appearance-modes person-background-options">
           <button class="appearance-mode" type="button" data-profile-background="gradient" aria-pressed="${backgroundStyle === 'gradient'}">
@@ -3645,6 +3654,13 @@ function editEntity(kind, item) {
           </button>
         </div>
       </fieldset>
+      <section class="appearance-settings">
+        <h3>Foto</h3>
+        <div class="appearance-settings-list">
+          ${personImageField('photo','Subir foto de perfil','Quitar foto de perfil',item)}
+          <div hidden>${personImageField('cover','Subir imagen de portada','Quitar imagen de portada',item)}</div>
+        </div>
+      </section>
       <section class="appearance-settings">
         <h3>Perfil</h3>
         <div class="appearance-settings-list person-settings-fields">
@@ -3662,16 +3678,9 @@ function editEntity(kind, item) {
         </div>
       </section>` : ''}
       <section class="appearance-settings">
-        <h3>Imágenes</h3>
-        <div class="appearance-settings-list">
-          ${personImageField('photo','Subir foto de perfil','Quitar foto de perfil',item)}
-          ${personImageField('cover','Subir imagen de portada','Quitar imagen de portada',item)}
-        </div>
-      </section>
-      <section class="appearance-settings">
         <h3>Colores</h3>
         <div class="appearance-settings-list person-settings-fields">
-          ${select('Color principal del degradado','gradientColor',gradientColors,item?.gradientColor || '')}
+          ${select('Color de la tarjeta','gradientColor',gradientColors,item?.gradientColor || '')}
           ${colorField}
         </div>
       </section>
@@ -3961,7 +3970,16 @@ const actions = {
   },
   menu: () => {
     mobileMenu = !mobileMenu
-    render()
+    // Celular: abrir o cerrar «Más» solo cambia el menú, sin redibujar toda la app (se siente instantáneo).
+    const sidebar = app.querySelector('#workspace-sidebar')
+    if (sidebar && dockNav && !desktopView && mobileLayout.matches) {
+      sidebar.classList.toggle('open',mobileMenu)
+      app.querySelector('.scrim')?.remove()
+      if (mobileMenu) sidebar.insertAdjacentHTML('afterend','<button class="scrim" data-action="menu" aria-label="Cerrar menú"></button>')
+      app.querySelectorAll('[data-action="menu"][aria-controls="workspace-sidebar"]').forEach(button => button.setAttribute('aria-expanded',String(mobileMenu)))
+      syncSidebar()
+      syncCovered()
+    } else render()
     if (mobileMenu) animateEntrance(app.querySelector('.sidebar'),dockNav && mobileLayout.matches ? { x:0,y:24,scale:1,opacity:1,duration:240 } : { x:-16,y:0,scale:1,duration:220 })
     const focus = mobileMenu ? app.querySelector('.sidebar-close') : app.querySelector('.sidebar-toggle')
     focus?.focus({ preventScroll:true })
@@ -4488,9 +4506,23 @@ const pick = items => items[Math.floor(Math.random() * items.length)]
 function assistantFigure() {
   return `<span class="assistant-figure" data-motion="${assistantMotion}" aria-hidden="true">
     <span class="assistant-pose">
-      <img class="assistant-layer assistant-body" src="/assistant-robot.webp" alt="" draggable="false">
-      <img class="assistant-layer assistant-head" src="/assistant-robot.webp" alt="" draggable="false">
-      <img class="assistant-layer assistant-hand" src="/assistant-robot.webp" alt="" draggable="false">
+      <svg class="assistant-layer bot-svg" viewBox="0 0 200 200" focusable="false">
+        <g class="bot-tilt">
+          <g class="bot-antenna"><path d="M95 52 L97 30" stroke="#151518" stroke-width="7" stroke-linecap="round"/><circle cx="97" cy="24" r="12" fill="#ffd60a" stroke="#151518" stroke-width="4"/><ellipse cx="93" cy="20" rx="3.6" ry="2.4" fill="#fff8b8"/></g>
+          <g class="bot-ear bot-ear-l"><rect x="14" y="88" width="34" height="56" rx="16" fill="#b48cf0" stroke="#151518" stroke-width="4.5"/><ellipse cx="24" cy="116" rx="7" ry="19" fill="#c9a8f7" stroke="#151518" stroke-width="3.5"/></g>
+          <g class="bot-ear bot-ear-r"><rect x="152" y="80" width="32" height="54" rx="16" fill="#a87fe8" stroke="#151518" stroke-width="4.5"/></g>
+          <rect class="bot-shell" x="34" y="50" width="134" height="110" rx="54" fill="#fbf6ea" stroke="#151518" stroke-width="5"/>
+          <path d="M44 120 Q60 152 104 154 Q146 152 160 124 L160 132 Q146 160 104 160 Q56 158 42 128Z" fill="#ece3cf"/>
+          <rect class="bot-screen" x="50" y="66" width="104" height="78" rx="34" fill="#0f0f12" stroke="#151518" stroke-width="4"/>
+          <path d="M62 80 Q100 66 140 74" stroke="#3a3a42" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <g class="bot-face">
+            <g class="bot-eye bot-eye-l"><ellipse class="bot-eye-open" cx="80" cy="102" rx="9" ry="12" fill="#fff"/><path class="bot-eye-wink" d="M69 108 Q80 94 91 106" stroke="#fff" stroke-width="5.5" fill="none" stroke-linecap="round"/></g>
+            <g class="bot-eye bot-eye-r"><ellipse class="bot-eye-open" cx="126" cy="99" rx="10" ry="14" fill="#fff"/><path class="bot-eye-wink" d="M115 104 Q126 92 137 102" stroke="#fff" stroke-width="5.5" fill="none" stroke-linecap="round"/></g>
+            <path class="bot-mouth" d="M94 113 Q104 111 113 109 Q114 126 104 128 Q95 128 94 113Z" fill="#c39af5"/>
+          </g>
+        </g>
+        <g class="bot-sparks"><path d="M168 46 L180 26 L186 30 L174 50Z" fill="#ffd60a" stroke="#151518" stroke-width="3" stroke-linejoin="round"/><path d="M174 62 L192 52 L195 58 L177 67Z" fill="#ffd60a" stroke="#151518" stroke-width="3" stroke-linejoin="round"/></g>
+      </svg>
     </span><span class="assistant-spark"></span><span class="assistant-zz">z</span><span class="assistant-heart">♥</span>
   </span>`
 }

@@ -3808,3 +3808,126 @@ html{-webkit-text-size-adjust:100%}
   :root:not(#a):not(#b) .profile-pro-card .profile-pro-badge{display:none}
   :root:not(#a):not(#b) .profile-pro-card .profile-pro-actions{justify-self:stretch;padding-top:10px}
 }
+
+/* Ventanas y menú abiertos: lo de atrás queda quieto (el robot tapado no gasta) */
+:root[data-covered]:not(#a):not(#b) :is(.assistant-pose,.assistant-figure *){animation-play-state:paused!important}
+/* Celular: el cambio de tema es inmediato, sin fundidos de color en toda la pantalla */
+@media(pointer:coarse){:root:not(#a):not(#b) :is(.sidebar,.sidebar-foot,.top,.mobile-nav,.dashboard-panel,.brand-overview-card,.brand-cover,.timeline-card,.calendar-board,.table-wrap,dialog,#assistant-panel,.fx-card,.section-kpi){transition:none}}
+/* La ventana de Apariencia y el menú se desplazan en su propia capa */
+:root:not(#a):not(#b) dialog[open]{contain:layout paint;overscroll-behavior:contain}
+@media(max-width:700px){
+  :root:not(#a):not(#b) dialog[open]{box-shadow:0 -8px 24px #0000004d}
+  :root:not(#a):not(#b) :is(.appearance-mode-preview,.appearance-swatches button){box-shadow:none}
+}
+/* Secciones de abajo del Inicio: el navegador no las procesa hasta que llegas a ellas (cambios de tema más rápidos) */
+:root:not(#a):not(#b) :is(.home-v3>.home-extra,.home-v3>.dashboard-task-section){content-visibility:auto;contain-intrinsic-size:auto 700px}
+
+/* Editar integrante: secciones ordenadas y aire parejo */
+:root:not(#a):not(#b) .person-settings{display:grid;gap:18px}
+:root:not(#a):not(#b) .person-settings .appearance-settings{display:grid;gap:8px;margin:0}
+:root:not(#a):not(#b) .person-settings .appearance-settings>h3{margin:0 2px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+:root:not(#a):not(#b) .person-settings .month-help{margin:0;padding:10px 14px 12px;font-size:12.5px;line-height:1.45;color:var(--muted)}
+:root:not(#a):not(#b) .person-settings .share-permission{border-radius:14px}
+:root:not(#a):not(#b) .person-settings .appearance-settings-list>.share-permission{background:transparent;margin:0;padding:12px 14px}
+
+/* ===== Calendario grande con el estilo de la app: días como tarjetas ===== */
+:root:not(#a):not(#b) .calendar-board .cal-grid{gap:8px;padding:6px 16px 16px;background:transparent;border:0}
+:root:not(#a):not(#b) .calendar-board .cal-month-label{padding:8px 0 2px;border:0;background:transparent;color:var(--muted);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;text-align:center}
+:root:not(#a):not(#b) .calendar-board .cal-day{position:relative;display:flex;flex-direction:column;gap:6px;min-height:112px;padding:8px;border:1px solid transparent;border-radius:18px;
+  background:var(--raised);box-shadow:none;transition:background-color .15s ease,border-color .15s ease,transform .15s ease;overflow:hidden}
+:root:not(#a):not(#b) .calendar-board .cal-view-week .cal-day,:root:not(#a):not(#b) .calendar-board .cal-view-day .cal-day{min-height:420px}
+:root:not(#a):not(#b) .calendar-board .cal-day:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+:root:not(#a):not(#b) .calendar-board .cal-day.cal-outside{background:transparent;border-color:var(--line);opacity:.55}
+:root:not(#a):not(#b) .calendar-board .cal-day-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0;border:0;background:transparent;min-height:30px}
+:root:not(#a):not(#b) .calendar-board .cal-day-head>button:first-child{display:inline-flex;align-items:center;gap:6px;padding:0;border:0;background:none;color:var(--muted);font-size:12px;cursor:pointer}
+:root:not(#a):not(#b) .calendar-board .cal-day-head strong{display:grid;place-items:center;min-width:30px;height:30px;padding:0 6px;border-radius:999px;font-size:14px;font-weight:800;color:var(--ink);box-sizing:border-box}
+:root:not(#a):not(#b) .calendar-board .cal-day-head .icon-btn{width:28px;height:28px;min-width:28px;min-height:28px;border-radius:10px;opacity:0;color:var(--muted);background:var(--surface);border:0;transition:opacity .15s ease}
+:root:not(#a):not(#b) .calendar-board .cal-day:is(:hover,:focus-within) .cal-day-head .icon-btn{opacity:1}
+@media(pointer:coarse){:root:not(#a):not(#b) .calendar-board .cal-day-head .icon-btn{opacity:.7}}
+/* Hoy */
+:root:not(#a):not(#b) .calendar-board .cal-day.cal-current{background:color-mix(in srgb,var(--accent) 12%,var(--raised));border-color:var(--accent)}
+:root:not(#a):not(#b) .calendar-board .cal-day.cal-current .cal-day-head strong{background:var(--accent);color:var(--on-accent)}
+/* Eventos como etiquetas con barra de color */
+:root:not(#a):not(#b) .calendar-board .cal-day-events{display:grid;gap:5px;padding:0;border:0;background:transparent}
+:root:not(#a):not(#b) .calendar-board .cal-event{--tone:var(--accent);display:grid;gap:1px;width:100%;margin:0;padding:6px 8px 6px 11px;border:0;border-radius:10px;text-align:left;
+  background:color-mix(in srgb,var(--tone) 20%,var(--surface));color:var(--ink);box-shadow:inset 3px 0 0 var(--tone);font:inherit;line-height:1.25}
+:root:not(#a):not(#b) .calendar-board .cal-event .cal-event-type{font-size:10px;font-weight:800;letter-spacing:.03em;color:color-mix(in srgb,var(--tone) 45%,var(--ink))}
+:root:not(#a):not(#b) .calendar-board .cal-event strong{font-size:12.5px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+:root:not(#a):not(#b) .calendar-board .cal-event small{font-size:11px;color:var(--muted)}
+:root:not(#a):not(#b) .calendar-board button.cal-event{cursor:pointer;transition:transform .15s ease,filter .15s ease}
+:root:not(#a):not(#b) .calendar-board button.cal-event:hover{filter:brightness(1.08)}
+:root:not(#a):not(#b) .calendar-board button.cal-event:active{transform:scale(.98)}
+:root:not(#a):not(#b) .calendar-board .cal-holiday{--tone:#f5b301}
+:root:not(#a):not(#b) .calendar-board .cal-observance{--tone:#8b5cf6}
+:root:not(#a):not(#b) .calendar-board .cal-delivery{--tone:#38bdf8}
+:root:not(#a):not(#b) .calendar-board .cal-publication{--tone:#34d399}
+:root:not(#a):not(#b) .calendar-board .cal-late{--tone:#ef4444}
+:root.bg-neon:not(#a):not(#b) .calendar-board{--ink:var(--theme-ink);--muted:var(--theme-muted)}
+@media(max-width:700px){
+  :root:not(#a):not(#b) .calendar-board .cal-grid{gap:4px;padding:4px 8px 10px}
+  :root:not(#a):not(#b) .calendar-board .cal-day{min-height:64px;padding:4px;border-radius:12px}
+  :root:not(#a):not(#b) .calendar-board .cal-day-head strong{min-width:24px;height:24px;font-size:12px}
+}
+@media(max-width:700px){
+  :root:not(#a):not(#b) .calendar-board .cal-view-month .cal-event{height:6px;min-height:0;padding:0;border-radius:99px;background:var(--tone);box-shadow:none;font-size:0;overflow:hidden}
+  :root:not(#a):not(#b) .calendar-board .cal-view-month .cal-event>*{display:none}
+  :root:not(#a):not(#b) .calendar-board .cal-view-month .cal-day-events{gap:3px;padding:0 2px}
+}
+:root:not(#a):not(#b) .calendar-board .cal-event :is(strong,.cal-event-type){overflow-wrap:break-word;word-break:normal;hyphens:auto}
+@media(max-width:700px){
+  :root:not(#a):not(#b) .calendar-board :is(.cal-view-week,.cal-view-day) .cal-day{min-height:280px}
+  :root:not(#a):not(#b) .calendar-board .cal-view-week .cal-event{padding:5px 6px 5px 9px}
+  :root:not(#a):not(#b) .calendar-board .cal-view-week .cal-event strong{font-size:11.5px}
+}
+
+/* ===== Robot nuevo: cabeza con antena, ojos y boca que se mueven ===== */
+:root:not(#a):not(#b) .assistant-layer.bot-svg{filter:none;overflow:visible}
+.bot-svg *{transform-box:view-box}
+.bot-tilt{transform-origin:100px 150px;transform:rotate(calc(-7deg + var(--look-x) * 7deg)) translate(calc(var(--look-x) * 3px),calc(var(--look-y) * 2px));transition:transform .7s cubic-bezier(.22,1,.36,1)}
+.bot-face{transform:translate(calc(var(--look-x) * 10px),calc(var(--look-y) * 7px));transition:transform .45s cubic-bezier(.22,1,.36,1)}
+.bot-antenna{transform-origin:96px 54px;animation:bot-antenna 2.8s cubic-bezier(.45,0,.55,1) infinite}
+.bot-ear-l{transform-origin:40px 116px}.bot-ear-r{transform-origin:160px 108px}
+.bot-eye .bot-eye-open,.bot-eye .bot-eye-wink,.bot-mouth,.bot-sparks path{transform-box:fill-box;transform-origin:center}
+.bot-eye-open{transition:transform .18s ease,opacity .18s ease}
+.bot-eye-wink{opacity:0;transition:opacity .18s ease}
+.bot-eye-l .bot-eye-open{transform:scaleY(.1);opacity:0}.bot-eye-l .bot-eye-wink{opacity:1}
+.bot-eye-r .bot-eye-open{animation:bot-blink 4.2s ease-in-out infinite}
+.bot-mouth{transition:transform .2s ease}
+.bot-sparks path{animation:bot-spark 3.2s ease-in-out infinite}
+.bot-sparks path+path{animation-delay:.18s}
+/* Ojos abiertos (los dos) cuando mira, escucha, piensa o se asusta */
+:is([data-motion="look"],[data-motion="listen"],[data-motion="thinking"],[data-motion="alert"],[data-motion="wake"],[data-motion="peek"],[data-motion="reply"]) .bot-eye-l .bot-eye-open{transform:none;opacity:1;animation:bot-blink 4.2s ease-in-out infinite .3s}
+:is([data-motion="look"],[data-motion="listen"],[data-motion="thinking"],[data-motion="alert"],[data-motion="wake"],[data-motion="peek"],[data-motion="reply"]) .bot-eye-l .bot-eye-wink{opacity:0}
+/* Feliz: los dos ojitos cerrados en sonrisa */
+:is([data-motion="love"],[data-motion="celebrate"],[data-motion="dance"]) .bot-eye-open{transform:scaleY(.1)!important;opacity:0!important;animation:none!important}
+:is([data-motion="love"],[data-motion="celebrate"],[data-motion="dance"]) .bot-eye-wink{opacity:1}
+:is([data-motion="love"],[data-motion="celebrate"],[data-motion="dance"]) .bot-mouth{transform:scale(1.15)}
+/* Dormido: ojos en rayita y boca pequeña */
+[data-motion="sleep"] .bot-eye-open{transform:scaleY(.14)!important;opacity:1!important;animation:none!important}
+[data-motion="sleep"] .bot-eye-wink{opacity:0!important}
+[data-motion="sleep"] .bot-mouth{transform:scale(.55)}
+[data-motion="sleep"] .bot-antenna{animation-duration:5.5s}
+[data-motion="sleep"] .bot-sparks{opacity:0;transition:opacity .3s}
+/* Hablando y pensando */
+[data-motion="reply"] .bot-mouth{animation:bot-talk .24s ease-in-out 3}
+[data-motion="thinking"] .bot-face{transform:translate(6px,-6px)}
+[data-motion="thinking"] .bot-mouth{transform:scale(.7)}
+[data-motion="alert"] .bot-mouth{transform:scale(.75,1.1)}
+[data-motion="alert"] .bot-antenna,[data-motion="wake"] .bot-antenna{animation:bot-antenna-pop .5s cubic-bezier(.34,1.4,.64,1) 2}
+:is([data-motion="greet"],[data-motion="goodbye"],[data-motion="celebrate"],[data-motion="alert"],[data-motion="love"]) .bot-sparks path{animation:bot-spark-pop .6s cubic-bezier(.34,1.4,.64,1) 2}
+:is([data-motion="dance"],[data-motion="hop"],[data-motion="celebrate"]) .bot-ear{animation:bot-ear .4s ease-in-out 3}
+:is([data-motion="dance"],[data-motion="greet"]) .bot-antenna{animation:bot-antenna .5s ease-in-out 3}
+@keyframes bot-blink{0%,92%,100%{transform:none}95%{transform:scaleY(.1)}}
+@keyframes bot-antenna{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(6deg)}}
+@keyframes bot-antenna-pop{0%,100%{transform:none}40%{transform:translateY(-5px) rotate(-8deg)}70%{transform:rotate(6deg)}}
+@keyframes bot-spark{0%,100%{opacity:1;transform:none}50%{opacity:.75;transform:scale(.88)}}
+@keyframes bot-spark-pop{0%,100%{opacity:1;transform:none}45%{opacity:1;transform:scale(1.35) translate(2px,-2px)}}
+@keyframes bot-talk{0%,100%{transform:none}50%{transform:scale(1.05,.55)}}
+@keyframes bot-ear{0%,100%{transform:none}50%{transform:scale(1.08,.94)}}
+@media(prefers-reduced-motion:reduce){.bot-tilt,.bot-face{transition:none}}
+
+/* ===== Celular: barra superior sin degradado (corte limpio) ===== */
+@media(max-width:700px){
+  :root:not(#a):not(#b) .top::after{display:none}
+  :root.tabs-nav:not(#a):not(#b) .top{background:var(--top-solid)}
+}
