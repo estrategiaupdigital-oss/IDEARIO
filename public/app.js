@@ -706,20 +706,23 @@ function animateNavigation(from, to) {
   const easing = 'cubic-bezier(.2,.8,.2,1)'
   content.animate([{ transform:`translateX(${direction * 16}px)` },{ transform:'none' }],{ duration:280,easing })
   const limit = innerHeight
+  // En celulares se animan menos bloques y más rápido: la entrada se siente ágil.
+  const phone = matchMedia('(pointer:coarse)').matches
+  const most = phone ? 6 : 12
   const blocks = []
   for (const element of content.children) {
     const box = element.getBoundingClientRect()
-    if (box.top > limit || blocks.length >= 12) break
+    if (box.top > limit || blocks.length >= most) break
     if (box.height > limit * .6 && element.children.length > 1) {
       for (const child of element.children) {
         const inner = child.getBoundingClientRect()
-        if (inner.height && inner.top < limit && blocks.length < 12) blocks.push(child)
+        if (inner.height && inner.top < limit && blocks.length < most) blocks.push(child)
       }
     } else if (box.height) blocks.push(element)
   }
   blocks.forEach((element,index) => element.animate(
     [{ opacity:0,transform:'translateY(12px) scale(.985)' },{ opacity:1,transform:'none' }],
-    { duration:260,delay:index * 30,easing,fill:'backwards' }
+    { duration:phone ? 220 : 260,delay:index * (phone ? 22 : 30),easing,fill:'backwards' }
   ))
 }
 
@@ -813,6 +816,7 @@ try {
   if (typeof saved?.name === 'string') sidebarProfile.name = saved.name.slice(0,80)
   if (typeof saved?.role === 'string') sidebarProfile.role = saved.role.slice(0,80)
   if (typeof saved?.photo === 'string') sidebarProfile.photo = saved.photo
+  if (saved?.photoFrame && typeof saved.photoFrame === 'object') sidebarProfile.photoFrame = saved.photoFrame
 } catch {
   // The profile can still be edited for this session.
 }
@@ -825,24 +829,26 @@ function myPerson() {
 }
 function myProfile() {
   const person = myPerson()
-  return person ? { name:person.name,role:person.role || '',photo:person.photo || '' } : sidebarProfile
+  return person ? { name:person.name,role:person.role || '',photo:person.photo || '',photoFrame:person.photoFrame || null } : sidebarProfile
 }
 
+const framedPhoto = (image,frame) => `<img class="person-framed-image" src="${esc(image)}" style="${personFrameStyle(frame)}" alt="">`
+
 function profileCard() {
-  const { name,role,photo } = myProfile()
+  const { name,role,photo,photoFrame } = myProfile()
   const image = workspaceImage(photo)
   const letters = esc(initials(name || 'Mi perfil'))
   return `<button class="sidebar-profile-shortcut" data-action="edit-profile" type="button" aria-label="Editar perfil" title="Editar perfil">
-    ${image ? `<img src="${esc(image)}" alt="">` : letters}
+    ${image ? framedPhoto(image,photoFrame) : letters}
   </button>
-  ${menuProfileCard(image,letters,name,role)}`
+  ${menuProfileCard(image,letters,name,role,photoFrame)}`
 }
 
-function menuProfileCard(image,letters,name,role) {
+function menuProfileCard(image,letters,name,role,photoFrame) {
   const stats = myStats()
   return `<section class="menu-profile-card" aria-label="Mi perfil">
     <div class="mpc-top">
-      <span class="mpc-photo">${image ? `<img src="${esc(image)}" alt="">` : letters}</span>
+      <span class="mpc-photo">${image ? framedPhoto(image,photoFrame) : letters}</span>
       ${stats.person ? `<dl class="mpc-stats">
         <div><dt>Abiertas</dt><dd>${stats.open}</dd></div>
         <div><dt>Hechas</dt><dd>${stats.done}</dd></div>
@@ -860,13 +866,31 @@ function menuProfileCard(image,letters,name,role) {
 
 function editProfile() {
   const person = myPerson()
-  const { name,role,photo } = myProfile()
+  const { name,role,photo,photoFrame } = myProfile()
+  const startFrame = personImageFrame(photoFrame)
   queueMicrotask(() => {
     const input = modal.querySelector('[data-profile-photo]')
+    const adjust = modal.querySelector('.profile-photo-adjust')
+    const sliders = () => modal.querySelectorAll('.profile-photo-adjust [data-frame-axis]')
+    const paint = () => {
+      if (!adjust) return
+      const style = personFrameStyle(readPersonImageFrame(adjust))
+      modal.querySelectorAll('.profile-photo-preview img,.profile-adjust-wide img').forEach(img => { img.style.cssText = style })
+    }
+    const setFrame = frame => { sliders().forEach(slider => { slider.value = frame[slider.dataset.frameAxis] }); paint() }
+    adjust?.addEventListener('input',paint)
+    adjust?.querySelector('[data-frame-reset]')?.addEventListener('click',() => setFrame(personImageFrame()))
     if (input) input.onchange = () => {
       const file = input.files[0]
       const box = modal.querySelector('.profile-photo-preview')
-      if (file && box) box.innerHTML = `<img src="${URL.createObjectURL(file)}" alt="">`
+      if (file && box) {
+        const url = URL.createObjectURL(file)
+        box.innerHTML = `<img class="person-framed-image" src="${url}" alt="">`
+        const wide = modal.querySelector('.profile-adjust-wide')
+        if (wide) wide.innerHTML = `<img class="person-framed-image" src="${url}" alt="">`
+        if (adjust) adjust.hidden = false
+        setFrame(personImageFrame())
+      }
     }
   })
   const form = editForm('Editar perfil',
@@ -874,12 +898,18 @@ function editProfile() {
     field('Cargo','role',role,'maxlength="80"') +
     `<div class="profile-head">
       <label class="profile-photo-pick" title="Cambiar foto de perfil">
-        <span class="profile-photo-preview">${workspaceImage(photo) ? `<img src="${esc(workspaceImage(photo))}" alt="">` : `<span>${esc(initials(name || 'Mi perfil'))}</span>`}</span>
+        <span class="profile-photo-preview">${workspaceImage(photo) ? framedPhoto(workspaceImage(photo),startFrame) : `<span>${esc(initials(name || 'Mi perfil'))}</span>`}</span>
         <span class="profile-photo-badge" aria-hidden="true">${menuIcon('edit')}</span>
         <input type="file" accept="image/*" data-profile-photo aria-label="Foto de perfil">
       </label>
       <div class="profile-head-text"><strong>${esc(name || 'Mi perfil')}</strong><small>${esc(role || 'Toca la foto para cambiarla')}</small>
         ${myStats().person ? `<span class="profile-head-stats"><b>${myStats().open}</b> abiertas · <b>${myStats().done}</b> completadas · <b>${myStats().percent}%</b></span>` : ''}</div>
+    </div>` +
+    `<div class="profile-photo-adjust" ${workspaceImage(photo) ? '' : 'hidden'}>
+      <p class="profile-photo-adjust-title">Ajustar foto <button type="button" class="btn" data-frame-reset>Centrar</button></p>
+      <span class="profile-adjust-wide" aria-hidden="true">${workspaceImage(photo) ? framedPhoto(workspaceImage(photo),startFrame) : ''}</span>
+      ${Object.entries(personFrameControls).map(([axis,{ label,min,max }]) =>
+        `<label>${label}<input type="range" data-frame-axis="${axis}" min="${min}" max="${max}" value="${startFrame[axis]}"></label>`).join('')}
     </div>` +
     (photo ? '<label class="check profile-remove-photo"><input name="removePhoto" type="checkbox" value="yes"> Quitar foto actual</label>' : '') +
     pushSettings() +
@@ -888,6 +918,7 @@ function editProfile() {
       const message = form.querySelector('.profile-message')
       const photoFile = form.querySelector('[data-profile-photo]').files[0]
       let nextPhoto = values.removePhoto ? '' : photo
+      const nextFrame = nextPhoto || photoFile ? readPersonImageFrame(form.querySelector('.profile-photo-adjust')) : null
       try {
         if (photoFile) nextPhoto = await cropWorkspaceImage(photoFile,person ? null : .8,person ? 480 : 320)
       } catch {
@@ -901,15 +932,13 @@ function editProfile() {
           if (!target) throw Error('Integrante eliminado')
           target.name = values.name
           target.role = values.role
-          if (nextPhoto !== photo) {
-            target.photo = nextPhoto
-            target.photoFrame = null
-          }
+          if (nextPhoto !== photo) target.photo = nextPhoto
+          target.photoFrame = nextPhoto ? nextFrame : null
         })
         if (saved) notify('Perfil actualizado.')
         return saved
       }
-      const next = { name:values.name,role:values.role,photo:nextPhoto }
+      const next = { name:values.name,role:values.role,photo:nextPhoto,photoFrame:nextPhoto ? nextFrame : null }
       try { localStorage.setItem('nexo-profile',JSON.stringify(next)) }
       catch {
         message.textContent = 'No se pudo guardar el perfil en este navegador.'
@@ -1274,11 +1303,11 @@ function myStats() {
 }
 
 function topAvatar() {
-  const { name,role,photo } = myProfile()
+  const { name,role,photo,photoFrame } = myProfile()
   const image = workspaceImage(photo)
   const stats = myStats()
   const item = (action,icon,label) => `<button type="button" role="menuitem" data-action="${action}">${menuIcon(icon)}<span>${label}</span></button>`
-  const picture = image ? `<img src="${esc(image)}" alt="">` : `<span>${esc(initials(name || 'Mi perfil'))}</span>`
+  const picture = image ? framedPhoto(image,photoFrame) : `<span>${esc(initials(name || 'Mi perfil'))}</span>`
   return `<button type="button" class="top-avatar top-account" popovertarget="account-menu" aria-haspopup="menu" aria-label="Mi cuenta: ${esc(name || 'Mi perfil')}" title="Mi cuenta">
     <span class="top-account-photo">${picture}</span>
     <span class="top-account-text"><small>${esc(role || 'Mi cuenta')}</small><strong>${esc(name || 'Mi perfil')}</strong></span>
@@ -1443,7 +1472,19 @@ function render() {
     newTimelineBoard.scrollLeft = oldTimelineBoard.scrollLeft
   }
   renderAssistantShell(true)
+  watchOffscreenMotion()
 }
+
+// Los personajes animados que no se ven en pantalla se pausan: ahorra batería y el scroll va más suelto.
+const offscreenMotion = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+  for (const entry of entries) entry.target.toggleAttribute('data-offscreen',!entry.isIntersecting)
+}) : null
+function watchOffscreenMotion() {
+  if (!offscreenMotion) return
+  offscreenMotion.disconnect()
+  document.querySelectorAll('.assistant-home-art,.assistant-figure').forEach(element => offscreenMotion.observe(element))
+}
+document.addEventListener('visibilitychange',() => document.documentElement.toggleAttribute('data-hidden',document.hidden))
 
 const metrics = [
   ['todo', 'Pendientes', 'clock'],
@@ -4505,8 +4546,8 @@ let assistantLeanTimer
 function aimAssistant() {
   assistantGazeFrame = 0
   const still = reducedMotion.matches || document.hidden
-  for (const figure of document.querySelectorAll('.assistant-figure')) {
-    const box = figure.getBoundingClientRect()
+  const measured = [...document.querySelectorAll('.assistant-figure')].map(figure => [figure,figure.getBoundingClientRect()])
+  for (const [figure,box] of measured) {
     if (!box.width) continue
     let dx = 0, dy = 0, near = false
     if (!still && !['sleep','spin'].includes(assistantMotion)) {
@@ -4524,9 +4565,14 @@ function aimAssistant() {
         near = assistantGaze.mode === 'pointer' && Math.hypot(rx,ry) < Math.max(box.width,box.height) * .75
       }
     }
-    figure.style.setProperty('--look-x',dx.toFixed(3))
-    figure.style.setProperty('--look-y',dy.toFixed(3))
-    figure.style.setProperty('--lean',assistantLean.toFixed(2))
+    // Solo se escribe si cambió: menos recálculos de estilo por cuadro.
+    const look = dx.toFixed(2) + '|' + dy.toFixed(2) + '|' + assistantLean.toFixed(2)
+    if (figure.dataset.look !== look) {
+      figure.dataset.look = look
+      figure.style.setProperty('--look-x',dx.toFixed(2))
+      figure.style.setProperty('--look-y',dy.toFixed(2))
+      figure.style.setProperty('--lean',assistantLean.toFixed(2))
+    }
     figure.toggleAttribute('data-near',near)
     if (near && assistantMotion === 'idle' && Date.now() - assistantNearGreet > 8000 && figure.closest('.assistant-home-art')) {
       assistantNearGreet = Date.now()
