@@ -835,11 +835,25 @@ function profileCard() {
   return `<button class="sidebar-profile-shortcut" data-action="edit-profile" type="button" aria-label="Editar perfil" title="Editar perfil">
     ${image ? `<img src="${esc(image)}" alt="">` : letters}
   </button>
-  <section class="menu-profile" aria-label="Mi perfil">
-    ${image ? `<img class="menu-profile-image" src="${esc(image)}" alt="">` : `<span class="menu-profile-initials" aria-hidden="true">${letters}</span>`}
-    <div class="menu-profile-meta">
-      <strong>${esc(name || 'Mi perfil')}</strong>${role ? `<small>${esc(role)}</small>` : ''}
-      <button class="btn menu-profile-edit" data-action="edit-profile" type="button" aria-label="Editar perfil">${menuIcon('edit')} Editar</button>
+  ${menuProfileCard(image,letters,name,role)}`
+}
+
+function menuProfileCard(image,letters,name,role) {
+  const stats = myStats()
+  return `<section class="menu-profile-card" aria-label="Mi perfil">
+    <div class="mpc-top">
+      <span class="mpc-photo">${image ? `<img src="${esc(image)}" alt="">` : letters}</span>
+      ${stats.person ? `<dl class="mpc-stats">
+        <div><dt>Abiertas</dt><dd>${stats.open}</dd></div>
+        <div><dt>Hechas</dt><dd>${stats.done}</dd></div>
+        <div><dt>Vencidas</dt><dd>${stats.late}</dd></div>
+      </dl>` : ''}
+    </div>
+    <strong class="mpc-name">${esc(name || 'Mi perfil')}</strong>${role ? `<small class="mpc-role">${esc(role)}</small>` : ''}
+    ${stats.person ? `<div class="mpc-progress"><span>Cómo vas</span><b>${stats.percent}%</b><i style="--p:${stats.percent}%"></i></div>` : ''}
+    <div class="mpc-actions">
+      <button class="btn menu-profile-edit" data-action="edit-profile" type="button">${menuIcon('edit')} Editar perfil</button>
+      ${stats.person && stats.open ? `<button class="btn primary" type="button" data-action="person-tasks" data-id="${esc(stats.person.id)}">Mis tareas</button>` : ''}
     </div>
   </section>`
 }
@@ -2491,7 +2505,7 @@ async function uploadBrandImage(input, field) {
   const button = app.querySelector(cover ? '[data-action="brand-cover-upload"]' : '[data-action="brand-photo"]')
   button.disabled = true
   try {
-    const source = await cropWorkspaceImage(file,cover ? 3 : 1,cover ? 1536 : 256)
+    const source = await cropWorkspaceImage(file,cover ? 0 : 1,cover ? 1600 : 256)
     if (saving) {
       notify('Espera a que termine el guardado y vuelve a elegir la imagen.')
       return
@@ -2502,6 +2516,7 @@ async function uploadBrandImage(input, field) {
       const profile = profiles.find(entry => entry.key === brand.key)
       if (profile) profile[field] = source
       else profiles.push({ key:brand.key,[field]:source })
+      if (cover) delete profiles.find(entry => entry.key === brand.key).coverFrame
     })
     if (saved) notify(cover ? 'Portada actualizada.' : 'Foto de la marca actualizada.')
   } catch {
@@ -2510,6 +2525,41 @@ async function uploadBrandImage(input, field) {
     input.value = ''
     button.disabled = false
   }
+}
+
+function brandCoverStyle(frame) {
+  const { x,y,zoom } = personImageFrame(frame)
+  return `object-position:${x}% ${y}%;transform:scale(${zoom / 100});transform-origin:${x}% ${y}%`
+}
+
+function adjustBrandCover() {
+  const brand = currentBrand()
+  const profile = state.brandProfiles?.find(entry => entry.key === brand?.key)
+  const cover = workspaceImage(profile?.cover)
+  if (!brand || !cover) return
+  const frame = personImageFrame(profile.coverFrame)
+  const form = editForm('Ajustar portada',`<div class="cover-adjust">
+    <p>Mueve la imagen y acércala hasta que se vea como quieres.</p>
+    <div class="cover-adjust-preview"><img src="${esc(cover)}" style="${brandCoverStyle(frame)}" alt=""><span class="cover-adjust-name">${esc(brand.name)}</span></div>
+    <div class="cover-adjust-sliders">${Object.entries(personFrameControls).map(([axis,{ label,min,max }]) =>
+      `<label><span>${label}</span><input type="range" data-frame-axis="${axis}" min="${min}" max="${max}" value="${frame[axis]}"></label>`).join('')}
+      <button class="btn" type="button" data-cover-reset>Centrar</button>
+    </div>
+  </div>`, () => change(data => {
+    const target = data.brandProfiles?.find(entry => entry.key === brand.key)
+    if (target) target.coverFrame = readPersonImageFrame(form)
+  }), null,'Guardar ajuste')
+  const preview = form.querySelector('.cover-adjust-preview img')
+  const live = app.querySelector('.brand-cover-image')
+  const original = live?.getAttribute('style') || ''
+  const update = () => { const style = brandCoverStyle(readPersonImageFrame(form)); preview.setAttribute('style',style); live?.setAttribute('style',style) }
+  form.addEventListener('input',event => { if (event.target.matches('[data-frame-axis]')) update() })
+  form.querySelector('[data-cover-reset]').onclick = () => {
+    const initial = personImageFrame()
+    form.querySelectorAll('[data-frame-axis]').forEach(input => { input.value = initial[input.dataset.frameAxis] })
+    update()
+  }
+  modal.addEventListener('close',() => { if (live?.isConnected) live.setAttribute('style',original) },{ once:true })
 }
 
 async function removeBrandCover() {
@@ -2640,10 +2690,10 @@ function renderBrandTasks(brand) {
   const coverMonth = monthPattern.test(month) ? monthLabel(month).replace(/^./,c => c.toUpperCase()) : month === 'undated' ? 'Sin mes' : 'Todos los meses'
   return `<section class="brand-board">
     <div class="brand-cover brand-cover-card ${cover ? 'with-cover' : ''}">
-      <div class="brand-cover-hero" aria-hidden="true">${cover ? `<img class="brand-cover-image" src="${esc(cover)}" alt="">` : ''}</div>
+      <div class="brand-cover-hero" aria-hidden="true">${cover ? `<img class="brand-cover-image" src="${esc(cover)}" style="${brandCoverStyle(profile?.coverFrame)}" alt="">` : ''}</div>
       <div class="brand-cover-actions">
         <button class="btn" type="button" data-action="brand-cover-upload">${cover ? 'Cambiar portada' : '＋ Añadir portada'}</button>
-        ${cover ? '<button class="btn" type="button" data-action="brand-cover-remove">Quitar portada</button>' : ''}
+        ${cover ? '<button class="btn" type="button" data-action="brand-cover-adjust">Ajustar portada</button><button class="btn" type="button" data-action="brand-cover-remove">Quitar portada</button>' : ''}
         <input type="file" accept="image/*" id="brandCover" hidden>
       </div>
       <div class="brand-cover-meta">
@@ -4006,6 +4056,7 @@ const actions = {
   'brand-photo': () => app.querySelector('#brandPhoto').click(),
   'brand-cover-upload': () => app.querySelector('#brandCover').click(),
   'brand-cover-remove': removeBrandCover,
+  'brand-cover-adjust': adjustBrandCover,
   'edit-task': key => { const task = nameBy(state.tasks,key); if (task) editTask(task) },
   'new-project': () => editEntity('projects'),
   'edit-project': key => editEntity('projects',nameBy(state.projects,key)),
@@ -4518,7 +4569,10 @@ document.addEventListener('input',event => {
   queueAim()
 },{ passive:true })
 const assistantScrollTops = new WeakMap()
+const touchScreen = matchMedia('(pointer:coarse)')
 document.addEventListener('scroll',event => {
+  // En celular no movemos al robot al desplazar: así el scroll va más fluido.
+  if (touchScreen.matches) return
   const scroller = event.target === document ? document.scrollingElement : event.target
   if (!scroller) return
   const top = scroller.scrollTop
