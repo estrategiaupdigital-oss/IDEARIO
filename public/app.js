@@ -3177,7 +3177,7 @@ function savedPersonFrame(person,key) {
   return personImageFrame(person?.[key + 'Frame'] ?? (key === 'cover' && person?.cover ? { x:100 } : null))
 }
 
-const profileGradientStyle = slot => paletteSlots.includes(slot) ? `--person-main:var(--palette-${slot})` : ''
+const profileGradientStyle = slot => paletteSlots.includes(slot) ? `--person-main:var(--palette-${slot});--person-on:var(--on-palette-${slot})` : ''
 const profileBackground = person => person?.profileBackground === 'gradient' || !workspaceImage(person?.cover) ? 'gradient' : 'cover'
 
 function renderPeople() {

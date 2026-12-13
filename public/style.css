@@ -174,7 +174,7 @@ tr:last-child td{border-bottom:0}
   gap:14px;max-width:1240px
 }
 .person-gradient{
-  --person-main:var(--palette-green);
+  --person-main:var(--palette-green);--person-on:var(--on-palette-green);
   --person-second:var(--palette-sky);
   --person-third:var(--palette-purple);
   --person-fourth:var(--palette-gold);
@@ -185,9 +185,9 @@ tr:last-child td{border-bottom:0}
     radial-gradient(ellipse at 54% 25%,var(--person-second),transparent 58%),
     linear-gradient(153deg,var(--person-main),var(--person-third) 60%,var(--person-second))
 }
-.person-card:nth-child(4n+2){--person-main:var(--palette-sky);--person-second:var(--palette-purple);--person-third:var(--palette-pink);--person-fourth:var(--palette-green)}
-.person-card:nth-child(4n+3){--person-main:var(--palette-pink);--person-second:var(--palette-orchid);--person-third:var(--palette-gold);--person-fourth:var(--palette-purple)}
-.person-card:nth-child(4n+4){--person-main:var(--palette-purple);--person-second:var(--palette-pink);--person-third:var(--palette-green);--person-fourth:var(--palette-sky)}
+.person-card:nth-child(4n+2){--person-main:var(--palette-sky);--person-on:var(--on-palette-sky);--person-second:var(--palette-purple);--person-third:var(--palette-pink);--person-fourth:var(--palette-green)}
+.person-card:nth-child(4n+3){--person-main:var(--palette-pink);--person-on:var(--on-palette-pink);--person-second:var(--palette-orchid);--person-third:var(--palette-gold);--person-fourth:var(--palette-purple)}
+.person-card:nth-child(4n+4){--person-main:var(--palette-purple);--person-on:var(--on-palette-purple);--person-second:var(--palette-pink);--person-third:var(--palette-green);--person-fourth:var(--palette-sky)}
 .person-card{
   position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:flex-end;gap:13px;
   min-width:0;min-height:282px;padding:13px;overflow:hidden;border:1px solid var(--line);border-radius:16px;
@@ -2728,8 +2728,8 @@ dialog:has(.connection-status){width:min(640px,94vw);max-width:min(640px,94vw)}
 }
 
 /* ===== Fondo neón (Apariencia → Fondo): la sección pinta el fondo; las tarjetas van encima ===== */
-:root.neon{--theme-ink:#0c0c0d;--theme-muted:#5b5e57}
-:root.neon[data-theme=dark]{--theme-ink:#f4f4f1;--theme-muted:#a4a5a0}
+:root{--theme-ink:#0c0c0d;--theme-muted:#5b5e57}
+:root[data-theme=dark]{--theme-ink:#f4f4f1;--theme-muted:#a4a5a0}
 :root.bg-neon:not(#_){--canvas:var(--accent);--chrome:var(--accent)}
 :root.bg-neon main{color:var(--on-accent)}
 :root.bg-neon .content,:root.bg-neon .top{
@@ -3653,3 +3653,7 @@ dialog:has(.connection-status){width:min(640px,94vw);max-width:min(640px,94vw)}
   :root:not(#a):not(#b) .intro{margin-bottom:16px}
   :root:not(#a):not(#b) :is(.section-kpis,.home-fx){margin-bottom:16px}
 }
+
+/* Fondo neón con "Tonos neón" apagado: tarjetas y botones con letra legible */
+:root:not(#a):not(#b) .person-card-actions .round-go{color:var(--person-on,#0c0c0d)}
+:root.bg-neon:not(.neon):not(#a):not(#b) .content .btn:not(.primary,.brand-overview-open){--ink:var(--theme-ink);--muted:var(--theme-muted);color:var(--theme-ink)}
