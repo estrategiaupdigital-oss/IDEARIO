@@ -3962,3 +3962,30 @@ html{-webkit-text-size-adjust:100%}
 :root:not(#a):not(#b) .content .brand-month-group[open]>summary{margin-bottom:10px}
 :root:not(#a):not(#b) .fx-go .menu-icon::before{display:none}
 :root:not(#a):not(#b) .content .brand-month-group+.brand-month-group{border-radius:0}
+
+/* ===== Marcas con los colores del tema (sin morado fijo) ===== */
+:root.bg-neon:not(#a):not(#b) :is(.brand-mini-card,.brand-cover-card):not(.with-cover){--ink:var(--theme-ink);--muted:var(--theme-muted)}
+:root:not(#a):not(#b) .brand-mini-card:not(.with-cover),:root:not(#a):not(#b) .brand-cover-card:not(.with-cover){background:var(--surface);border:1px solid var(--line);color:var(--ink)}
+:root:not(#a):not(#b) .brand-mini-card:not(.with-cover) .bmc-health:not(.late,.done){background:var(--raised);border-color:var(--line);color:var(--ink)}
+:root:not(#a):not(#b) .brand-mini-card:not(.with-cover) .bmc-portrait,:root:not(#a):not(#b) .brand-cover-card:not(.with-cover) .brand-photo{border:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--ink)}
+:root:not(#a):not(#b) .brand-mini-card:not(.with-cover) .bmc-name,:root:not(#a):not(#b) .brand-cover-card:not(.with-cover) h1{color:var(--ink)}
+:root:not(#a):not(#b) .brand-mini-card:not(.with-cover) :is(.bmc-sub,.bmc-empty),:root:not(#a):not(#b) .brand-cover-card:not(.with-cover) :is(.brand-kicker,.brand-cover-title>p){color:var(--muted)}
+:root:not(#a):not(#b) .brand-mini-card:not(.with-cover) .bmc-stats,:root:not(#a):not(#b) .brand-cover-card:not(.with-cover) .brand-cover-stats{background:var(--raised);border:1px solid var(--line)}
+:root:not(#a):not(#b) .brand-mini-card:not(.with-cover) .bmc-stats>div+div,:root:not(#a):not(#b) .brand-cover-card:not(.with-cover) .brand-cover-stats>div+div{border-left-color:var(--line)}
+:root:not(#a):not(#b) .brand-mini-card:not(.with-cover) .bmc-stats dt,:root:not(#a):not(#b) .brand-cover-card:not(.with-cover) .brand-cover-stats dt{color:var(--muted)}
+:root:not(#a):not(#b) .brand-mini-card:not(.with-cover) .bmc-stats dd,:root:not(#a):not(#b) .brand-cover-card:not(.with-cover) .brand-cover-stats dd{color:var(--ink)}
+:root:not(#a):not(#b) .brand-mini-card:not(.with-cover) :is(.bmc-stats,x) dt .menu-icon,:root:not(#a):not(#b) .brand-cover-card:not(.with-cover) .brand-cover-stats dt .menu-icon{color:#d97706}
+:root:not(#a):not(#b) .brand-mini-card:not(.with-cover) .bmc-stats>div:nth-child(2) dt .menu-icon,:root:not(#a):not(#b) .brand-cover-card:not(.with-cover) .brand-cover-stats>div:nth-child(2) dt .menu-icon{color:#0ea5e9}
+:root:not(#a):not(#b) .brand-mini-card:not(.with-cover) .bmc-stats>div:nth-child(3) dt .menu-icon,:root:not(#a):not(#b) .brand-cover-card:not(.with-cover) .brand-cover-stats>div:nth-child(3) dt .menu-icon{color:#16a34a}
+:root:not(#a):not(#b) .brand-mini-card:not(.with-cover) .bmc-stats>div:nth-child(4) dt .menu-icon,:root:not(#a):not(#b) .brand-cover-card:not(.with-cover) .brand-cover-stats>div:nth-child(4) dt .menu-icon{color:#ef4444}
+:root:not(#a):not(#b) .brand-mini-card:not(.with-cover) .bmc-progress{background:var(--raised)}
+:root:not(#a):not(#b) .brand-mini-card:not(.with-cover) .bmc-progress i{background:var(--accent)}
+:root:not(#a):not(#b) .brand-mini-card:not(.with-cover) .bmc-next{background:var(--raised)}
+:root:not(#a):not(#b) .brand-mini-card:not(.with-cover) .bmc-next span{color:var(--muted)}
+:root:not(#a):not(#b) .brand-mini-card:not(.with-cover) :is(.bmc-next .text-btn,.bmc-next strong,.bmc-next time){color:var(--ink)}
+:root:not(#a):not(#b) .brand-mini-card:not(.with-cover) .bmc-next time{background:var(--surface)}
+:root:not(#a):not(#b) .brand-mini-card:not(.with-cover) .brand-overview-open{background:var(--ink);color:var(--surface)}
+:root:not(#a):not(#b) .brand-mini-card:not(.with-cover) .brand-overview-open:hover{background:var(--ink);opacity:.88}
+:root:not(#a):not(#b) .brand-mini-card:not(.with-cover) .brand-overview-open .round-go{background:var(--surface);color:var(--ink)}
+:root:not(#a):not(#b) .brand-cover-card:not(.with-cover) :is(.brand-cover-actions .btn,.brand-back,.brand-name-edit,.brand-cover-month){background:var(--raised);border:1px solid var(--line);color:var(--ink)}
+:root:not(#a):not(#b) .brand-cover.brand-cover-card:not(.with-cover){min-height:0}
