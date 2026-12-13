@@ -3657,3 +3657,71 @@ dialog:has(.connection-status){width:min(640px,94vw);max-width:min(640px,94vw)}
 /* Fondo neón con "Tonos neón" apagado: tarjetas y botones con letra legible */
 :root:not(#a):not(#b) .person-card-actions .round-go{color:var(--person-on,#0c0c0d)}
 :root.bg-neon:not(.neon):not(#a):not(#b) .content .btn:not(.primary,.brand-overview-open){--ink:var(--theme-ink);--muted:var(--theme-muted);color:var(--theme-ink)}
+
+/* ===== Celular: menú «Más» ordenado en cuadrícula ===== */
+@media(max-width:700px){
+  :root.dock-nav:not(#a):not(#b) .sidebar.open{
+    --ink:var(--theme-ink);--muted:var(--theme-muted);background:var(--surface);color:var(--ink);border:1px solid var(--line)
+  }
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .sidebar-body{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-content:start;padding:6px 14px 16px;overscroll-behavior:contain
+  }
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .sidebar-body>*{grid-column:1/-1;margin:0;order:9}
+  /* Perfil compacto */
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .menu-profile-card{order:1;padding:14px;gap:2px;border-radius:20px;background:var(--raised);border-color:transparent}
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .mpc-top{gap:12px;margin-bottom:6px}
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .mpc-photo{width:52px;height:52px;font-size:19px}
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .mpc-stats dd{font-size:17px}
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .mpc-name{font-size:15.5px}
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .mpc-progress{margin-top:8px}
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .mpc-actions{margin-top:10px}
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .mpc-actions .btn{min-height:38px}
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .mpc-actions .menu-profile-edit{background:var(--surface);border:1px solid var(--line);color:var(--ink)}
+  /* Buscar */
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .search{order:2;min-height:46px;margin:2px 0;border-radius:14px;background:var(--raised);border:0;color:var(--muted)}
+  /* Títulos de sección */
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .section-label{order:3;margin:10px 4px 0;color:var(--muted);font-size:10.5px}
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .section-label.page-label{order:6;min-height:22px}
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .section-label.sheet-only{order:8}
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .mpc-progress i{background:var(--surface)}
+  /* Secciones principales como mosaicos */
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .sidebar-brands{display:contents}
+  :root.dock-nav:not(#a):not(#b) .sidebar.open :is(.sidebar-body>.nav:not(.sheet-only,[data-action=logout],[data-action=new-page]),.sidebar-brands-head){
+    order:4;grid-column:auto;position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:10px;
+    min-height:84px;padding:12px;border:0;border-radius:18px;background:var(--raised);color:var(--ink);font-size:13.5px;font-weight:700;box-shadow:none
+  }
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .sidebar-body>.nav:not(.sheet-only,[data-action=logout],[data-action=new-page],.page-label~.nav) .menu-icon,:root.dock-nav:not(#a):not(#b) .sidebar.open .sidebar-brands-head>.nav .menu-icon{
+    width:34px;height:34px;padding:8px;box-sizing:border-box;border-radius:11px;background:var(--surface)
+  }
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .sidebar-body>.nav:not(.sheet-only,[data-action=logout],[data-action=new-page]).active,
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .sidebar-brands-head:has(>.nav.active){background:var(--accent);color:var(--on-accent)}
+  :root.dock-nav:not(#a):not(#b) .sidebar.open :is(.sidebar-body>.nav.active,.sidebar-brands-head>.nav.active) .menu-icon{background:#fff!important;color:#0c0c0d!important}
+  /* Mosaico de Marcas: + y flecha en las esquinas */
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .sidebar-brands-head>.nav{position:absolute;inset:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;
+    min-height:0;padding:12px;margin:0;border-radius:inherit;background:transparent;color:inherit;font:inherit;box-shadow:none}
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .sidebar-brands-head :is(.sidebar-brand-control,.sidebar-brands-toggle){
+    position:absolute;z-index:1;right:6px;min-width:32px;min-height:32px;width:32px;height:32px;padding:0;display:grid;place-items:center;border-radius:10px;color:inherit;background:transparent
+  }
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .sidebar-brands-head .sidebar-brand-control{top:6px}
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .sidebar-brands-head .sidebar-brands-toggle{bottom:6px}
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .sidebar-brands-head .sidebar-brands-toggle .menu-icon svg{transform:rotate(90deg)}
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .sidebar-brands-head .sidebar-brands-toggle[aria-expanded=true] .menu-icon svg{transform:rotate(-90deg)}
+  /* Lista de marcas debajo de los mosaicos */
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .sidebar-brand-list{order:5;grid-column:1/-1;margin:0;padding:6px;border-radius:18px;background:var(--raised)}
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .sidebar-brand-list[hidden]{display:none}
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .sidebar-brand-list :is(.sidebar-brand-row,.sidebar-brand-heading){background:transparent;color:var(--ink);border-radius:12px;min-height:42px}
+  /* Páginas y ajustes como filas */
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .sidebar-body>.nav:is(.sheet-only,[data-action=logout],[data-action=new-page]),
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .sidebar-body>.page-label~.nav:not(.sheet-only,[data-action=logout]){
+    order:7;grid-column:1/-1;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;min-height:48px;padding:0 14px;
+    border:0;border-radius:14px;background:var(--raised);color:var(--ink);font-size:14.5px;font-weight:650
+  }
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .sidebar-body>.page-label~.nav .menu-icon{width:20px;height:20px;padding:0;background:none}
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .sidebar-body>.nav.sheet-only{order:9}
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .sidebar-body>.nav[data-action=logout]{order:10;margin-top:6px;background:transparent;border:1px solid var(--line);color:#f87171;justify-content:center}
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .sidebar-body>.page-label~.nav.active{background:var(--accent);color:var(--on-accent)}
+}
+@media(max-width:700px){
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .page-label>.icon-btn{display:none}
+  :root.dock-nav:not(#a):not(#b) .sidebar.open .sidebar-brand-list .sidebar-brand-name{flex:1;min-width:0;justify-content:flex-start;font-weight:700}
+}
