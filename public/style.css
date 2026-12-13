@@ -3563,3 +3563,93 @@ dialog:has(.connection-status){width:min(640px,94vw);max-width:min(640px,94vw)}
   :root:not(#a):not(#b) .home-v3 .fx-card,:root:not(#a):not(#b) .section-kpi{content-visibility:auto;contain-intrinsic-size:auto 260px}
 }
 .mpc-actions .btn{gap:8px}.mpc-actions .menu-icon::before{display:none}
+
+/* ===== Tarjetas de la sección Marcas: mismo estilo que la portada de la marca ===== */
+:root:not(#a):not(#b) .brand-overview-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:18px}
+:root:not(#a):not(#b) .brand-mini-card{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:22px 18px 18px;min-height:0;border:0;border-radius:28px;color:#fff;
+  background:radial-gradient(130% 90% at 50% 112%,#0b0b12 30%,transparent 68%),linear-gradient(125deg,color-mix(in srgb,var(--accent) 35%,#ff3d5a) 0%,#7b2ff7 52%,#1f5bff 100%);box-shadow:0 14px 34px #0003}
+:root:not(#a):not(#b) .brand-mini-card.unassigned{background:radial-gradient(130% 90% at 50% 112%,#0b0b12 30%,transparent 68%),linear-gradient(125deg,#4b5563,#1f2937)}
+:root:not(#a):not(#b) .brand-mini-card::before,:root:not(#a):not(#b) .brand-mini-card::after{display:none}
+:root:not(#a):not(#b) .bmc-bg{position:absolute;inset:0;z-index:-1;overflow:hidden}
+:root:not(#a):not(#b) .bmc-bg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+:root:not(#a):not(#b) .brand-mini-card.with-cover .bmc-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0006 0%,#000a 45%,#000e 100%)}
+:root:not(#a):not(#b) .bmc-health{position:absolute;top:14px;right:14px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:800;background:#ffffff24;border:1px solid #ffffff38;color:#fff}
+:root:not(#a):not(#b) .bmc-health.late{background:#ef4444d9;border-color:transparent}
+:root:not(#a):not(#b) .bmc-health.done{background:#22c55ed9;border-color:transparent;color:#05250f}
+:root:not(#a):not(#b) .bmc-portrait{width:84px;height:84px;margin:8px 0 8px;border-radius:50%;overflow:hidden;display:grid;place-items:center;border:3px solid #ffffffd9;background:#ffffff26;color:#fff;font:800 26px Manrope,system-ui,sans-serif;box-shadow:0 8px 22px #0005}
+:root:not(#a):not(#b) .bmc-portrait img{width:100%;height:100%;object-fit:cover}
+:root:not(#a):not(#b) .bmc-name{margin:0;color:#fff;font-size:22px;line-height:1.15;overflow-wrap:anywhere}
+:root:not(#a):not(#b) .bmc-sub{margin:0 0 10px;color:#ffffffbf;font-size:13px}
+:root:not(#a):not(#b) .bmc-stats{align-self:stretch;display:grid;grid-template-columns:repeat(4,1fr);margin:0;padding:6px;border-radius:18px;background:#ffffff17;border:1px solid #ffffff2e}
+:root:not(#a):not(#b) .bmc-stats>div{display:grid;gap:3px;padding:6px 2px;justify-items:center}
+:root:not(#a):not(#b) .bmc-stats>div+div{border-left:1px solid #ffffff22}
+:root:not(#a):not(#b) .bmc-stats dt{display:flex;align-items:center;gap:4px;color:#ffffffb8;font-size:10.5px;font-weight:700}
+:root:not(#a):not(#b) .bmc-stats dt .menu-icon{width:12px;height:12px;color:#ffd166}
+:root:not(#a):not(#b) .bmc-stats dt .menu-icon::before{display:none}
+:root:not(#a):not(#b) .bmc-stats>div:nth-child(2) dt .menu-icon{color:#7dd3fc}
+:root:not(#a):not(#b) .bmc-stats>div:nth-child(3) dt .menu-icon{color:#86efac}
+:root:not(#a):not(#b) .bmc-stats>div:nth-child(4) dt .menu-icon{color:#fca5a5}
+:root:not(#a):not(#b) .bmc-stats dd{margin:0;color:#fff;font-size:20px;font-weight:800;line-height:1}
+:root:not(#a):not(#b) .bmc-progress{align-self:stretch;height:6px;margin:12px 4px 4px;border-radius:9px;background:#ffffff26;overflow:hidden}
+:root:not(#a):not(#b) .bmc-progress i{display:block;height:100%;width:var(--p);border-radius:inherit;background:#fff}
+:root:not(#a):not(#b) .bmc-next{align-self:stretch;display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 10px;margin-top:8px;padding:10px 12px;border-radius:14px;background:#00000038;text-align:left}
+:root:not(#a):not(#b) .bmc-next span{grid-column:1/-1;color:#ffffffa6;font-size:11px;font-weight:700}
+:root:not(#a):not(#b) .bmc-next .text-btn,:root:not(#a):not(#b) .bmc-next strong{color:#fff;font-weight:800;font-size:13.5px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0;min-height:0}
+:root:not(#a):not(#b) .bmc-next time{color:#fff;font-weight:800;font-size:12px;padding:3px 9px;border-radius:999px;background:#ffffff26}
+:root:not(#a):not(#b) .bmc-empty{margin:6px 0;color:#ffffffbf;font-size:13px}
+:root:not(#a):not(#b) .brand-mini-card .brand-overview-open{align-self:stretch;margin-top:14px;min-height:46px;display:flex;align-items:center;justify-content:center;gap:10px;border:0;border-radius:999px;background:#fff;color:#111;font-weight:800;font-size:14px;box-shadow:none}
+:root:not(#a):not(#b) .brand-mini-card .brand-overview-open:hover{background:#f1f1f1}
+:root:not(#a):not(#b) .brand-mini-card .brand-overview-open .round-go{width:26px;height:26px;background:#111;color:#fff;border:0}
+:root.bg-neon:not(#a):not(#b) .brand-mini-card{--ink:#fff;--muted:#ffffffbf}
+:root:not(#a):not(#b) :is(.brand-cover-card,.brand-mini-card).with-cover{background:#0d0d10}
+
+/* ===== Robot: una sola pieza (sin cortes) y movimientos suaves ===== */
+:root:not(#a):not(#b) .assistant-figure .assistant-head,:root:not(#a):not(#b) .assistant-figure .assistant-hand{display:none!important}
+:root:not(#a):not(#b) .assistant-figure .assistant-body{clip-path:none!important;translate:none!important;rotate:none!important;animation:none!important}
+:root:not(#a):not(#b) .assistant-pose{transform-origin:50% 92%;will-change:transform;backface-visibility:hidden;
+  rotate:calc(var(--look-x) * 3deg + var(--lean) * 3deg);translate:calc(var(--look-x) * 1.5%) calc(var(--look-y) * 1%);
+  transition:rotate .9s cubic-bezier(.22,1,.36,1),translate .9s cubic-bezier(.22,1,.36,1),scale .5s cubic-bezier(.22,1,.36,1)}
+:root:not(#a):not(#b) .assistant-layer{image-rendering:auto;filter:drop-shadow(0 6px 10px #0003)}
+:root:not(#a):not(#b) [data-motion="idle"] .assistant-pose{animation:bot-idle 6s cubic-bezier(.45,0,.55,1) infinite}
+:root:not(#a):not(#b) :is([data-motion="greet"],[data-motion="goodbye"]) .assistant-pose{animation:bot-hello 1.2s cubic-bezier(.45,0,.55,1) both}
+:root:not(#a):not(#b) [data-motion="listen"] .assistant-pose{animation:bot-tilt .9s cubic-bezier(.45,0,.55,1) both}
+:root:not(#a):not(#b) [data-motion="thinking"] .assistant-pose{animation:bot-think 2.8s cubic-bezier(.45,0,.55,1) infinite}
+:root:not(#a):not(#b) [data-motion="reply"] .assistant-pose{animation:bot-nod .9s cubic-bezier(.45,0,.55,1) both}
+:root:not(#a):not(#b) [data-motion="look"] .assistant-pose{animation:bot-look 1.6s cubic-bezier(.45,0,.55,1) both}
+:root:not(#a):not(#b) [data-motion="alert"] .assistant-pose{animation:bot-alert 1s cubic-bezier(.45,0,.55,1) both}
+:root:not(#a):not(#b) [data-motion="sleep"] .assistant-pose{animation:bot-doze 4s cubic-bezier(.45,0,.55,1) infinite}
+:root:not(#a):not(#b) [data-motion="celebrate"] .assistant-pose{animation:bot-jump 1s cubic-bezier(.34,1.2,.64,1) both}
+:root:not(#a):not(#b) [data-motion="hop"] .assistant-pose{animation:bot-jump .8s cubic-bezier(.34,1.2,.64,1) both}
+:root:not(#a):not(#b) [data-motion="dance"] .assistant-pose{animation:bot-dance 1.6s cubic-bezier(.45,0,.55,1) both}
+:root:not(#a):not(#b) [data-motion="love"] .assistant-pose{animation:bot-love 1.4s cubic-bezier(.45,0,.55,1) both}
+:root:not(#a):not(#b) [data-motion="wake"] .assistant-pose{animation:bot-wake 1s cubic-bezier(.34,1.2,.64,1) both}
+@keyframes bot-idle{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-2%) rotate(-1deg)}50%{transform:translateY(-3.2%) rotate(0)}75%{transform:translateY(-1.6%) rotate(1deg)}}
+@keyframes bot-hello{0%,100%{transform:none}20%{transform:translateY(-3%) rotate(-6deg)}45%{transform:translateY(-4%) rotate(5deg)}70%{transform:translateY(-2%) rotate(-3deg)}88%{transform:rotate(1deg)}}
+@keyframes bot-tilt{0%,100%{transform:none}40%,65%{transform:rotate(5deg) translateY(-1%)}}
+@keyframes bot-think{0%,100%{transform:rotate(-2.5deg)}50%{transform:rotate(3deg) translateY(-1.5%)}}
+@keyframes bot-nod{0%,100%{transform:none}30%{transform:translateY(2%) scale(1.01,.99)}60%{transform:translateY(-1.5%)}}
+@keyframes bot-look{0%,100%{transform:none}25%,40%{transform:translateX(-3%) rotate(-5deg)}60%,78%{transform:translateX(3%) rotate(5deg)}}
+@keyframes bot-alert{0%,100%{transform:none}15%{transform:translateY(-4%) scale(1.03)}35%{transform:rotate(-4deg)}55%{transform:rotate(4deg)}75%{transform:rotate(-2deg)}}
+@keyframes bot-doze{0%,100%{transform:rotate(-4deg) translateY(1%) scale(1,.99)}50%{transform:rotate(-5deg) translateY(1.6%) scale(1.01,.98)}}
+@keyframes bot-jump{0%{transform:none}18%{transform:scale(1.05,.94)}45%{transform:translateY(-12%) scale(.97,1.04) rotate(-3deg)}70%{transform:translateY(0) scale(1.04,.96)}85%{transform:translateY(-2%)}100%{transform:none}}
+@keyframes bot-dance{0%,100%{transform:none}20%{transform:translateX(-4%) rotate(-6deg)}40%{transform:translateY(-4%)}60%{transform:translateX(4%) rotate(6deg)}80%{transform:translateY(-2%)}}
+@keyframes bot-love{0%,100%{transform:none}35%{transform:scale(1.06) translateY(-2%)}60%{transform:scale(.98)}}
+@keyframes bot-wake{0%{transform:translateY(2%) rotate(4deg)}45%{transform:translateY(-8%) scale(1.03)}75%{transform:translateY(0) scale(1.01,.98)}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){:root:not(#a):not(#b) .assistant-pose{animation:none!important;transition:none!important}}
+
+/* ===== Espacios más ordenados entre botones y textos ===== */
+:root:not(#a):not(#b) .btn{gap:8px}
+:root:not(#a):not(#b) .btn>.menu-icon{flex:none}
+:root:not(#a):not(#b) .intro{gap:16px 20px;margin-bottom:22px}
+:root:not(#a):not(#b) .intro h1{margin:0 0 6px}
+:root:not(#a):not(#b) .intro p{margin:0;line-height:1.45}
+:root:not(#a):not(#b) :is(.intro-actions,.brand-overview-actions,.brand-toolbar-main,.brand-toolbar,.assistant-home-actions,.access-actions,.timeline-actions,.cal-toolbar){gap:10px}
+:root:not(#a):not(#b) :is(.section-kpis,.home-fx){margin-bottom:22px}
+:root:not(#a):not(#b) .brand-board-head{margin:6px 0 14px}
+:root:not(#a):not(#b) .brand-board-head h2{margin:0 0 4px}
+:root:not(#a):not(#b) dialog footer{gap:10px}
+:root:not(#a):not(#b) .workspace-form-body{gap:16px}
+@media(max-width:700px){
+  :root:not(#a):not(#b) .intro{margin-bottom:16px}
+  :root:not(#a):not(#b) :is(.section-kpis,.home-fx){margin-bottom:16px}
+}

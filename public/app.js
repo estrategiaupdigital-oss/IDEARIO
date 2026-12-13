@@ -2279,31 +2279,23 @@ function renderBrandOverview(key, name, today) {
   const cover = workspaceImage(profile?.cover)
   const [tone, health] = !tasks.length ? ['neutral','Sin tareas']
     : counts.late ? ['late','Con retraso'] : open.length ? ['doing','Activa'] : ['done','Completada']
-  return `<article class="brand-overview-card">
-    <div class="brand-overview-cover${key ? '' : ' unassigned'}" aria-hidden="true">
-      ${cover ? `<img class="brand-overview-cover-image" src="${esc(cover)}" alt="">` : ''}
-      <div class="brand-overview-portrait">${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(name))}</div>
-    </div>
-    <div class="brand-overview-body">
-    <header class="brand-overview-head">
-      <div class="brand-overview-name"><h2>${esc(name)}</h2><p>${tasks.length} ${tasks.length === 1 ? 'tarea' : 'tareas'} en total</p></div>
-      <span class="brand-overview-health ${tone}">${health}</span>
-    </header>
-    ${tasks.length ? `<div class="brand-overview-progress">
-      <div><span>Avance</span><strong>${percent}%</strong></div>
-      <progress value="${counts.done}" max="${tasks.length}" aria-label="Avance de ${esc(name)}"></progress>
-    </div>
-    <dl class="brand-overview-metrics">
-      ${metrics.map(([status,label]) => `<div class="brand-overview-metric ${status}${counts[status] ? '' : ' is-zero'}"><dt>${label}</dt><dd>${counts[status]}</dd></div>`).join('')}
+  const coverStyle = cover ? brandCoverStyle(profile?.coverFrame) : ''
+  return `<article class="brand-overview-card brand-mini-card${cover ? ' with-cover' : ''}${key ? '' : ' unassigned'}">
+    <div class="bmc-bg" aria-hidden="true">${cover ? `<img src="${esc(cover)}" style="${coverStyle}" alt="">` : ''}</div>
+    <span class="bmc-health ${tone}">${health}</span>
+    <div class="bmc-portrait" aria-hidden="true">${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(name))}</div>
+    <h2 class="bmc-name">${esc(name)}</h2>
+    <p class="bmc-sub">${tasks.length} ${tasks.length === 1 ? 'tarea' : 'tareas'} en total${undated ? ` · ${undated} sin fecha` : ''}</p>
+    ${tasks.length ? `<dl class="bmc-stats">
+      <div><dt>${menuIcon('page')}Tareas</dt><dd>${tasks.length}</dd></div>
+      <div><dt>${menuIcon('timeline')}Abiertas</dt><dd>${open.length}</dd></div>
+      <div><dt>${menuIcon('check')}Avance</dt><dd>${percent}%</dd></div>
+      <div><dt>${menuIcon('clock')}Vencidas</dt><dd>${counts.late}</dd></div>
     </dl>
-    <div class="brand-overview-next">
-      <div><span>Próxima entrega</span>${upcoming ? `<button class="text-btn" data-action="edit-task" data-id="${esc(upcoming.id)}">${esc(upcoming.title)}</button>` : '<strong>Sin entregas programadas</strong>'}</div>
-      ${upcoming ? `<time datetime="${esc(upcoming.due)}">${upcoming.due === today ? 'Hoy' : dateLabel(upcoming.due)}</time>` : ''}
-    </div>
-    ${undated ? `<p class="brand-overview-undated">${undated} ${undated === 1 ? 'tarea abierta sin fecha de entrega' : 'tareas abiertas sin fecha de entrega'}</p>` : ''}`
-    : '<p class="brand-overview-empty">El avance aparecerá cuando haya tareas en este tablero.</p>'}
+    <div class="bmc-progress" aria-hidden="true"><i style="--p:${percent}%"></i></div>
+    <div class="bmc-next"><span>Próxima entrega</span>${upcoming ? `<button class="text-btn" data-action="edit-task" data-id="${esc(upcoming.id)}">${esc(upcoming.title)}</button><time datetime="${esc(upcoming.due)}">${upcoming.due === today ? 'Hoy' : dateLabel(upcoming.due)}</time>` : '<strong>Sin entregas programadas</strong>'}</div>`
+    : '<p class="bmc-empty">El avance aparecerá cuando haya tareas en este tablero.</p>'}
     <button class="btn brand-overview-open" data-action="open-brand" data-id="${esc(brandRoute(key))}"><span>Abrir tablero</span><span class="round-go" aria-hidden="true">↗</span><span class="sr-only"> de ${esc(name)}</span></button>
-    </div>
   </article>`
 }
 
