@@ -21,6 +21,14 @@ function renderWithMotion(selector, x = 0) {
   animateEntrance(app.querySelector(selector),{ x,y:x ? 0 : 5,scale:1,opacity:.73,duration:220 })
 }
 const desktopView = new URLSearchParams(location.search).get('vista') === 'escritorio'
+// Celulares (app de Android, iPhone o cualquier navegador): navegación de app normal,
+// con dock inferior y menú «Más» que sube desde abajo. En tablet y PC se mantiene la barra lateral.
+const androidApp = Boolean(window.IdearioAndroid) && !desktopView
+const dockNav = !desktopView
+if (dockNav) document.documentElement.classList.add('dock-nav')
+// PC y tablet: pestañas arriba; el menú completo (marcas por mes, páginas) se abre como cajón.
+document.documentElement.classList.add('tabs-nav')
+if (androidApp) document.documentElement.classList.add('android-app')
 if (desktopView) {
   document.documentElement.classList.add('desktop-view')
   document.querySelector('meta[name="viewport"]').content = 'width=1280, viewport-fit=cover'
@@ -35,6 +43,23 @@ if (desktopView) {
 const paletteSlots = ['gold','sky','green','red','cyan','pink','purple','orchid','cream','neutral-100']
 const shadeNames = ['Muy claro','Claro suave','Claro','Medio claro','Medio','Medio oscuro','Oscuro','Oscuro profundo','Muy oscuro']
 const rgb = hex => [1,3,5].map(start => parseInt(hex.slice(start,start+2),16))
+// Tonos neón: los mismos colores de la paleta, llevados a su versión fluorescente (más saturada y luminosa).
+const neonBrand = { '#FFC800':'#FFE81A','#86D2DB':'#4FE3FF','#3FF18B':'#2BFF7A','#FF240E':'#FF2D3D','#00E8FC':'#00F6FF',
+  '#FF3E96':'#FF2FB4','#752A9E':'#B23BFF','#D890D3':'#F35CFF','#FFEDE6':'#FFF4EE' }
+function neonColor(color) {
+  const hex = '#' + color.map(value => value.toString(16).padStart(2,'0')).join('').toUpperCase()
+  if (neonBrand[hex]) return rgb(neonBrand[hex])
+  const [r,g,b] = color.map(value => value / 255)
+  const max = Math.max(r,g,b), min = Math.min(r,g,b), light = (max + min) / 2, delta = max - min
+  if (delta < .12 || light > .9 || light < .08) return color
+  const sat = delta / (1 - Math.abs(2 * light - 1))
+  let hue = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4
+  hue = (hue * 60 + 360) % 360
+  const s2 = Math.min(1,Math.max(sat,.96)), l2 = Math.min(.62,Math.max(light,.52))
+  const c = (1 - Math.abs(2 * l2 - 1)) * s2, x = c * (1 - Math.abs((hue / 60) % 2 - 1)), m = l2 - c / 2
+  const [r2,g2,b2] = hue < 60 ? [c,x,0] : hue < 120 ? [x,c,0] : hue < 180 ? [0,c,x] : hue < 240 ? [0,x,c] : hue < 300 ? [x,0,c] : [c,0,x]
+  return [r2,g2,b2].map(value => Math.round((value + m) * 255))
+}
 const mixColor = (color,target,amount) => color.map(value => Math.round(value + (target - value) * amount))
 const tintHex = (hex,amount) => '#' + mixColor(rgb(hex),255,amount)
   .map(value => value.toString(16).padStart(2,'0')).join('').toUpperCase()
@@ -138,7 +163,7 @@ const normalizedAccent = () => {
   return index < 0 ? appearance.accent : paletteSlots[index % appearancePalettes[appearance.palette].colors.length]
 }
 const appearanceModes = { light:'Claro', dark:'Oscuro negro', system:'Sistema' }
-const appearance = { mode:'dark', palette:'nexo', accent:'section', customColor:'#7C5CFC' }
+const appearance = { mode:'dark', palette:'nexo', accent:'section', customColor:'#7C5CFC', neon:true, backdrop:'graphite' }
 const hexColor = value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)
 const idearioLetters = [
   ['i-cap','gold'],['d','purple'],['e','sky'],['a','orchid'],['r','red'],['i','green'],['o','cyan']
@@ -175,6 +200,8 @@ try {
   if (Object.hasOwn(appearancePalettes,palette)) appearance.palette = palette
   if (paletteSlots.includes(saved?.accent) || saved?.accent === 'custom') appearance.accent = saved.accent
   if (hexColor(saved?.customColor)) appearance.customColor = saved.customColor
+  if (saved?.neon === false) appearance.neon = false
+  if (['neon','white'].includes(saved?.backdrop)) appearance.backdrop = saved.backdrop
   appearance.accent = normalizedAccent()
 } catch {
   // Appearance remains usable when storage is unavailable.
@@ -221,20 +248,25 @@ function saveAppearance() {
 
 function applyAppearance(view = location.hash.slice(1)) {
   const root = document.documentElement
-  const dark = appearance.mode === 'dark' || (appearance.mode === 'system' && systemTheme.matches)
+  // El fondo blanco usa siempre los colores claros.
+  const dark = appearance.backdrop !== 'white' && (appearance.mode === 'dark' || (appearance.mode === 'system' && systemTheme.matches))
   const palette = appearancePalettes[appearance.palette]
   const slot = sectionColors[appearanceSection(view)] || 'gold'
   const defaultIndex = palette.baseIndex ?? (palette.group === 'scales' ? palette.colors.length - 1 : paletteSlots.indexOf(slot))
   const accentIndex = appearance.accent === 'section' ? defaultIndex : paletteSlots.indexOf(appearance.accent)
-  const accent = appearance.accent === 'custom' ? rgb(appearance.customColor) : rgb(paletteColor(palette,accentIndex))
+  const glow = color => appearance.neon ? neonColor(color) : color
+  const accent = appearance.accent === 'custom' ? rgb(appearance.customColor) : glow(rgb(paletteColor(palette,accentIndex)))
+  root.classList.toggle('neon',appearance.neon)
+  root.classList.toggle('bg-neon',appearance.backdrop === 'neon')
+  root.classList.toggle('bg-white',appearance.backdrop === 'white')
   root.dataset.theme = dark ? 'dark' : 'light'
   root.style.setProperty('--accent',`rgb(${accent.join(' ')})`)
   root.style.setProperty('--on-accent',onColor(accent))
   root.style.setProperty('--accent-ink',readableAccent(accent,dark))
-  const paletteKey = `${appearance.palette}/${dark}`
+  const paletteKey = `${appearance.palette}/${dark}/${appearance.neon}`
   if (lastPalette !== paletteKey) {
     for (const [i,name] of paletteSlots.entries()) {
-      const color = rgb(paletteColor(palette,i))
+      const color = glow(rgb(paletteColor(palette,i)))
       root.style.setProperty('--palette-' + name,`rgb(${color.join(' ')})`)
       root.style.setProperty('--palette-' + name + '-ink',readableAccent(color,dark))
       root.style.setProperty('--on-palette-' + name,onColor(color))
@@ -244,13 +276,13 @@ function applyAppearance(view = location.hash.slice(1)) {
       const paletteIndex = timelineIndexes ? timelineIndexes[index] : paletteSlots.indexOf(name)
       const color = paletteIndex === null
         ? mixColor(rgb(palette.colors[0]),128,.72)
-        : rgb(palette.colors[paletteIndex])
+        : glow(rgb(palette.colors[paletteIndex]))
       root.style.setProperty('--timeline-' + stage,`rgb(${color.join(' ')})`)
       root.style.setProperty('--timeline-' + stage + '-ink',readableAccent(color,dark))
     }
     lastPalette = paletteKey
   }
-  document.querySelector('meta[name="theme-color"]').content = dark ? '#000000' : '#f0f1ec'
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#08080a' : '#f3f4ef'
 }
 
 function editAppearance() {
@@ -274,6 +306,9 @@ function editAppearance() {
           <span>${appearanceModes[mode]}</span>
         </button>`).join('')}
       </div>
+    </fieldset>
+    <fieldset class="appearance-display appearance-backdrop"><legend>Fondo</legend>
+      <div class="appearance-backdrops">${choices('backdrop',{ graphite:'Según el modo', white:'Blanco', neon:'Neón de la sección' })}</div>
     </fieldset>
     <section class="appearance-settings" aria-labelledby="appearance-colors-heading">
       <h3 id="appearance-colors-heading">Colores</h3>
@@ -303,6 +338,9 @@ function editAppearance() {
             </div>
           </div>
         </details>
+        <button type="button" class="appearance-setting-link appearance-neon" data-neon-toggle aria-pressed="${appearance.neon}">
+          ${menuIcon('palette')}<span>Tonos neón</span><span class="appearance-switch" aria-hidden="true"><i></i></span>
+        </button>
         <button type="button" class="appearance-setting-link" data-action="edit-task-colors">
           ${menuIcon('label')}<span>Colores de etiquetas</span>${menuIcon('chevron')}
         </button>
@@ -378,7 +416,7 @@ function editAppearance() {
   }
   swatches.onclick = selectAccent
   modal.querySelector('.appearance-custom').onclick = selectAccent
-  for (const key of ['mode','palette']) {
+  for (const key of ['mode','palette','backdrop']) {
     const buttons = modal.querySelectorAll(`[data-theme-${key}]`)
     buttons.forEach(button => {
       button.onclick = () => {
@@ -394,6 +432,11 @@ function editAppearance() {
     if (palette !== appearance.palette) animateIdearioLogo(previousColors)
   }, { once:true })
   modal.querySelector('[data-appearance-done]').onclick = () => modal.close()
+  modal.querySelector('[data-neon-toggle]').onclick = event => {
+    appearance.neon = !appearance.neon
+    event.currentTarget.setAttribute('aria-pressed',String(appearance.neon))
+    saveAppearance()
+  }
 }
 
 applyAppearance()
@@ -440,7 +483,7 @@ try {
 function syncSidebar() {
   // En el celular la barra lateral queda como una franja de iconos; al abrir el menú se muestra completa.
   const phone = !desktopView && mobileLayout.matches
-  const compact = phone ? !mobileMenu : sidebarCollapsed
+  const compact = phone ? !mobileMenu && !dockNav : false
   document.documentElement.classList.toggle('sidebar-compact',compact)
   const toggle = app.querySelector('[data-action="sidebar-toggle"]')
   if (toggle) {
@@ -475,6 +518,7 @@ function raiseToaster() {
 function startToastTimer(item) {
   clearTimeout(toastTimers.get(item))
   if (toastPaused) return
+  if (!Number.isFinite(Number(item.dataset.duration))) return
   toastTimers.set(item,setTimeout(() => dismissToast(item),Number(item.dataset.duration)))
 }
 
@@ -514,7 +558,7 @@ function notify(message, type = toastType(String(message)), options = {}) {
     <button class="toast-close" type="button" aria-label="Cerrar aviso">${menuIcon('close')}</button>`
   if (options.action) {
     item.classList.add('has-action')
-    item.dataset.duration = 8000
+    item.dataset.duration = options.duration ?? 8000
     item.querySelector('.toast-action').addEventListener('click',() => { dismissToast(item); options.action.run() })
   }
   item.addEventListener('animationend',event => { if (event.target === item && !item.classList.contains('leaving')) item.classList.add('shown') })
@@ -575,9 +619,21 @@ toast.addEventListener('pointerdown',event => {
   item.addEventListener('pointercancel',end)
 })
 
+// Versión nueva subida al servidor: se ofrece "Actualizar" una sola vez para no quedarse con archivos viejos.
+let appVersion = '', versionNoticeShown = false
+function checkVersion(response) {
+  const current = response.headers.get('X-Ideario-Version')
+  if (!current) return
+  if (!appVersion) appVersion = current
+  else if (current !== appVersion && !versionNoticeShown) {
+    versionNoticeShown = true
+    notify('Hay una versión nueva de Ideario App.','info',{ duration:Infinity,action:{ label:'Actualizar',run:() => location.reload() } })
+  }
+}
 async function refresh() {
   lastRefresh = Date.now()
   const response = await fetch('/api/workspace')
+  checkVersion(response)
   if (response.status === 403 && loginEnabled()) {
     location.assign('/')
     return
@@ -609,7 +665,10 @@ async function change(update) {
         state = await response.json()
         continue
       }
-      if (!response.ok) throw Error()
+      if (!response.ok) {
+        const reason = (await response.json().catch(() => ({}))).error
+        throw Object.assign(Error(reason || ''),{ spanish:Boolean(reason) })
+      }
       const doneBefore = state.tasks.filter(task => task.status === 'done').length
       const tasksBefore = state.tasks.length
       state = await response.json()
@@ -621,8 +680,9 @@ async function change(update) {
       return true
     }
     throw Error()
-  } catch {
-    notify('No se pudo guardar el cambio. Inténtalo de nuevo.')
+  } catch (error) {
+    notify(error.spanish ? error.message : 'No se pudo guardar el cambio. Revisa tu conexión e inténtalo de nuevo.','error')
+    render()
     return false
   } finally {
     saving = false
@@ -696,7 +756,7 @@ window.addEventListener('hashchange', () => {
 const findPage = (data = state) => nameBy(data.pages, route.startsWith('page/') ? route.slice(5) : '')
 const initials = name => name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()
 const avatar = (person, small = false) => person
-  ? `<span class="avatar ${esc(person.color)} ${small ? 'small' : ''}" title="${esc(person.name)}">${esc(initials(person.name))}</span>` : ''
+  ? `<span class="avatar ${esc(person.color)} ${small ? 'small' : ''} ${workspaceImage(person.photo) ? 'has-photo' : ''}" title="${esc(person.name)}">${workspaceImage(person.photo) ? `<img src="${esc(workspaceImage(person.photo))}" alt="">` : esc(initials(person.name))}</span>` : ''
 const iconShapes = {
   house:'<path d="m3 11 9-8 9 8M5.5 9v10a1 1 0 0 0 1 1H10v-5h4v5h3.5a1 1 0 0 0 1-1V9"/>',
   home:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
@@ -725,6 +785,7 @@ const iconShapes = {
   left:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="m13.5 8-4 4 4 4"/>',
   right:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="m10.5 8 4 4-4 4"/>',
   more:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 12h.1m3.9 0h.1m3.9 0h.1"/>',
+  chat:'<path d="M5 19V6.5A1.5 1.5 0 0 1 6.5 5h11A1.5 1.5 0 0 1 19 6.5v8a1.5 1.5 0 0 1-1.5 1.5H8zM8.5 9.5h7m-7 3h4.5"/>',
   bell:'<path d="M9.5 20a2.5 2.5 0 0 0 5 0m-9-3h13l-1.5-2.5V10a5 5 0 0 0-10 0v4.5z"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   progress:'<path d="M12 3a9 9 0 1 0 9 9h-9Z"/><path d="M16 3.9a9 9 0 0 1 4.1 4.1"/>',
@@ -774,11 +835,25 @@ function profileCard() {
   return `<button class="sidebar-profile-shortcut" data-action="edit-profile" type="button" aria-label="Editar perfil" title="Editar perfil">
     ${image ? `<img src="${esc(image)}" alt="">` : letters}
   </button>
-  <section class="menu-profile" aria-label="Mi perfil">
-    ${image ? `<img class="menu-profile-image" src="${esc(image)}" alt="">` : `<span class="menu-profile-initials" aria-hidden="true">${letters}</span>`}
-    <div class="menu-profile-meta">
-      <strong>${esc(name || 'Mi perfil')}</strong>${role ? `<small>${esc(role)}</small>` : ''}
-      <button class="btn menu-profile-edit" data-action="edit-profile" type="button" aria-label="Editar perfil">${menuIcon('edit')} Editar</button>
+  ${menuProfileCard(image,letters,name,role)}`
+}
+
+function menuProfileCard(image,letters,name,role) {
+  const stats = myStats()
+  return `<section class="menu-profile-card" aria-label="Mi perfil">
+    <div class="mpc-top">
+      <span class="mpc-photo">${image ? `<img src="${esc(image)}" alt="">` : letters}</span>
+      ${stats.person ? `<dl class="mpc-stats">
+        <div><dt>Abiertas</dt><dd>${stats.open}</dd></div>
+        <div><dt>Hechas</dt><dd>${stats.done}</dd></div>
+        <div><dt>Vencidas</dt><dd>${stats.late}</dd></div>
+      </dl>` : ''}
+    </div>
+    <strong class="mpc-name">${esc(name || 'Mi perfil')}</strong>${role ? `<small class="mpc-role">${esc(role)}</small>` : ''}
+    ${stats.person ? `<div class="mpc-progress"><span>Cómo vas</span><b>${stats.percent}%</b><i style="--p:${stats.percent}%"></i></div>` : ''}
+    <div class="mpc-actions">
+      <button class="btn menu-profile-edit" data-action="edit-profile" type="button">${menuIcon('edit')} Editar perfil</button>
+      ${stats.person && stats.open ? `<button class="btn primary" type="button" data-action="person-tasks" data-id="${esc(stats.person.id)}">Mis tareas</button>` : ''}
     </div>
   </section>`
 }
@@ -786,10 +861,26 @@ function profileCard() {
 function editProfile() {
   const person = myPerson()
   const { name,role,photo } = myProfile()
+  queueMicrotask(() => {
+    const input = modal.querySelector('[data-profile-photo]')
+    if (input) input.onchange = () => {
+      const file = input.files[0]
+      const box = modal.querySelector('.profile-photo-preview')
+      if (file && box) box.innerHTML = `<img src="${URL.createObjectURL(file)}" alt="">`
+    }
+  })
   const form = editForm('Editar perfil',
     field('Nombre','name',name,'required maxlength="80"') +
     field('Cargo','role',role,'maxlength="80"') +
-    '<label>Foto de perfil <input type="file" accept="image/*" data-profile-photo></label>' +
+    `<div class="profile-head">
+      <label class="profile-photo-pick" title="Cambiar foto de perfil">
+        <span class="profile-photo-preview">${workspaceImage(photo) ? `<img src="${esc(workspaceImage(photo))}" alt="">` : `<span>${esc(initials(name || 'Mi perfil'))}</span>`}</span>
+        <span class="profile-photo-badge" aria-hidden="true">${menuIcon('edit')}</span>
+        <input type="file" accept="image/*" data-profile-photo aria-label="Foto de perfil">
+      </label>
+      <div class="profile-head-text"><strong>${esc(name || 'Mi perfil')}</strong><small>${esc(role || 'Toca la foto para cambiarla')}</small>
+        ${myStats().person ? `<span class="profile-head-stats"><b>${myStats().open}</b> abiertas · <b>${myStats().done}</b> completadas · <b>${myStats().percent}%</b></span>` : ''}</div>
+    </div>` +
     (photo ? '<label class="check profile-remove-photo"><input name="removePhoto" type="checkbox" value="yes"> Quitar foto actual</label>' : '') +
     pushSettings() +
     '<p class="profile-message" role="status"></p>',
@@ -840,7 +931,35 @@ function editProfile() {
 }
 
 // Notificaciones push (app instalada desde Chrome/Safari/Edge).
-const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !window.IDEARIO_PREVIEW
+// App de Android propia (no navegador): avisos nativos a través de su puente con la página.
+const nativeApp = window.IdearioAndroid
+const nativePushState = () => { try { return nativeApp.pushState() } catch { return 'unavailable' } }
+function nativePush() {
+  return new Promise((resolve,reject) => {
+    const timer = setTimeout(() => reject(Error('timeout')),60000)
+    window.idearioNativePush = result => { clearTimeout(timer); resolve(result) }
+    nativeApp.requestPush()
+  })
+}
+async function registerNativePush() {
+  const result = await nativePush()
+  if (result.state !== 'granted' || !result.token) return result
+  await accessRequest('/api/push/native','POST',{ token:result.token })
+  return result
+}
+const pushSupported = () => nativeApp ? nativePushState() !== 'unavailable'
+  : 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !window.IDEARIO_PREVIEW
+// En un celular Android los avisos llegan solo por Ideario App: así al tocarlos se abre la app y no el navegador.
+const androidBrowser = () => !nativeApp && /Android/i.test(navigator.userAgent) && !window.IDEARIO_PREVIEW
+async function dropBrowserPush() {
+  try {
+    const registration = await navigator.serviceWorker?.getRegistration()
+    const subscription = await registration?.pushManager?.getSubscription()
+    if (!subscription) return
+    await accessRequest('/api/push/unsubscribe','POST',{ subscription:subscription.toJSON() }).catch(() => {})
+    await subscription.unsubscribe()
+  } catch {}
+}
 const appleDevice = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const installedApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
 
@@ -848,7 +967,7 @@ const installedApp = () => matchMedia('(display-mode: standalone)').matches || n
 let installPrompt = null
 const devicePlatform = () => appleDevice() ? 'ios' : /Android/i.test(navigator.userAgent) ? 'android'
   : /Mac/i.test(navigator.platform || navigator.userAgent) ? 'mac' : 'windows'
-const installOffered = () => !window.IDEARIO_PREVIEW && !installedApp()
+const installOffered = () => !window.IDEARIO_PREVIEW && !installedApp() && !nativeApp
 window.addEventListener('beforeinstallprompt',event => {
   event.preventDefault()
   installPrompt = event
@@ -868,8 +987,8 @@ const installSteps = {
 async function installApp() {
   const current = devicePlatform()
   const downloads = [
-    ['android','Android','/descargas/Ideario-App.apk','Descargar APK para Android','Abre el archivo descargado y toca <strong>Instalar</strong>. Si el teléfono lo pide, permite instalar apps de esta fuente.'],
-    ['windows','Windows','/descargas/Ideario-Windows.zip','Descargar instalador para Windows','Abre el ZIP descargado, abre <strong>Ideario-App-Setup.exe</strong>, pulsa <strong>Siguiente</strong>, pega la dirección del equipo y pulsa <strong>Instalar</strong>. Si Windows muestra un aviso azul, pulsa <strong>Más información → Ejecutar de todas formas</strong>.']
+    ['android','Android','/descargas/Ideario-App.apk','Descargar APK para Android','Abre el archivo descargado y toca <strong>Instalar</strong>. Si el teléfono lo pide, permite instalar apps de esta fuente. Es una app propia: abre sola el inicio con Google y los avisos llegan como <strong>Ideario App</strong>.'],
+    ['windows','Windows','/descargas/Ideario-Windows.zip','Descargar instalador para Windows','Abre el ZIP descargado y abre <strong>Ideario-App-Setup.exe</strong>. Al terminar se abre Edge: pulsa <strong>Instalar Ideario App</strong>. Si Windows muestra un aviso azul, pulsa <strong>Más información → Ejecutar de todas formas</strong>.']
   ].sort((a,b) => (b[0] === current) - (a[0] === current))
   const order = ['ios','mac',...['android','windows']].filter(key => key in installSteps)
   const guide = key => {
@@ -878,7 +997,7 @@ async function installApp() {
   }
   openDialog('Instalar Ideario App',`<div class="install-guide">
     <p>La app instalada queda <strong>conectada al equipo</strong>: los mismos datos, inicio con Google, cambios en vivo y notificaciones.</p>
-    <p class="install-address">Dirección del equipo (la pide la app la primera vez):<br><code>${esc(location.origin)}</code> <button class="btn" type="button" data-copy-address>Copiar</button></p>
+    <p class="install-address">Dirección del equipo:<br><code>${esc(location.origin)}</code> <button class="btn" type="button" data-copy-address>Copiar</button></p>
     ${downloads.map(([key,name,href,label,help]) => `<div class="install-download">
       <a class="btn ${key === current || !['android','windows'].includes(current) ? 'primary' : ''}" href="${href}" download>${menuIcon('down')}<span>${esc(label)}</span></a>
       <small>${help}</small>
@@ -938,6 +1057,47 @@ function setupPushSettings(form) {
   const test = section.querySelector('[data-push-test]')
   async function update() {
     enable.hidden = test.hidden = true
+    if (nativeApp) {
+      const current = nativePushState()
+      if (current === 'unavailable') { status.textContent = 'Esta versión de la app aún no tiene los avisos configurados.'; return }
+      if (current === 'denied') {
+        status.textContent = 'Las notificaciones de Ideario App están desactivadas en el teléfono.'
+        enable.hidden = false
+        enable.textContent = 'Abrir ajustes del teléfono'
+        enable.dataset.native = 'settings'
+        return
+      }
+      const active = current === 'granted'
+      enable.textContent = active ? 'Conectar de nuevo' : 'Activar en este dispositivo'
+      delete enable.dataset.native
+      if (active) {
+        // Con permiso: se conecta el teléfono a los avisos ahora mismo y se muestra el resultado real.
+        status.textContent = 'Conectando este teléfono a los avisos… (puede tardar hasta un minuto)'
+        try {
+          const result = await registerNativePush()
+          if (result.state === 'granted' && result.token) {
+            status.textContent = 'Activas en este teléfono: te avisaremos de menciones, tareas y fechas importantes.'
+            test.hidden = false
+          } else {
+            status.textContent = 'Este teléfono no pudo conectarse a los avisos de Firebase' + (result.error ? ': ' + result.error : '.')
+            enable.hidden = false
+          }
+        } catch (error) {
+          status.textContent = 'Este teléfono no pudo registrarse en el servidor: ' + (error.message === 'timeout' ? 'Firebase no respondió a tiempo.' : error.message)
+          enable.hidden = false
+        }
+        return
+      }
+      status.textContent = 'Recibe avisos de menciones, tareas completadas o vencidas, cambios y el resumen semanal.'
+      enable.hidden = false
+      test.hidden = !active
+      return
+    }
+    if (androidBrowser()) {
+      dropBrowserPush()
+      status.innerHTML = 'En el celular los avisos llegan por <b>Ideario App</b>: al tocarlos se abre la app directamente. <a href="/descargas/Ideario-App.apk" download>Descargar Ideario App</a>'
+      return
+    }
     if (!pushSupported()) {
       status.textContent = appleDevice() && !installedApp()
         ? 'En iPhone o iPad primero añade Ideario a la pantalla de inicio (Compartir → Añadir a pantalla de inicio) y ábrela desde ese icono.'
@@ -957,7 +1117,17 @@ function setupPushSettings(form) {
     test.hidden = !active
   }
   enable.addEventListener('click', async () => {
+    if (enable.dataset.native === 'settings') return nativeApp.openNotificationSettings()
     enable.disabled = true
+    if (nativeApp) {
+      try {
+        const result = await registerNativePush()
+        if (result.state === 'granted') notify('Notificaciones activadas en este teléfono.')
+        else status.textContent = 'No se concedió el permiso de notificaciones.'
+      } catch { status.textContent = 'No se pudieron activar las notificaciones. Inténtalo de nuevo.' }
+      enable.disabled = false
+      return update().catch(() => {})
+    }
     try {
       if (await Notification.requestPermission() !== 'granted') throw Object.assign(Error('No se concedió el permiso de notificaciones.'),{ spanish:true })
       await subscribePush()
@@ -973,8 +1143,11 @@ function setupPushSettings(form) {
   test.addEventListener('click', async () => {
     test.disabled = true
     try {
-      const { sent } = await accessRequest('/api/push/test','POST',{})
-      status.textContent = sent ? 'Prueba enviada. Debería llegar en unos segundos.' : 'No hay dispositivos activos para tu cuenta.'
+      const result = await accessRequest('/api/push/test','POST',{})
+      if (nativeApp && result.phones === undefined) status.textContent = result.sent ? 'Prueba enviada. Debería llegar en unos segundos.' : 'No hay dispositivos activos para tu cuenta.'
+      else if (nativeApp && !result.phones) status.textContent = 'El servidor no tiene registrado este teléfono. Toca «Conectar de nuevo».'
+      else if (nativeApp && !result.phonesSent) status.textContent = 'Firebase no entregó el aviso: ' + (result.phoneError || 'sin detalle') + '. Muestra este mensaje a la administración.'
+      else status.textContent = result.sent ? 'Prueba enviada' + (result.phones !== undefined ? ` (${result.phonesSent || 0} ${result.phonesSent === 1 ? 'teléfono' : 'teléfonos'} con la app, ${result.browsers || 0} ${result.browsers === 1 ? 'navegador' : 'navegadores'})` : '') + '. Debería llegar en unos segundos.' : 'No hay dispositivos activos para tu cuenta.'
     } catch (error) {
       status.textContent = error.message
     }
@@ -1033,8 +1206,106 @@ function startLiveSync() {
     })
     source.addEventListener('error', () => { liveSync = false })
     source.addEventListener('activity', () => loadClientActivity(true))
+    source.addEventListener('inbox', () => loadInbox(true))
     source.addEventListener('comments', () => liveComments?.())
   } catch {}
+}
+
+function topTabs() {
+  const active = route.startsWith('brands/') ? 'brands' : route.startsWith('page/') ? 'more' : route.split('/')[0]
+  const items = [['home','Resumen','house'],['brands','Marcas','brands'],['calendar','Calendario','calendar'],['timeline','Cronograma','clock'],['projects','Proyectos','projects'],['people','Equipo','people']]
+  const tab = ([key,label,icon]) => key === 'brands'
+    ? `<button type="button" class="top-tab top-tab-drop" popovertarget="tab-menu-brands" aria-haspopup="menu" data-dock="brands" ${active === key ? 'aria-current="page"' : ''} title="${label}">${menuIcon(icon)}<span class="top-tab-label">${label}</span><span class="top-tab-caret" aria-hidden="true">▾</span></button>`
+    : `<button type="button" class="top-tab" data-action="nav" data-id="${key}" data-dock="${key === 'people' || key === 'projects' ? 'more' : key}" ${active === key ? 'aria-current="page"' : ''} title="${label}">${menuIcon(icon)}<span class="top-tab-label">${label}</span></button>`
+  return `<nav class="top-tabs" aria-label="Secciones">
+    ${items.map(tab).join('')}
+    <button type="button" class="top-tab top-tab-drop" popovertarget="tab-menu-more" aria-haspopup="menu" ${active === 'more' ? 'aria-current="page"' : ''} title="Más">${menuIcon('page')}<span class="top-tab-label">Más</span><span class="top-tab-caret" aria-hidden="true">▾</span></button>
+  </nav>
+  ${topBrandsMenu()}
+  ${topMoreMenu()}`
+}
+
+// Lista de marcas que se despliega desde la pestaña Marcas (como la lista de antes).
+function topBrandsMenu() {
+  const entries = [...brandEntries()].sort(([,a],[,b]) => a.localeCompare(b,'es'))
+  if (showUnbranded(entries)) entries.push(['','Sin marca'])
+  const activeKey = route.startsWith('brands/') ? currentBrand()?.key : null
+  return `<div class="tab-menu" id="tab-menu-brands" popover role="menu" aria-label="Marcas">
+    <button type="button" class="tab-menu-item tab-menu-all" data-action="nav" data-id="brands">${menuIcon('brands')}<span>Todas las marcas</span><small>${entries.length}</small></button>
+    <div class="tab-menu-label">TUS MARCAS</div>
+    <div class="tab-menu-list">${entries.map(([key,name]) => {
+      const tasks = tasksForBrand(state,key)
+      const months = [...new Set([...tasks.map(monthOf),...savedBrandMonths(state,key)].filter(month => monthPattern.test(month)))].sort().slice(-4)
+      const photo = workspaceImage(state.brandProfiles?.find(entry => entry.key === key)?.photo)
+      return `<div class="tab-menu-brand">
+        <button type="button" class="tab-menu-item" data-action="nav" data-id="${esc(brandRoute(key))}" ${activeKey === key ? 'aria-current="page"' : ''}>
+          <span class="tab-menu-logo">${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(name))}</span><span>${esc(name)}</span><small>${tasks.length}</small>
+        </button>
+        ${months.length ? `<div class="tab-menu-months">${months.map(month => `<button type="button" data-action="brand-menu-month" data-id="${esc(JSON.stringify([key,month]))}">${esc(monthLabel(month).split(' de ')[0])}</button>`).join('')}</div>` : ''}
+      </div>`
+    }).join('') || '<p class="tab-menu-empty">Aún no hay marcas.</p>'}</div>
+    <button type="button" class="tab-menu-item tab-menu-new" data-action="new-sidebar-brand">${menuIcon('add')}<span>Nueva marca</span></button>
+  </div>`
+}
+
+// "Más": páginas del equipo y búsqueda.
+function topMoreMenu() {
+  return `<div class="tab-menu" id="tab-menu-more" popover role="menu" aria-label="Más">
+    <button type="button" class="tab-menu-item" data-action="search">${menuIcon('search')}<span>Buscar</span><small>Ctrl K</small></button>
+    <div class="tab-menu-label">PÁGINAS</div>
+    <div class="tab-menu-list">${state.pages.map(page => `<button type="button" class="tab-menu-item" data-action="nav" data-id="${esc('page/' + page.id)}" ${route === 'page/' + page.id ? 'aria-current="page"' : ''}>${menuIcon('page')}<span>${esc(page.title)}</span></button>`).join('')}</div>
+    <button type="button" class="tab-menu-item tab-menu-new" data-action="new-page">${menuIcon('add')}<span>Nueva página</span></button>
+  </div>`
+}
+
+// Cómo voy: cifras de la persona que entró.
+function myStats() {
+  const person = myPerson()
+  const today = localDay()
+  const weekEnd = calendarShift ? calendarShift(today,7) : today
+  const tasks = person ? state.tasks.filter(task => assigneeIds(task).includes(person.id)) : []
+  const done = tasks.filter(task => task.status === 'done').length
+  return {
+    person,total:tasks.length,done,open:tasks.length - done,
+    late:tasks.filter(task => isOverdue(task,today)).length,
+    week:tasks.filter(task => task.status !== 'done' && task.due && task.due >= today && task.due <= weekEnd).length,
+    percent:tasks.length ? Math.round(done / tasks.length * 100) : 0
+  }
+}
+
+function topAvatar() {
+  const { name,role,photo } = myProfile()
+  const image = workspaceImage(photo)
+  const stats = myStats()
+  const item = (action,icon,label) => `<button type="button" role="menuitem" data-action="${action}">${menuIcon(icon)}<span>${label}</span></button>`
+  const picture = image ? `<img src="${esc(image)}" alt="">` : `<span>${esc(initials(name || 'Mi perfil'))}</span>`
+  return `<button type="button" class="top-avatar top-account" popovertarget="account-menu" aria-haspopup="menu" aria-label="Mi cuenta: ${esc(name || 'Mi perfil')}" title="Mi cuenta">
+    <span class="top-account-photo">${picture}</span>
+    <span class="top-account-text"><small>${esc(role || 'Mi cuenta')}</small><strong>${esc(name || 'Mi perfil')}</strong></span>
+  </button>
+  <div class="account-menu" id="account-menu" popover role="menu" aria-label="Mi cuenta">
+    <div class="account-hero">
+      <div class="account-hero-photo">${picture}</div>
+      <div class="account-hero-text"><strong>${esc(name || 'Mi perfil')}</strong>${role ? `<small>${esc(role)}</small>` : ''}</div>
+    </div>
+    ${stats.person ? `<div class="account-stats">
+      <div class="account-progress"><span>Cómo vas</span><strong>${stats.percent}%</strong></div>
+      <div class="account-bar"><span style="width:${stats.percent}%"></span></div>
+      <dl>
+        <div><dt>Abiertas</dt><dd>${stats.open}</dd></div>
+        <div><dt>Completadas</dt><dd>${stats.done}</dd></div>
+        <div class="${stats.late ? 'is-late' : ''}"><dt>Vencidas</dt><dd>${stats.late}</dd></div>
+        <div><dt>Esta semana</dt><dd>${stats.week}</dd></div>
+      </dl>
+      ${stats.open ? `<button type="button" class="account-mine" data-action="person-tasks" data-id="${esc(stats.person.id)}">Ver mis tareas <span class="round-go" aria-hidden="true">↗</span></button>` : ''}
+    </div>` : '<p class="account-nocard">Tu correo aún no está en una tarjeta del Equipo, por eso no hay cifras tuyas.</p>'}
+    <div class="account-items">
+      ${item('edit-profile','people','Mi perfil y avisos')}
+      ${item('appearance','appearance','Apariencia')}
+      ${installOffered() ? item('install-app','down','Instalar app') : ''}
+      ${workspaceSession?.user ? item('logout','people','Cerrar sesión') : ''}
+    </div>
+  </div>`
 }
 
 function mobileNavigation() {
@@ -1042,11 +1313,11 @@ function mobileNavigation() {
   const items = [['home','Inicio','house'],['brands','Marcas','brands'],['calendar','Calendario','calendar'],['timeline','Cronograma','clock']]
   const more = !items.some(([key]) => key === active)
   return `<nav class="mobile-nav" aria-label="Navegación móvil">
-    ${items.map(([key,label,icon]) => `<button type="button" data-action="nav" data-id="${key}" aria-label="${label}" title="${label}"
+    ${items.map(([key,label,icon]) => `<button type="button" data-action="nav" data-id="${key}" data-dock="${key}" aria-label="${label}" title="${label}"
       ${active === key ? 'aria-current="page"' : ''}><span class="mobile-nav-item">${menuIcon(icon)}<span class="mobile-nav-label">${label}</span></span></button>`).join('')}
-    <button type="button" data-action="menu" aria-label="Más" title="Más" aria-controls="workspace-sidebar"
+    <button type="button" data-action="menu" data-dock="more" aria-label="Más" title="Más" aria-controls="workspace-sidebar"
       aria-expanded="${mobileMenu}" ${more ? 'aria-current="true"' : ''}>
-      <span class="mobile-nav-item">${menuIcon('menu')}<span class="mobile-nav-label">Más</span></span>
+      <span class="mobile-nav-item">${menuIcon(more ? (({ projects:'projects',people:'people' })[active] || (active.startsWith('page/') ? 'page' : 'menu')) : 'menu')}<span class="mobile-nav-label">${more ? esc(({ projects:'Proyectos',people:'Equipo' })[active] || findPage()?.title || 'Más') : 'Más'}</span></span>
     </button>
   </nav>`
 }
@@ -1126,25 +1397,36 @@ function render() {
       <div class="section-label page-label">PÁGINAS <button class="icon-btn" data-action="new-page" aria-label="Nueva página">${menuIcon('add')}</button></div>
       ${state.pages.map(p => nav('page/' + p.id, p.title)).join('')}
       <button class="nav new-page" data-action="new-page" aria-label="Nueva página" title="Nueva página">${menuIcon('add')}<span>Nueva página</span></button>
+      <div class="section-label sheet-only">AJUSTES</div>
+      <button class="nav sheet-only" type="button" data-action="appearance" aria-label="Apariencia" title="Apariencia">${menuIcon('appearance')}<span>Apariencia</span></button>
+      ${installOffered() ? `<button class="nav sheet-only" type="button" data-action="install-app" aria-label="Instalar app" title="Instalar app">${menuIcon('down')}<span>Instalar app</span></button>` : ''}
       ${workspaceSession.user ? `<button class="nav" type="button" data-action="logout" aria-label="Cerrar sesión" title="Cerrar sesión">${menuIcon('people')}<span>Cerrar sesión</span></button>` : ''}
       </div>
       <div class="sidebar-foot"><span class="workspace-mark" aria-hidden="true"><svg viewBox="195 619 142 305" focusable="false"><use href="#ideario-i-cap"/></svg></span><div><strong>Mi espacio</strong><small>${state.people.length} integrantes</small></div></div>
     </aside>
     ${mobileMenu ? '<button class="scrim" data-action="menu" aria-label="Cerrar menú"></button>' : ''}
+    ${dockNav ? mobileNavigation() : ''}
     <main>
       <header class="top">
+        <button class="top-menu" type="button" data-action="menu" aria-label="Menú completo: marcas, páginas y búsqueda" title="Menú completo" aria-controls="workspace-sidebar" aria-expanded="${mobileMenu}">${menuIcon('menu')}</button>
         <strong class="top-section" title="${esc(title)}">${esc(title)}</strong>
         ${idearioLogo}
+        ${topTabs()}
         <div class="top-actions">
-          ${clientActivity.enabled ? `<button class="btn client-activity-button" type="button" data-action="client-activity" aria-label="Actividad de clientes${clientActivity.pending ? ': ' + clientActivity.pending + ' por revisar' : ''}" title="Actividad de clientes">
-            ${menuIcon('bell')}<span class="top-action-label">Clientes</span>${clientActivity.pending ? `<span class="client-activity-badge">${clientActivity.pending > 99 ? '99+' : clientActivity.pending}</span>` : ''}
+          ${workspaceSession?.user?.email && !window.IDEARIO_PREVIEW ? `<button class="btn inbox-button" type="button" data-action="inbox" aria-label="Avisos${inbox.unread ? ': ' + inbox.unread + ' sin leer' : ''}" title="Avisos">
+            ${menuIcon('bell')}<span class="top-action-label">Avisos</span>${inbox.unread ? `<span class="client-activity-badge inbox-badge">${inbox.unread > 99 ? '99+' : inbox.unread}</span>` : ''}
           </button>` : ''}
-          ${installOffered() ? `<button class="btn install-app-button" type="button" data-action="install-app" aria-label="Instalar app en este dispositivo" title="Instalar app en este dispositivo">
+          ${clientActivity.enabled ? `<button class="btn client-activity-button" type="button" data-action="client-activity" aria-label="Actividad de clientes${clientActivity.pending ? ': ' + clientActivity.pending + ' por revisar' : ''}" title="Actividad de clientes">
+            ${menuIcon('chat')}<span class="top-action-label">Clientes</span>${clientActivity.pending ? `<span class="client-activity-badge">${clientActivity.pending > 99 ? '99+' : clientActivity.pending}</span>` : ''}
+          </button>` : ''}
+          ${installOffered() ? `<button class="btn install-app-button legacy-action" type="button" data-action="install-app" aria-label="Instalar app en este dispositivo" title="Instalar app en este dispositivo">
             ${menuIcon('down')}<span class="top-action-label">Instalar app</span>
           </button>` : ''}
-          <button class="btn appearance-button" type="button" data-action="appearance" aria-label="Apariencia" title="Apariencia">
+          <button class="btn appearance-button legacy-action" type="button" data-action="appearance" aria-label="Apariencia" title="Apariencia">
             ${menuIcon('appearance')}<span class="top-action-label">Apariencia</span>
           </button>
+          ${workspaceSession?.user ? topAvatar() : ''}
+          <button class="top-plus" type="button" data-action="new-task" aria-label="Nueva tarea" title="Nueva tarea">${menuIcon('plus')}</button>
           <button class="btn top-team" type="button" data-action="nav" data-id="people" aria-label="Ver equipo" title="Ver equipo">
             ${state.people.length ? `<span class="stack" aria-hidden="true">${state.people.slice(0,3).map(p => avatar(p,true)).join('')}</span>` : ''}
             ${menuIcon('people')}<span class="top-action-label">Equipo</span>
@@ -1459,6 +1741,101 @@ function renderWeeklyBrands(now, today, openBrands) {
   </section>`
 }
 
+// ===== Inicio nuevo: gráfica del mes, calendario pequeño, dona y marcas =====
+const homeTones = ['purple','sky','pink','green','gold','cyan','orchid','red']
+function homeBrandGroups() {
+  const groups = new Map()
+  const byProject = new Map()
+  for (const project of state.projects) {
+    const key = brandKey(project.brand)
+    if (!key) continue
+    if (!groups.has(key)) groups.set(key,{ key,name:project.brand.trim(),tasks:[] })
+    byProject.set(project.id,key)
+  }
+  for (const task of state.tasks) groups.get(byProject.get(task.project))?.tasks.push(task)
+  return [...groups.values()].sort((a,b) => b.tasks.length - a.tasks.length || a.name.localeCompare(b.name,'es'))
+}
+
+function renderHomeChart(today) {
+  const month = today.slice(0,7)
+  const days = new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate()
+  const brands = homeBrandGroups().slice(0,6)
+  const inMonth = state.tasks.filter(task => task.due?.startsWith(month))
+  const lines = brands.map(brand => {
+    let total = 0
+    return { ...brand,points:Array.from({ length:days },(_,i) => {
+      const day = month + '-' + String(i + 1).padStart(2,'0')
+      total += brand.tasks.filter(task => task.due === day).length
+      return total
+    }) }
+  })
+  const max = Math.max(1,...lines.map(line => line.points.at(-1)))
+  const W = 600, H = 170
+  const x = i => Math.round(i / (days - 1) * W)
+  const y = v => Math.round(H - 8 - v / max * (H - 24))
+  const todayX = x(Number(today.slice(8,10)) - 1)
+  return `<section class="dashboard-panel home-chart" aria-label="Entregas del mes">
+    <div class="home-chart-head">
+      <div><strong class="home-chart-total">${inMonth.length}</strong><span>${inMonth.length === 1 ? 'entrega' : 'entregas'} en ${esc(monthLabel(month))}</span></div>
+      <ul class="home-chart-legend">${lines.map((line,i) => `<li><span style="--tone:var(--palette-${homeTones[i]})"></span>${esc(line.name)}</li>`).join('')}</ul>
+    </div>
+    <svg class="home-chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      ${[0.25,0.5,0.75].map(f => `<line class="grid" x1="0" x2="${W}" y1="${Math.round(H * f)}" y2="${Math.round(H * f)}"/>`).join('')}
+      <line class="today" x1="${todayX}" x2="${todayX}" y1="0" y2="${H}"/>
+      ${lines.map((line,i) => `<polyline style="--tone:var(--palette-${homeTones[i]})" points="${line.points.map((v,d) => x(d) + ',' + y(v)).join(' ')}"/>`).join('')}
+    </svg>
+    ${lines.length ? '' : '<p class="dashboard-empty">Asigna marcas a los proyectos para ver la gráfica.</p>'}
+  </section>`
+}
+
+function renderHomeCalendar(today) {
+  const [year,month] = [Number(today.slice(0,4)),Number(today.slice(5,7))]
+  const first = new Date(year,month - 1,1)
+  const lead = (first.getDay() + 6) % 7
+  const days = new Date(year,month,0).getDate()
+  const busy = new Set(state.tasks.filter(task => task.status !== 'done' && task.due?.startsWith(today.slice(0,7))).map(task => Number(task.due.slice(8,10))))
+  const title = new Intl.DateTimeFormat('es',{ month:'long',year:'numeric' }).format(first)
+  return `<section class="dashboard-panel home-calendar" aria-label="Calendario de ${esc(title)}">
+    <div class="home-card-head"><h2>${esc(title.charAt(0).toUpperCase() + title.slice(1))}</h2><button class="home-add" type="button" data-action="nav" data-id="calendar" aria-label="Abrir calendario" title="Abrir calendario">${menuIcon('calendar')}</button></div>
+    <div class="home-cal-grid">
+      ${['L','M','X','J','V','S','D'].map(day => `<span class="home-cal-dow">${day}</span>`).join('')}
+      ${'<span></span>'.repeat(lead)}
+      ${Array.from({ length:days },(_,i) => i + 1).map(day => `<button type="button" data-action="nav" data-id="calendar" class="home-cal-day${day === Number(today.slice(8,10)) ? ' is-today' : ''}${busy.has(day) ? ' is-busy' : ''}" aria-label="${day}${busy.has(day) ? ', con entregas' : ''}">${day}</button>`).join('')}
+    </div>
+  </section>`
+}
+
+function homeDonut(parts,percent) {
+  const total = parts.reduce((sum,[,n]) => sum + n,0) || 1
+  let offset = 0
+  return `<div class="home-donut-ring"><svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+    <circle cx="50" cy="50" r="38" class="track"/>
+    ${parts.map(([key,n]) => {
+      const length = n / total * 100
+      const piece = `<circle cx="50" cy="50" r="38" pathLength="100" class="seg ${key}" stroke-dasharray="${Math.max(0,length - 1.5)} 100" stroke-dashoffset="${-offset}"/>`
+      offset += length
+      return n ? piece : ''
+    }).join('')}
+  </svg><span><strong>${percent}%</strong><small>completado</small></span></div>`
+}
+
+function renderHomeBrands(today) {
+  const brands = homeBrandGroups().slice(0,4)
+  if (!brands.length) return ''
+  return `<section class="home-brands" aria-label="Marcas">${brands.map((brand,i) => {
+    const done = brand.tasks.filter(task => task.status === 'done').length
+    const late = brand.tasks.filter(task => isOverdue(task,today)).length
+    const percent = brand.tasks.length ? Math.round(done / brand.tasks.length * 100) : 0
+    const photo = workspaceImage(state.brandProfiles?.find(entry => entry.key === brand.key)?.photo)
+    return `<button type="button" class="home-brand" data-action="open-brand" data-id="${esc(brandRoute(brand.key))}" style="--tone:var(--palette-${homeTones[i]})">
+      <span class="home-brand-logo">${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(brand.name))}</span>
+      <small>Marca</small><strong>${esc(brand.name)}</strong>
+      <span class="home-brand-count">${brand.tasks.length} ${brand.tasks.length === 1 ? 'tarea' : 'tareas'}</span>
+      <span class="home-brand-percent">${percent}%</span><small>${late ? late + ' vencida' + (late === 1 ? '' : 's') : 'avance'}</small>
+    </button>`
+  }).join('')}</section>`
+}
+
 function renderSummary(openBrands) {
   const now = new Date()
   const today = localDay(now)
@@ -1470,7 +1847,7 @@ function renderSummary(openBrands) {
   const total = tasks.length
   const percent = total ? Math.round(matching.done.length / total * 100) : 0
   const dates = tasks.filter(task => task.status !== 'done' && task.due)
-    .sort((a,b) => a.due.localeCompare(b.due)).slice(0,5)
+    .sort((a,b) => a.due.localeCompare(b.due)).slice(0,7)
   const nextPublication = tasks.filter(task => task.publishOn && task.publishOn >= today)
     .sort((a,b) => a.publishOn.localeCompare(b.publishOn))[0]
   const openTasks = tasks.filter(task => task.status !== 'done')
@@ -1479,41 +1856,60 @@ function renderSummary(openBrands) {
   const filtered = matching[summaryFilter] ?? tasks
   const date = new Intl.DateTimeFormat('es', { dateStyle: 'full' }).format(now)
 
-  return `<div class="overview">
-    ${renderAssistantHome({ date,today,total })}
-    <div class="dashboard-panels">
-      <section class="metrics" aria-label="Estadísticas de tareas">
-        ${metrics.map(([key,label,icon]) => `<button class="metric metric-${key}" data-action="summary-filter" data-id="${key}" aria-pressed="${summaryFilter === key}" aria-controls="summary-tasks">
-          ${menuIcon(icon)}<span class="metric-label">${label}</span><strong>${matching[key].length}</strong>
-          <span class="metric-arrow" aria-hidden="true">${menuIcon('chevron')}</span>
-        </button>`).join('')}
+  const next = dates.find(task => task.due >= today) || dates[0]
+  const daysLeft = next ? Math.round((Date.parse(next.due + 'T12:00:00') - Date.parse(today + 'T12:00:00')) / 864e5) : null
+  const first = (myProfile().name || '').split(' ')[0]
+  return `<div class="overview home-v3">
+    <h1 class="home-welcome">Hola de nuevo${first ? ` <span>${esc(first)}</span>` : ''}</h1>
+    <div class="home-fx">
+      <section class="fx-card fx-open">
+        <div class="fx-head"><h2>Tareas abiertas</h2><button class="fx-go" type="button" data-action="summary-filter" data-id="all" aria-label="Ver todas las tareas" title="Ver todas las tareas">${menuIcon('chevron')}</button></div>
+        <strong class="fx-big">${openTasks.length}<small> de ${total}</small></strong>
+        <p class="fx-sub">${matching.late.length} vencidas · ${unassigned} sin responsable</p>
       </section>
-      <div class="dashboard-work">
-        <section class="dashboard-panel dashboard-deadlines"><h2>Fechas límite</h2>
-          ${dates.length ? `<ul class="deadlines">${dates.map(task => {
+      <section class="fx-card fx-next">
+        <div class="fx-next-main">
+          <h2>Próxima entrega</h2>
+          ${next ? `<strong class="fx-big">${next.due.slice(8,10)}<small> ${esc(new Intl.DateTimeFormat('es',{ month:'short' }).format(new Date(next.due + 'T12:00:00')).replace('.',''))}</small></strong>
+          <button class="fx-next-task" type="button" data-action="edit-task" data-id="${esc(next.id)}">${esc(next.title)}</button>` : '<p class="fx-sub">Sin entregas con fecha.</p>'}
+        </div>
+        ${next ? `<div class="fx-days" aria-label="${daysLeft < 0 ? 'Vencida hace ' + -daysLeft + ' días' : 'Faltan ' + daysLeft + ' días'}">
+          <small>${daysLeft < 0 ? 'Días tarde' : 'Días'}</small>
+          <span aria-hidden="true">${Math.abs(daysLeft) + 1}</span><strong>${Math.abs(daysLeft)}</strong><span aria-hidden="true">${Math.max(0,Math.abs(daysLeft) - 1)}</span>
+        </div>` : ''}
+      </section>
+      ${renderAssistantHome({ date,today,total,percent })}
+      ${renderMonthBars(today)}
+      <section class="fx-card fx-table dashboard-deadlines">
+        <div class="fx-head"><h2>Fechas límite</h2><button class="fx-go" type="button" data-action="nav" data-id="calendar" aria-label="Abrir calendario" title="Abrir calendario">${menuIcon('chevron')}</button></div>
+        ${dates.length ? `<div class="fx-rows" role="table" aria-label="Fechas límite">
+          <div class="fx-row fx-row-head" role="row"><span role="columnheader">Tarea</span><span role="columnheader">Fecha</span><span role="columnheader">Responsable</span><span role="columnheader">Estado</span></div>
+          ${dates.map(task => {
             const late = isOverdue(task,today)
-            return `<li><button type="button" data-action="edit-task" data-id="${esc(task.id)}">
-              <span class="deadline-icon ${late ? 'late' : ''}" aria-hidden="true">${late ? '!' : '◷'}</span>
-              <span class="deadline-task"><strong>${esc(task.title)}</strong><small>${esc(assigneeNames(task))}</small></span>
-              <span class="${late ? 'late-date' : ''}">${task.due === today ? 'Hoy' : dateLabel(task.due)}</span>
-            </button></li>`
-          }).join('')}</ul>` : '<p class="empty-deadlines">No hay tareas abiertas con fecha límite.</p>'}
-        </section>
-        ${renderWeeklyBrands(now,today,openBrands)}
-      </div>
-      <div class="dashboard-side">
-        <section class="dashboard-panel dashboard-progress"><h2>Avance general</h2>
-          <div class="progress-layout">
-            <div class="progress-ring">
-              <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-                <circle cx="50" cy="50" r="45"></circle>
-                <circle cx="50" cy="50" r="45" pathLength="100" stroke-dasharray="${percent} 100"></circle>
-              </svg>
-              <span><strong>${percent}%</strong><small>completado</small></span>
-            </div>
-            <dl class="progress-states">${metrics.slice(0,4).map(([key,label]) => `<div><dt><span class="dot ${key}" aria-hidden="true"></span><span>${label}</span></dt><dd>${matching[key].length}</dd></div>`).join('')}</dl>
-          </div>
-        </section>
+            const stage = late ? 'late' : (metrics.some(([key]) => key === task.status) ? task.status : 'todo')
+            return `<button type="button" class="fx-row" role="row" data-action="edit-task" data-id="${esc(task.id)}">
+              <span role="cell" class="fx-task"><span class="home-deadline-icon ${stage}" aria-hidden="true">${late ? '!' : esc(initials(task.title))}</span><span><strong>${esc(task.title)}</strong><small>${esc(nameBy(state.projects,task.project)?.name || 'Sin proyecto')}</small></span></span>
+              <span role="cell">${task.due === today ? 'Hoy' : dateLabel(task.due)}</span>
+              <span role="cell">${esc(assigneeNames(task) || 'Sin responsable')}</span>
+              <span role="cell"><span class="fx-pill ${stage}"><i aria-hidden="true"></i>${late ? 'Vencida' : statusLabel(task.status)}</span></span>
+            </button>`
+          }).join('')}
+        </div>` : '<p class="empty-deadlines">No hay tareas abiertas con fecha límite.</p>'}
+      </section>
+      <section class="fx-card fx-states" aria-label="Tareas por estado">
+        <div class="fx-head"><h2>Por estado</h2></div>
+        <div class="home-bars-row">${metrics.map(([key,label]) => {
+          const height = Math.max(6,Math.round(matching[key].length / Math.max(1,...metrics.map(([id]) => matching[id].length)) * 100))
+          return `<button type="button" class="home-bar metric-${key}" data-action="summary-filter" data-id="${key}" aria-pressed="${summaryFilter === key}" aria-controls="summary-tasks" aria-label="${label}: ${matching[key].length}">
+            <strong>${matching[key].length}</strong><span class="home-bar-fill" style="height:${height}%"></span><small>${label}</small>
+          </button>`
+        }).join('')}</div>
+      </section>
+      ${renderHomeBrandUsage(today)}
+    </div>
+    <div class="home-extra">
+      ${renderWeeklyBrands(now,today,openBrands)}
+      <div class="home-extra-side">
         <section class="dashboard-panel dashboard-publishing"><h2>Próxima publicación</h2>
           ${nextPublication ? `<button class="dashboard-publish-task" type="button" data-action="edit-task" data-id="${esc(nextPublication.id)}">
             <span class="dashboard-publish-date">${nextPublication.publishOn === today ? 'Hoy' : dateLabel(nextPublication.publishOn)}</span>
@@ -1596,7 +1992,7 @@ function renderTimeline() {
   return `<section class="timeline-page">
     <div class="intro timeline-intro"><div><h1>Cronograma</h1><p>Organiza las tareas y fechas de cada marca.</p></div>
       <div class="timeline-access-actions">
-        ${brand.key && (!loginEnabled() || workspaceSession.admin) ? '<button class="btn" type="button" data-action="brand-access">Acceso de clientes</button>' : ''}
+        ${brand.key && canShareClients() ? '<button class="btn" type="button" data-action="brand-access">Acceso de clientes</button>' : ''}
         <button class="btn primary" type="button" data-action="timeline-add" data-id="todo">＋ Nueva tarea</button>
       </div>
     </div>
@@ -1853,7 +2249,20 @@ function renderBrands() {
   renderedDay = today
   const person = nameBy(state.people,personFilter)
   return `<div class="intro"><div><h1>Marcas</h1><p>${person ? `Resumen de las tareas de ${esc(person.name)}.` : 'Consulta el avance de todas las tareas de cada marca.'}</p></div><div class="brand-overview-actions"><button class="btn" data-action="new-project">＋ Nuevo proyecto</button><button class="btn primary" data-action="new-sidebar-brand">＋ Nueva marca</button></div></div>
+    ${renderSectionKpis(entries.flatMap(([key]) => tasksForBrand(state,key).filter(task => !personFilter || assigneeIds(task).includes(personFilter))),today,[['Marcas',entries.filter(([key]) => key).length,'brands','purple']])}
     <div class="brand-overview-grid">${entries.map(([key,name]) => renderBrandOverview(key,name,today)).join('')}</div>`
+}
+
+// Fila de cifras grandes (como en el Resumen) para Marcas, el tablero de una marca y Equipo.
+function renderSectionKpis(tasks,today,extra = []) {
+  const open = tasks.filter(task => task.status !== 'done').length
+  const late = tasks.filter(task => isOverdue(task,today)).length
+  const done = tasks.filter(task => task.status === 'done').length
+  const percent = tasks.length ? Math.round(done / tasks.length * 100) : 0
+  const items = [...extra,['Tareas abiertas',open,'clock','sky'],['Vencidas',late,'alert','red'],['Avance',percent + '%','check','green']]
+  return `<div class="section-kpis">${items.map(([label,value,icon,tone]) => `<div class="section-kpi" style="--kpi:var(--palette-${tone});--kpi-ink:var(--palette-${tone}-ink,var(--palette-${tone}));--kpi-on:var(--on-palette-${tone})">
+    <span class="section-kpi-label">${menuIcon(icon)}${label}</span><strong>${value}</strong>
+  </div>`).join('')}</div>`
 }
 
 function renderBrandOverview(key, name, today) {
@@ -1870,31 +2279,23 @@ function renderBrandOverview(key, name, today) {
   const cover = workspaceImage(profile?.cover)
   const [tone, health] = !tasks.length ? ['neutral','Sin tareas']
     : counts.late ? ['late','Con retraso'] : open.length ? ['doing','Activa'] : ['done','Completada']
-  return `<article class="brand-overview-card">
-    <div class="brand-overview-cover${key ? '' : ' unassigned'}" aria-hidden="true">
-      ${cover ? `<img class="brand-overview-cover-image" src="${esc(cover)}" alt="">` : ''}
-      <div class="brand-overview-portrait">${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(name))}</div>
-    </div>
-    <div class="brand-overview-body">
-    <header class="brand-overview-head">
-      <div class="brand-overview-name"><h2>${esc(name)}</h2><p>${tasks.length} ${tasks.length === 1 ? 'tarea' : 'tareas'} en total</p></div>
-      <span class="brand-overview-health ${tone}">${health}</span>
-    </header>
-    ${tasks.length ? `<div class="brand-overview-progress">
-      <div><span>Avance</span><strong>${percent}%</strong></div>
-      <progress value="${counts.done}" max="${tasks.length}" aria-label="Avance de ${esc(name)}"></progress>
-    </div>
-    <dl class="brand-overview-metrics">
-      ${metrics.map(([status,label]) => `<div class="brand-overview-metric ${status}${counts[status] ? '' : ' is-zero'}"><dt>${label}</dt><dd>${counts[status]}</dd></div>`).join('')}
+  const coverStyle = cover ? brandCoverStyle(profile?.coverFrame) : ''
+  return `<article class="brand-overview-card brand-mini-card${cover ? ' with-cover' : ''}${key ? '' : ' unassigned'}">
+    <div class="bmc-bg" aria-hidden="true">${cover ? `<img src="${esc(cover)}" style="${coverStyle}" alt="">` : ''}</div>
+    <span class="bmc-health ${tone}">${health}</span>
+    <div class="bmc-portrait" aria-hidden="true">${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(name))}</div>
+    <h2 class="bmc-name">${esc(name)}</h2>
+    <p class="bmc-sub">${tasks.length} ${tasks.length === 1 ? 'tarea' : 'tareas'} en total${undated ? ` · ${undated} sin fecha` : ''}</p>
+    ${tasks.length ? `<dl class="bmc-stats">
+      <div><dt>${menuIcon('page')}Tareas</dt><dd>${tasks.length}</dd></div>
+      <div><dt>${menuIcon('timeline')}Abiertas</dt><dd>${open.length}</dd></div>
+      <div><dt>${menuIcon('check')}Avance</dt><dd>${percent}%</dd></div>
+      <div><dt>${menuIcon('clock')}Vencidas</dt><dd>${counts.late}</dd></div>
     </dl>
-    <div class="brand-overview-next">
-      <div><span>Próxima entrega</span>${upcoming ? `<button class="text-btn" data-action="edit-task" data-id="${esc(upcoming.id)}">${esc(upcoming.title)}</button>` : '<strong>Sin entregas programadas</strong>'}</div>
-      ${upcoming ? `<time datetime="${esc(upcoming.due)}">${upcoming.due === today ? 'Hoy' : dateLabel(upcoming.due)}</time>` : ''}
-    </div>
-    ${undated ? `<p class="brand-overview-undated">${undated} ${undated === 1 ? 'tarea abierta sin fecha de entrega' : 'tareas abiertas sin fecha de entrega'}</p>` : ''}`
-    : '<p class="brand-overview-empty">El avance aparecerá cuando haya tareas en este tablero.</p>'}
-    <button class="btn" data-action="open-brand" data-id="${esc(brandRoute(key))}">Abrir tablero de ${esc(name)}</button>
-    </div>
+    <div class="bmc-progress" aria-hidden="true"><i style="--p:${percent}%"></i></div>
+    <div class="bmc-next"><span>Próxima entrega</span>${upcoming ? `<button class="text-btn" data-action="edit-task" data-id="${esc(upcoming.id)}">${esc(upcoming.title)}</button><time datetime="${esc(upcoming.due)}">${upcoming.due === today ? 'Hoy' : dateLabel(upcoming.due)}</time>` : '<strong>Sin entregas programadas</strong>'}</div>`
+    : '<p class="bmc-empty">El avance aparecerá cuando haya tareas en este tablero.</p>'}
+    <button class="btn brand-overview-open" data-action="open-brand" data-id="${esc(brandRoute(key))}"><span>Abrir tablero</span><span class="round-go" aria-hidden="true">↗</span><span class="sr-only"> de ${esc(name)}</span></button>
   </article>`
 }
 
@@ -2096,7 +2497,7 @@ async function uploadBrandImage(input, field) {
   const button = app.querySelector(cover ? '[data-action="brand-cover-upload"]' : '[data-action="brand-photo"]')
   button.disabled = true
   try {
-    const source = await cropWorkspaceImage(file,cover ? 3 : 1,cover ? 1536 : 256)
+    const source = await cropWorkspaceImage(file,cover ? 0 : 1,cover ? 1600 : 256)
     if (saving) {
       notify('Espera a que termine el guardado y vuelve a elegir la imagen.')
       return
@@ -2107,6 +2508,7 @@ async function uploadBrandImage(input, field) {
       const profile = profiles.find(entry => entry.key === brand.key)
       if (profile) profile[field] = source
       else profiles.push({ key:brand.key,[field]:source })
+      if (cover) delete profiles.find(entry => entry.key === brand.key).coverFrame
     })
     if (saved) notify(cover ? 'Portada actualizada.' : 'Foto de la marca actualizada.')
   } catch {
@@ -2115,6 +2517,41 @@ async function uploadBrandImage(input, field) {
     input.value = ''
     button.disabled = false
   }
+}
+
+function brandCoverStyle(frame) {
+  const { x,y,zoom } = personImageFrame(frame)
+  return `object-position:${x}% ${y}%;transform:scale(${zoom / 100});transform-origin:${x}% ${y}%`
+}
+
+function adjustBrandCover() {
+  const brand = currentBrand()
+  const profile = state.brandProfiles?.find(entry => entry.key === brand?.key)
+  const cover = workspaceImage(profile?.cover)
+  if (!brand || !cover) return
+  const frame = personImageFrame(profile.coverFrame)
+  const form = editForm('Ajustar portada',`<div class="cover-adjust">
+    <p>Mueve la imagen y acércala hasta que se vea como quieres.</p>
+    <div class="cover-adjust-preview"><img src="${esc(cover)}" style="${brandCoverStyle(frame)}" alt=""><span class="cover-adjust-name">${esc(brand.name)}</span></div>
+    <div class="cover-adjust-sliders">${Object.entries(personFrameControls).map(([axis,{ label,min,max }]) =>
+      `<label><span>${label}</span><input type="range" data-frame-axis="${axis}" min="${min}" max="${max}" value="${frame[axis]}"></label>`).join('')}
+      <button class="btn" type="button" data-cover-reset>Centrar</button>
+    </div>
+  </div>`, () => change(data => {
+    const target = data.brandProfiles?.find(entry => entry.key === brand.key)
+    if (target) target.coverFrame = readPersonImageFrame(form)
+  }), null,'Guardar ajuste')
+  const preview = form.querySelector('.cover-adjust-preview img')
+  const live = app.querySelector('.brand-cover-image')
+  const original = live?.getAttribute('style') || ''
+  const update = () => { const style = brandCoverStyle(readPersonImageFrame(form)); preview.setAttribute('style',style); live?.setAttribute('style',style) }
+  form.addEventListener('input',event => { if (event.target.matches('[data-frame-axis]')) update() })
+  form.querySelector('[data-cover-reset]').onclick = () => {
+    const initial = personImageFrame()
+    form.querySelectorAll('[data-frame-axis]').forEach(input => { input.value = initial[input.dataset.frameAxis] })
+    update()
+  }
+  modal.addEventListener('close',() => { if (live?.isConnected) live.setAttribute('style',original) },{ once:true })
 }
 
 async function removeBrandCover() {
@@ -2239,26 +2676,37 @@ function renderBrandTasks(brand) {
   const brandTasks = tasksForBrand(state,brand.key)
   const monthlyTasks = tasksInBrandMonth(brandTasks,month)
   const tasks = filteredBrandTasks(monthlyTasks)
+  const coverDone = monthlyTasks.filter(task => task.status === 'done').length
+  const coverLate = monthlyTasks.filter(task => isOverdue(task,localDay())).length
+  const coverPercent = monthlyTasks.length ? Math.round(coverDone / monthlyTasks.length * 100) : 0
+  const coverMonth = monthPattern.test(month) ? monthLabel(month).replace(/^./,c => c.toUpperCase()) : month === 'undated' ? 'Sin mes' : 'Todos los meses'
   return `<section class="brand-board">
-    <div class="brand-cover">
-      <div class="brand-cover-hero">
-        ${cover ? `<img class="brand-cover-image" src="${esc(cover)}" alt="">` : ''}
-        <div class="brand-cover-actions">
-          <button class="btn" type="button" data-action="brand-cover-upload">${cover ? 'Cambiar portada' : '＋ Añadir portada'}</button>
-          ${cover ? '<button class="btn" type="button" data-action="brand-cover-remove">Quitar portada</button>' : ''}
-          <input type="file" accept="image/*" id="brandCover" hidden>
-        </div>
+    <div class="brand-cover brand-cover-card ${cover ? 'with-cover' : ''}">
+      <div class="brand-cover-hero" aria-hidden="true">${cover ? `<img class="brand-cover-image" src="${esc(cover)}" style="${brandCoverStyle(profile?.coverFrame)}" alt="">` : ''}</div>
+      <div class="brand-cover-actions">
+        <button class="btn" type="button" data-action="brand-cover-upload">${cover ? 'Cambiar portada' : '＋ Añadir portada'}</button>
+        ${cover ? '<button class="btn" type="button" data-action="brand-cover-adjust">Ajustar portada</button><button class="btn" type="button" data-action="brand-cover-remove">Quitar portada</button>' : ''}
+        <input type="file" accept="image/*" id="brandCover" hidden>
+      </div>
+      <div class="brand-cover-meta">
+        <button class="brand-back" type="button" data-action="nav" data-id="brands" aria-label="Volver a Marcas" title="Volver a Marcas">←</button>
         <div class="brand-photo-control">
           <button class="brand-letter brand-photo" type="button" data-action="brand-photo" title="${photo ? 'Cambiar foto de la marca' : 'Subir foto de la marca'}" aria-label="${photo ? 'Cambiar foto de la marca' : 'Subir foto de la marca'}">
             ${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(brand.name))}<span class="brand-photo-badge" aria-hidden="true">${photo ? '↻' : '+'}</span>
           </button>
           <input type="file" accept="image/*" id="brandPhoto" hidden>
         </div>
-      </div>
-      <div class="brand-cover-meta">
-        <div class="brand-kicker">TAREAS POR MARCA</div>
-        <div class="brand-heading"><h1>${esc(brand.name)}</h1><button class="icon-btn brand-name-edit" type="button" data-action="rename-brand" aria-label="Cambiar nombre de la marca" title="Cambiar nombre de la marca">${menuIcon('edit')}</button></div>
-        <p>${projects.length} ${projects.length === 1 ? 'proyecto' : 'proyectos'}</p>
+        <div class="brand-cover-title">
+          <div class="brand-kicker">TAREAS POR MARCA</div>
+          <div class="brand-heading"><h1>${esc(brand.name)}</h1><button class="icon-btn brand-name-edit" type="button" data-action="rename-brand" aria-label="Cambiar nombre de la marca" title="Cambiar nombre de la marca">${menuIcon('edit')}</button></div>
+          <p>${projects.length} ${projects.length === 1 ? 'proyecto' : 'proyectos'} <span class="brand-cover-month">${menuIcon('calendar')}${esc(coverMonth)}</span></p>
+        </div>
+        <dl class="brand-cover-stats">
+          <div><dt>${menuIcon('page')}Tareas</dt><dd>${monthlyTasks.length}</dd></div>
+          <div><dt>${menuIcon('timeline')}Abiertas</dt><dd>${monthlyTasks.length - coverDone}</dd></div>
+          <div><dt>${menuIcon('check')}Avance</dt><dd>${coverPercent}%</dd></div>
+          <div><dt>${menuIcon('clock')}Vencidas</dt><dd>${coverLate}</dd></div>
+        </dl>
       </div>
     </div>
     <div class="brand-board-head">
@@ -2320,7 +2768,7 @@ function inlineControl(task, key) {
   switch (key) {
     case 'people':
       return `<fieldset class="task-assignees"><legend>${label}</legend>
-        ${state.people.map(person => `<label><input type="checkbox" name="people" value="${esc(person.id)}" ${assigneeIds(task).includes(person.id) ? 'checked' : ''}>${esc(person.name)}</label>`).join('') || '<small>Añade integrantes en Equipo.</small>'}
+        ${state.people.map(person => `<label class="assignee-pick"><input type="checkbox" name="people" value="${esc(person.id)}" ${assigneeIds(task).includes(person.id) ? 'checked' : ''}>${avatar(person,true)}<span>${esc(person.name)}</span></label>`).join('') || '<small>Añade integrantes en Equipo.</small>'}
       </fieldset>`
     case 'status':
     case 'format':
@@ -2733,7 +3181,10 @@ const profileGradientStyle = slot => paletteSlots.includes(slot) ? `--person-mai
 const profileBackground = person => person?.profileBackground === 'gradient' || !workspaceImage(person?.cover) ? 'gradient' : 'cover'
 
 function renderPeople() {
-  return `<div class="intro"><div><h1>Equipo</h1><p>Consulta quién se encarga de cada tarea.</p></div><button class="btn primary" data-action="new-person">＋ Añadir integrante</button></div>
+  const today = localDay()
+  return `<div class="intro"><div><h1>Equipo</h1><p>Consulta quién se encarga de cada tarea.</p></div><div class="intro-actions">${loginEnabled() && workspaceSession.admin ? `<button class="btn" type="button" data-action="connection-status">${menuIcon('check')} Estado de la conexión</button>` : ''}<button class="btn primary" data-action="new-person">＋ Añadir integrante</button></div></div>
+    ${loginEnabled() ? '<p class="people-access-note">Cada integrante entra con el <strong>correo de Google</strong> escrito en su tarjeta. Sin correo no puede entrar ni recibir avisos.</p>' : ''}
+    ${renderSectionKpis(state.tasks,today,[['Integrantes',state.people.length,'people','sky']]).replace('Tareas abiertas','Abiertas del equipo')}
     <div class="people-grid">${state.people.map(person => {
       const photo = workspaceImage(person.photo)
       const cover = profileBackground(person) === 'cover' ? workspaceImage(person.cover) : ''
@@ -2746,13 +3197,18 @@ function renderPeople() {
           ${photo ? `<span class="person-card-photo avatar"><img class="person-framed-image" src="${esc(photo)}" style="${personFrameStyle(person.photoFrame)}" alt=""></span>` : avatar(person)}
           <h2>${esc(person.name)}</h2>
           ${person.role ? `<p class="person-card-role">${esc(person.role)}</p>` : ''}
+          ${loginEnabled() && !person.email?.trim() ? `<p class="person-card-noaccess">${menuIcon('alert')} Sin correo: no puede entrar</p>` : ''}
+          ${loginEnabled() && workspaceSession.admin && person.email?.trim() && accountEmailOf(person) !== accountEmailOf({ email:workspaceSession.user?.email }) ? `<button type="button" class="person-qr-toggle" data-action="toggle-share-permission" data-id="${esc(person.id)}" aria-pressed="${Boolean(person.canShareClients)}" title="Permitir que comparta el código y QR con clientes">
+            <span class="person-qr-switch" aria-hidden="true"></span><span>Compartir QR con clientes</span>
+          </button>` : loginEnabled() && person.canShareClients ? `<p class="person-qr-badge">${menuIcon('check')} Puede compartir QR con clientes</p>` : ''}
           <dl class="person-card-stats">
             <div><dt>Abiertas</dt><dd>${assigned.length - done}</dd></div>
             <div><dt>Completadas</dt><dd>${done}</dd></div>
           </dl>
+          <div class="person-card-progress" aria-label="${assigned.length ? Math.round(done / assigned.length * 100) : 0}% completado"><span style="width:${assigned.length ? Math.round(done / assigned.length * 100) : 0}%"></span></div>
         </div>
         <div class="person-card-actions">
-          <button class="btn" data-action="person-tasks" data-id="${esc(person.id)}">Ver tareas ${menuIcon('chevron')}</button>
+          <button class="btn" data-action="person-tasks" data-id="${esc(person.id)}">Ver tareas<span class="round-go" aria-hidden="true">↗</span></button>
         </div>
       </article>`
     }).join('') || '<p class="empty">Aún no hay integrantes.</p>'}</div>`
@@ -2851,6 +3307,9 @@ const statusPillSlots = { todo:'purple',doing:'sky',review:'pink',done:'green' }
 const formatPillSlots = { reel:'cyan',carrusel:'orchid',historia:'pink',imagen:'gold' }
 const projectPillSlots = { lavender:'purple',blue:'sky',rose:'pink',green:'green',amber:'gold' }
 const priorityPillSlots = { baja:'green',media:'gold',alta:'red' }
+// Colores de etiqueta iguales para todo el equipo (no dependen del tema de cada persona).
+const teamLabelColors = { purple:'#8b5cf6',sky:'#38bdf8',pink:'#ec4899',green:'#22c55e',gold:'#facc15',cyan:'#22d3ee',orchid:'#d946ef',red:'#ef4444' }
+const teamSlotColor = slot => teamLabelColors[slot] || teamLabelColors.purple
 function taskPillSlot(key,option) {
   const slots = { status:statusPillSlots,format:formatPillSlots,project:projectPillSlots,priority:priorityPillSlots }[key]
   const tone = key === 'status' ? option.stage : key === 'project'
@@ -2861,8 +3320,9 @@ function taskPillStyle(key,option) {
   const value = option.id
   const custom = state.taskLabelColors?.[labelColorKey(key,value)]
   const slot = taskPillSlot(key,option)
-  const fill = hexColor(custom) ? custom : value ? `var(--palette-${slot})` : 'var(--raised)'
-  const ink = hexColor(custom) ? onColor(rgb(custom)) : value ? `var(--on-palette-${slot})` : 'var(--muted)'
+  const color = hexColor(custom) ? custom : teamSlotColor(slot)
+  const fill = value ? color : 'var(--raised)'
+  const ink = value ? onColor(rgb(color)) : 'var(--muted)'
   return `--task-pill-fill:${fill};--task-pill-ink:${ink}`
 }
 function taskPill(key,option) {
@@ -2953,8 +3413,7 @@ function editTaskColors() {
     const pill = row.querySelector('.task-pill')
     const swatches = row.querySelector('.task-color-swatches')
     const slot = row.dataset.labelSlot
-    const defaultColor = getComputedStyle(document.documentElement).getPropertyValue('--palette-' + slot)
-    const defaultHex = '#' + (defaultColor.match(/\d+/g) ?? [0,0,0]).slice(0,3).map(value => Number(value).toString(16).padStart(2,'0')).join('')
+    const defaultHex = teamSlotColor(slot)
     if (reset.disabled) input.value = defaultHex
     const markSwatch = () => {
       swatches.querySelectorAll('[data-label-swatch]').forEach(button => {
@@ -2966,8 +3425,8 @@ function editTaskColors() {
       pending.set(key,color)
       input.value = color || defaultHex
       reset.disabled = color === null
-      pill.style.setProperty('--task-pill-fill',color || `var(--palette-${slot})`)
-      pill.style.setProperty('--task-pill-ink',color ? onColor(rgb(color)) : `var(--on-palette-${slot})`)
+      pill.style.setProperty('--task-pill-fill',color || defaultHex)
+      pill.style.setProperty('--task-pill-ink',onColor(rgb(color || defaultHex)))
       markSwatch()
     }
     markSwatch()
@@ -3055,7 +3514,7 @@ function editTask(task, initialStatus, presetDue, taskBrand = currentBrand()) {
     </fieldset>
     <fieldset class="task-editor-section"><legend>Responsables</legend>
       <div class="task-assignees">
-        ${state.people.map(person => `<label><input type="checkbox" name="people" value="${esc(person.id)}" ${selectedPeople.includes(person.id) ? 'checked' : ''}><span>${esc(person.name)}</span></label>`).join('') || '<small>Añade integrantes en Equipo.</small>'}
+        ${state.people.map(person => `<label class="assignee-pick"><input type="checkbox" name="people" value="${esc(person.id)}" ${selectedPeople.includes(person.id) ? 'checked' : ''}>${avatar(person,true)}<span>${esc(person.name)}</span></label>`).join('') || '<small>Añade integrantes en Equipo.</small>'}
       </div>
     </fieldset>
     <details class="task-editor-details" ${task?.description || task?.copy || task?.references ? 'open' : ''}>
@@ -3149,9 +3608,18 @@ function editEntity(kind, item) {
         <h3>Perfil</h3>
         <div class="appearance-settings-list person-settings-fields">
           ${nameField}${field('Cargo','role',item?.role,'maxlength="80"')}
-          ${field('Correo de Google','email',item?.email,'type="email" maxlength="120" autocomplete="off" placeholder="nombre@gmail.com"')}
+          ${field('Correo de Google','email',item?.email,'type="email" maxlength="120" autocomplete="off" placeholder="nombre@gmail.com"' + (loginEnabled() && !workspaceSession.admin ? ' readonly title="Solo la administración cambia los correos del Equipo"' : ''))}
+          ${loginEnabled() ? `<p class="month-help">${workspaceSession.admin ? 'Con este correo la persona entra con Google y recibe sus avisos. Al quitarlo pierde el acceso.' : 'Solo la administración cambia los correos del Equipo.'}</p>` : ''}
         </div>
       </section>
+      ${loginEnabled() ? `<section class="appearance-settings">
+        <h3>Permisos</h3>
+        <div class="appearance-settings-list">
+          <label class="share-permission"><input type="checkbox" name="canShareClients" value="yes" ${item?.canShareClients ? 'checked' : ''} ${workspaceSession.admin ? '' : 'disabled'}>
+            <span><strong>Puede compartir el código y QR con clientes</strong><small>${workspaceSession.admin ? 'Podrá generar y retirar el acceso de clientes de cada marca desde el Cronograma.' : 'Solo la administración da o quita este permiso.'}</small></span>
+          </label>
+        </div>
+      </section>` : ''}
       <section class="appearance-settings">
         <h3>Imágenes</h3>
         <div class="appearance-settings-list">
@@ -3171,6 +3639,11 @@ function editEntity(kind, item) {
   const form = editForm(item ? 'Editar ' + label : (project ? 'Nuevo proyecto' : 'Añadir integrante'),body,
     async (values,form) => {
       const next = { id:key,...values }
+      // El permiso de compartir el QR solo lo cambia la administración.
+      if (!project) {
+        if (loginEnabled() && workspaceSession.admin) next.canShareClients = values.canShareClients === 'yes'
+        else delete next.canShareClients
+      }
       try {
         for (const editor of form.querySelectorAll('[data-frame-editor]')) {
           const field = editor.dataset.frameEditor
@@ -3440,6 +3913,7 @@ const actions = {
   },
   'sidebar-toggle': () => {
     if (!desktopView && mobileLayout.matches) return actions.menu()
+    if (mobileMenu) return actions.menu()
     sidebarCollapsed = !sidebarCollapsed
     try { localStorage.setItem('nexo-sidebar',sidebarCollapsed ? 'compact' : 'expanded') } catch {}
     syncSidebar()
@@ -3447,15 +3921,25 @@ const actions = {
   menu: () => {
     mobileMenu = !mobileMenu
     render()
-    if (mobileMenu) animateEntrance(app.querySelector('.sidebar'),{ x:-16,y:0,scale:1,duration:220 })
+    if (mobileMenu) animateEntrance(app.querySelector('.sidebar'),dockNav && mobileLayout.matches ? { x:0,y:24,scale:1,opacity:1,duration:240 } : { x:-16,y:0,scale:1,duration:220 })
     const focus = mobileMenu ? app.querySelector('.sidebar-close') : app.querySelector('.sidebar-toggle')
     focus?.focus({ preventScroll:true })
   },
   logout: signOut,
   'brand-access': editBrandAccess,
+  'toggle-share-permission': key => {
+    const person = nameBy(state.people,key)
+    if (!person || !workspaceSession.admin) return
+    const allow = !person.canShareClients
+    change(data => { const target = nameBy(data.people,key); if (target) target.canShareClients = allow })
+      .then(ok => { if (ok !== false) notify(allow ? `${person.name} ya puede compartir el código y QR con clientes.` : `${person.name} ya no puede compartir el QR.`,"success") })
+      .catch(() => {})
+  },
   'task-comments': key => showTaskComments(nameBy(state.tasks,key)),
   'share-month': key => { const [brand,month] = JSON.parse(key); shareMonth(brand,month) },
   'client-activity': showClientActivity,
+  inbox: showInbox,
+  'connection-status': showConnectionStatus,
   'install-app': installApp,
   appearance: editAppearance,
   'edit-profile': editProfile,
@@ -3564,6 +4048,7 @@ const actions = {
   'brand-photo': () => app.querySelector('#brandPhoto').click(),
   'brand-cover-upload': () => app.querySelector('#brandCover').click(),
   'brand-cover-remove': removeBrandCover,
+  'brand-cover-adjust': adjustBrandCover,
   'edit-task': key => { const task = nameBy(state.tasks,key); if (task) editTask(task) },
   'new-project': () => editEntity('projects'),
   'edit-project': key => editEntity('projects',nameBy(state.projects,key)),
@@ -3730,7 +4215,19 @@ function toggleBrandFilter(trigger) {
   active?.focus()
 }
 
+document.addEventListener('toggle', event => {
+  const menu = event.target
+  if (!(menu instanceof HTMLElement) || !menu.matches('.tab-menu') || event.newState !== 'open') return
+  const tab = app.querySelector(`[popovertarget="${menu.id}"]`)
+  if (!tab) return
+  const box = tab.getBoundingClientRect()
+  menu.style.top = Math.round(box.bottom + 10) + 'px'
+  menu.style.left = Math.round(Math.max(12,Math.min(box.left,innerWidth - menu.offsetWidth - 12))) + 'px'
+},true)
+
 document.addEventListener('click', event => {
+  const picked = event.target.closest(':is(.account-menu,.tab-menu) [data-action]')
+  if (picked) picked.closest('[popover]')?.hidePopover?.()
   const filter = event.target.closest('[data-brand-filter]')
   if (filter) {
     toggleBrandFilter(filter)
@@ -3865,7 +4362,7 @@ app.addEventListener('toggle', event => {
   }
 }, true)
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && mobileMenu && mobileLayout.matches && !desktopView && !modal.open
+  if (event.key === 'Escape' && mobileMenu && !modal.open
     && event.target.closest?.('#workspace-sidebar,.mobile-nav,.scrim')) {
     event.preventDefault()
     actions.menu()
@@ -4064,7 +4561,10 @@ document.addEventListener('input',event => {
   queueAim()
 },{ passive:true })
 const assistantScrollTops = new WeakMap()
+const touchScreen = matchMedia('(pointer:coarse)')
 document.addEventListener('scroll',event => {
+  // En celular no movemos al robot al desplazar: así el scroll va más fluido.
+  if (touchScreen.matches) return
   const scroller = event.target === document ? document.scrollingElement : event.target
   if (!scroller) return
   const top = scroller.scrollTop
@@ -4115,26 +4615,62 @@ function assistantSnapshot() {
   }
 }
 
-function renderAssistantHome({ date,today,total }) {
+function renderAssistantHome({ date,today,total,percent = 0 }) {
   const alerts = assistantSnapshot()
-  return `<section class="assistant-home" aria-labelledby="dashboard-title">
-    <div class="assistant-home-main">
-      <div class="dashboard-intro">
-        <time class="dashboard-date" datetime="${today}"><span aria-hidden="true"></span>${esc(date)}</time>
-        <h1 id="dashboard-title">Resumen del equipo</h1>
-        <p>${total} ${total === 1 ? 'tarea en el espacio' : 'tareas en el espacio'}</p>
-      </div>
-      <div class="assistant-home-body">
-        <h2>Asistente de Ideario</h2>
-        <p>${alerts.overdue.length} vencidas · ${alerts.today.length} ${alerts.today.length === 1 ? 'entrega' : 'entregas'} hoy · ${alerts.ready.length} recordatorios activos</p>
-        <div class="assistant-home-actions">
-          ${assistantDotLink()}
-          <button class="btn" type="button" data-assistant="open-alerts">${menuIcon('bell')} Ver avisos</button>
-          <button class="btn primary" type="button" data-action="new-task">${menuIcon('plus')} Nueva tarea</button>
-        </div>
-      </div>
+  return `<section class="assistant-home fx-card fx-robot" aria-labelledby="dashboard-title">
+    <div class="fx-head"><h2 id="dashboard-title">Avance del equipo</h2><time class="dashboard-date" datetime="${today}">${esc(date)}</time></div>
+    <strong class="fx-big">${percent}%</strong>
+    <div class="assistant-home-body">
+      <p>${alerts.overdue.length} vencidas · ${alerts.today.length} ${alerts.today.length === 1 ? 'entrega' : 'entregas'} hoy · ${alerts.ready.length} recordatorios activos</p>
     </div>
-    <div class="assistant-home-art" title="Toca al asistente">${assistantFigure()}<span class="assistant-say" aria-hidden="true"></span></div>
+    <div class="assistant-home-art" aria-label="Toca al asistente">${assistantFigure()}<span class="assistant-say" aria-hidden="true"></span></div>
+    <div class="assistant-home-actions">
+      ${assistantDotLink()}
+      <button class="btn" type="button" data-assistant="open-alerts">Ver avisos ${menuIcon('bell')}</button>
+      <button class="btn" type="button" data-action="new-task">Nueva tarea ${menuIcon('plus')}</button>
+    </div>
+  </section>`
+}
+
+// Barras por mes: total de entregas y completadas (como "Price analytics").
+function renderMonthBars(today) {
+  const month = today.slice(0,7)
+  const months = Array.from({ length:10 },(_,i) => offsetMonth(month,i - 7))
+  const data = months.map(m => {
+    const tasks = state.tasks.filter(task => monthOf(task) === m)
+    return [m,tasks.length,tasks.filter(task => task.status === 'done').length]
+  })
+  const max = Math.max(1,...data.map(([,n]) => n))
+  const now = data.find(([m]) => m === month)
+  const label = m => new Intl.DateTimeFormat('es',{ month:'short',timeZone:'UTC' }).format(new Date(m + '-01T12:00:00Z')).replace('.','')
+  return `<section class="fx-card fx-chart" aria-label="Entregas por mes">
+    <div class="fx-head"><h2>Entregas por mes</h2>
+      <div class="fx-chips"><span class="fx-chip"><i class="total"></i>Programadas</span><span class="fx-chip"><i class="done"></i>Completadas</span>
+      <button class="fx-go" type="button" data-action="nav" data-id="timeline" aria-label="Abrir cronograma" title="Abrir cronograma">${menuIcon('chevron')}</button></div>
+    </div>
+    <strong class="fx-big">${now[1]}<small> en ${esc(monthLabel(month).split(' de ')[0])}</small></strong>
+    <div class="fx-bars" role="img" aria-label="${data.map(([m,n,d]) => `${monthLabel(m)}: ${n} programadas, ${d} completadas`).join('; ')}">
+      ${data.map(([m,n,d]) => `<div class="fx-bar${m === month ? ' is-now' : ''}">
+        <span class="fx-bar-track"><span class="fx-bar-total" style="height:${Math.round(n / max * 100)}%"></span><span class="fx-bar-done" style="height:${Math.round(d / max * 100)}%"></span></span>
+        <small>${esc(label(m))}</small>
+      </div>`).join('')}
+    </div>
+  </section>`
+}
+
+// Marcas con su avance (como "Usage plan").
+function renderHomeBrandUsage(today) {
+  const brands = homeBrandGroups().slice(0,5)
+  return `<section class="fx-card fx-brands" aria-label="Marcas">
+    <div class="fx-head"><h2>Marcas</h2><button class="fx-go" type="button" data-action="nav" data-id="brands" aria-label="Ver marcas" title="Ver marcas">${menuIcon('chevron')}</button></div>
+    ${brands.length ? `<ul>${brands.map((brand,i) => {
+      const done = brand.tasks.filter(task => task.status === 'done').length
+      const percent = brand.tasks.length ? Math.round(done / brand.tasks.length * 100) : 0
+      return `<li><button type="button" data-action="open-brand" data-id="${esc(brandRoute(brand.key))}" style="--tone:var(--palette-${homeTones[i]})">
+        <span class="fx-brand-name">${esc(brand.name)}</span><span class="fx-brand-pct">${percent}%</span>
+        <span class="fx-brand-bar"><span style="width:${percent}%"></span></span>
+      </button></li>`
+    }).join('')}</ul>` : '<p class="dashboard-empty">Asigna marcas a los proyectos.</p>'}
   </section>`
 }
 
@@ -4381,7 +4917,7 @@ function renderLogin() {
   let detail = 'Ingresa al espacio de trabajo del equipo.'
   if (!loginEnabled()) detail = 'Falta completar la configuración del acceso al servidor.'
   else if (status === 'failed') detail = 'No se pudo iniciar sesión con Google. Inténtalo de nuevo.'
-  else if (status === 'unauthorized') detail = 'Ese correo no está autorizado para entrar al equipo.'
+  else if (status === 'unauthorized') detail = 'Ese correo no está en el Equipo. Pide a la administradora que lo escriba en tu tarjeta del Equipo (campo Correo de Google) y vuelve a entrar.'
   app.innerHTML = `<main class="access-shell"><section class="access-signin">
     ${idearioLogo}<h1>Acceso a Ideario App</h1><p>${detail}</p>
     ${mode === 'local' ? `<form class="client-entry-form" data-team-entry>
@@ -4391,6 +4927,7 @@ function renderLogin() {
     </form>` : ''}
     ${mode === 'google' ? `<a class="btn primary access-google" href="/auth/google"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continuar con Google</a>` : ''}
     ${loginEnabled() ? '<span class="access-divider">o</span><a class="btn" href="/?cliente=1">Entrar con código de cliente</a>' : ''}
+    <a class="access-legal" href="/privacidad">Política de privacidad</a>
   </section></main>`
   const form = app.querySelector('[data-team-entry]')
   if (!form) return
@@ -4441,6 +4978,12 @@ function renderClientLogin(code) {
       submit.disabled = false
     }
   }
+}
+
+const accountEmailOf = person => (person?.email || '').trim().toLowerCase()
+// Quién puede generar el código y QR para clientes: la administración y quien ella autorice.
+function canShareClients() {
+  return !loginEnabled() || workspaceSession.admin || Boolean(myPerson()?.canShareClients)
 }
 
 async function editBrandAccess() {
@@ -4579,7 +5122,7 @@ async function showTaskComments(task) {
     accessRequest('/api/client-activity','POST',{ task:task.id }).then(() => loadClientActivity()).catch(() => {})
   }
 }
-const commentKinds = { suggestion:'Sugerencia',change:'Solicitud de cambio' }
+const commentKinds = { suggestion:'Sugerencia',change:'Solicitud de cambio',observation:'Observación de la pieza' }
 let liveComments = null
 
 // ---- Cronogramas compartidos con clientes (enlace por marca y mes, sin registro) ----
@@ -4591,6 +5134,68 @@ function shareMonthButton(brand,month) {
     ${menuIcon('link')}<span>Compartir y sincronizar</span>${pendingHere ? `<span class="client-activity-badge" title="Cambios del cliente por revisar">${pendingHere}</span>` : ''}
   </button>`
 }
+// Avisos dentro de la app: lo mismo que llega al celular o al PC, guardado para cada persona.
+let inbox = { items:[],unread:0 }
+const inboxTime = new Intl.DateTimeFormat('es',{ day:'numeric',month:'short',hour:'numeric',minute:'2-digit' })
+async function loadInbox(live = false) {
+  if (window.IDEARIO_PREVIEW || !workspaceSession?.user?.email || workspaceSession.role !== 'team') return
+  try {
+    const before = inbox
+    const result = await accessRequest('/api/inbox')
+    inbox = result
+    const fresh = live ? result.items.filter(item => !item.read && !before.items.some(old => old.id === item.id)) : []
+    if (fresh.length) {
+      const first = fresh[0]
+      notify(fresh.length === 1 ? `${first.title}: ${first.body}` : `Tienes ${fresh.length} avisos nuevos.`,'info',{ action:{ label:'Ver',run:showInbox } })
+    }
+    if (before.unread !== result.unread || fresh.length) {
+      if (modal.open && modal.querySelector('.inbox')) renderInboxList()
+      else if (!inlineEdit && !modal.open && !dragging) render()
+    }
+  } catch {}
+}
+function inboxAge(at) {
+  const minutes = Math.round((Date.now() - at) / 60000)
+  if (minutes < 1) return 'Ahora'
+  if (minutes < 60) return `Hace ${minutes} min`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `Hace ${hours} h`
+  return inboxTime.format(new Date(at))
+}
+function renderInboxList() {
+  const root = modal.querySelector('.inbox')
+  if (!root) return
+  const items = inbox.items
+  root.innerHTML = `<div class="inbox-head"><p>${inbox.unread ? `<strong>${inbox.unread}</strong> ${inbox.unread === 1 ? 'aviso sin leer' : 'avisos sin leer'}` : 'Estás al día'}</p>
+      ${inbox.unread ? '<button class="btn" type="button" data-inbox-all>Marcar todo como leído</button>' : ''}</div>
+    <ol>${items.length ? items.map(item => `<li class="${item.read ? '' : 'unread'}">
+      <button type="button" data-inbox-open="${esc(item.id)}">
+        <span class="inbox-dot" aria-hidden="true"></span>
+        <span class="inbox-text"><strong>${esc(item.title)}</strong>${item.body ? `<span>${esc(item.body)}</span>` : ''}
+        <time datetime="${new Date(item.at).toISOString()}">${esc(inboxAge(item.at))}</time></span>
+        ${menuIcon('right')}
+      </button></li>`).join('') : `<li class="inbox-empty">${menuIcon('bell')}<p>Aquí verás los avisos del equipo: menciones, tareas completadas, cambios en tus tareas, fechas importantes y actividad de clientes.</p></li>`}</ol>`
+}
+function showInbox() {
+  openDialog('Avisos','<div class="inbox"></div>','bell')
+  renderInboxList()
+  modal.querySelector('.inbox').addEventListener('click',async event => {
+    const all = event.target.closest('[data-inbox-all]')
+    const open = event.target.closest('[data-inbox-open]')
+    if (all) {
+      inbox = await accessRequest('/api/inbox','POST',{ all:true }).catch(() => inbox)
+      renderInboxList()
+      render()
+    } else if (open) {
+      const item = inbox.items.find(entry => entry.id === open.dataset.inboxOpen)
+      if (item && !item.read) accessRequest('/api/inbox','POST',{ ids:[item.id] }).then(result => { inbox = result; render() }).catch(() => {})
+      modal.close()
+      const hash = new URL(item?.url || '/',location.origin).hash.slice(1)
+      if (hash && hash !== route) go(hash)
+    }
+  })
+}
+
 async function loadClientActivity(live = false) {
   if (window.IDEARIO_PREVIEW || !workspaceSession || workspaceSession.role !== 'team') return
   try {
@@ -4625,6 +5230,38 @@ function renderClientActivityList() {
         ${entry.reviewed ? '' : `<button class="btn" type="button" data-activity-review="${esc(entry.id)}">Revisado</button>`}
       </div></li>`).join('') : '<li class="client-activity-empty">Cuando un cliente comente o edite su cronograma compartido, lo verás aquí.</li>'}</ol>`
 }
+// Estado de la conexión (administración): muestra en un solo lugar si todo el equipo está conectado.
+async function showConnectionStatus() {
+  openDialog('Estado de la conexión','<div class="connection-status"><p class="month-help">Revisando…</p></div>','check')
+  const root = modal.querySelector('.connection-status')
+  let info
+  try { info = await accessRequest('/api/status') } catch (error) { root.innerHTML = `<p class="month-help">${esc(error.message || 'No se pudo revisar el estado.')}</p>`; return }
+  const row = (ok,title,detail) => `<li class="${ok ? 'ok' : 'bad'}">${menuIcon(ok ? 'check' : 'alert')}<div><strong>${title}</strong><p>${detail}</p></div></li>`
+  const devicesTotal = info.team.reduce((sum,entry) => sum + entry.devices,0)
+  root.innerHTML = `<ul class="connection-checks">
+      ${row(info.storage === 'firestore','Datos guardados en Firebase',info.storage === 'firestore'
+        ? 'Todo el equipo comparte los mismos datos y no se pierden al reiniciar el servidor.'
+        : 'Los datos están en archivos del servidor: Render los borra al reiniciar y cada reinicio deja al equipo con datos distintos. En Render, agrega la variable <code>FIREBASE_SERVICE_ACCOUNT</code>.')}
+      ${row(info.login === 'google','Entrada con Google',info.login === 'google'
+        ? `Activa en <code>${esc(info.origin)}</code>. Todos deben usar esta misma dirección.`
+        : 'Falta configurar Google en Render: <code>GOOGLE_CLIENT_ID</code>, <code>GOOGLE_CLIENT_SECRET</code>, <code>IDEARIO_ORIGIN</code> e <code>IDEARIO_TEAM_EMAILS</code>.')}
+      ${row(info.live > 0,'Sincronización en vivo',`${info.live} ${info.live === 1 ? 'pantalla conectada' : 'pantallas conectadas'} ahora. Los cambios llegan a todas al instante.`)}
+      ${row(info.storage === 'firestore' || info.vapidFixed,'Notificaciones',`${devicesTotal} ${devicesTotal === 1 ? 'dispositivo activado' : 'dispositivos activados'}. ${info.storage === 'firestore' || info.vapidFixed ? 'Las claves de avisos se conservan.' : 'Sin Firebase, las claves de avisos se pierden al reiniciar y hay que activarlas de nuevo.'}`)}
+      ${row(info.fcm?.ready && !info.fcm?.lastError,'Avisos de la app de Android',!info.fcm?.ready
+        ? 'Falta la cuenta de servicio de Firebase (<code>FIREBASE_SERVICE_ACCOUNT</code>) para enviar avisos a la app de Android.'
+        : info.fcm.lastError ? `Firebase rechazó el último aviso: ${esc(info.fcm.lastError)}. Revisa que la <b>API de Firebase Cloud Messaging</b> esté habilitada en Google Cloud.`
+        : `${info.androidDevices} ${info.androidDevices === 1 ? 'teléfono registrado' : 'teléfonos registrados'} en la app de Android.`)}
+      ${row(info.keepAwake,'Servidor despierto',info.keepAwake ? 'El servidor se mantiene activo para enviar los avisos de la mañana.' : 'El servidor puede dormirse y los avisos programados se retrasan.')}
+    </ul>
+    <h3 class="connection-title">Quién puede entrar</h3>
+    <ul class="connection-team">${info.team.map(entry => `<li>
+      <span><strong>${esc(entry.name || entry.email)}</strong><small>${esc(entry.email)}</small></span>
+      <span class="connection-tags">${entry.admin ? '<em>Administración</em>' : ''}${entry.inTeam ? '' : '<em class="warn">Sin tarjeta en el Equipo</em>'}<em class="${entry.devices ? '' : 'muted'}">${entry.devices ? `${entry.devices} ${entry.devices === 1 ? 'dispositivo' : 'dispositivos'} con avisos` : 'Avisos sin activar'}</em></span>
+    </li>`).join('')}</ul>
+    ${info.peopleWithoutEmail.length ? `<p class="connection-missing">${menuIcon('alert')} Sin correo (no pueden entrar): ${info.peopleWithoutEmail.map(esc).join(', ')}. Edita su tarjeta y escribe su correo de Google.</p>` : ''}
+    <p class="month-help">Versión ${esc(info.version)} · Las apps "Ideario Preview" no se conectan con el equipo: desinstálalas y usa esta dirección o las apps de Descargas.</p>`
+}
+
 function showClientActivity() {
   openDialog('Actividad de clientes','<div class="client-activity"></div>','bell')
   renderClientActivityList()
@@ -4717,6 +5354,14 @@ async function shareMonth(brand,month) {
 }
 
 let clientScheduleRequest = 0
+function clientReferences(value) {
+  const lines = String(value || '').split(/\n+/).map(line => line.trim()).filter(Boolean)
+  if (!lines.length) return '—'
+  return `<ul class="client-refs">${lines.map(line => /^https?:\/\/\S+$/i.test(line)
+    ? `<li><a href="${esc(line)}" target="_blank" rel="noopener noreferrer">${esc(line.replace(/^https?:\/\/(www\.)?/i,'').slice(0,40))}</a></li>`
+    : `<li>${esc(line)}</li>`).join('')}</ul>`
+}
+
 async function renderClientSchedule(key) {
   const request = ++clientScheduleRequest
   try {
@@ -4730,14 +5375,35 @@ async function renderClientSchedule(key) {
       ${brands.length > 1 ? `<label>Marca<select data-client-brand>${options(brands.map(brand => [brand.key,brand.name]),selected.key)}</select></label>` : ''}
       </div>
       ${tasks.length ? `<div class="table-wrap" role="region" aria-label="Cronograma" tabindex="0"><table role="table">
-        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Tarea</th><th scope="col" role="columnheader">Estado</th><th scope="col" role="columnheader">Entrega</th><th scope="col" role="columnheader">Publicación</th><th scope="col" role="columnheader">Formato</th><th scope="col" role="columnheader">Comentarios</th></tr></thead>
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Tarea</th><th scope="col" role="columnheader">Estado</th><th scope="col" role="columnheader">Entrega</th><th scope="col" role="columnheader">Publicación</th><th scope="col" role="columnheader">Formato</th><th scope="col" role="columnheader">Tipo de publicación</th><th scope="col" role="columnheader">Texto o copy</th><th scope="col" role="columnheader">Observaciones de la pieza</th><th scope="col" role="columnheader">Recursos referentes</th><th scope="col" role="columnheader">Comentarios</th></tr></thead>
         <tbody role="rowgroup">${tasks.map(task => `<tr role="row">
           <th scope="row" role="rowheader">${esc(task.title)}</th><td role="cell"><span class="client-field-label" aria-hidden="true">Estado</span>${esc(task.status)}</td><td role="cell"><span class="client-field-label" aria-hidden="true">Entrega</span>${esc(dateLabel(task.due))}</td><td role="cell"><span class="client-field-label" aria-hidden="true">Publicación</span>${esc(dateLabel(task.publishOn))}</td>
-          <td role="cell"><span class="client-field-label" aria-hidden="true">Formato</span>${esc(task.format || '—')}</td><td class="client-comments-cell" role="cell"><button class="btn" type="button" data-client-task="${esc(task.id)}" aria-label="Comentarios de ${esc(task.title)}">Comentarios</button></td>
+          <td role="cell"><span class="client-field-label" aria-hidden="true">Formato</span>${esc(task.format || '—')}</td>
+          <td role="cell"><span class="client-field-label" aria-hidden="true">Tipo de publicación</span>${esc(task.postType || '—')}</td>
+          <td class="client-long" role="cell"><span class="client-field-label" aria-hidden="true">Texto o copy</span>${task.copy ? `<div class="client-text">${esc(task.copy)}</div>` : '—'}</td>
+          <td class="client-long client-notes-cell" role="cell"><span class="client-field-label" aria-hidden="true">Observaciones de la pieza</span>
+            ${task.notes ? `<div class="client-text">${esc(task.notes)}</div>` : ''}
+            ${(task.observations || []).length ? `<ul class="client-observations">${task.observations.map(entry => `<li><strong>${esc(entry.author)}</strong><span>${esc(entry.text)}</span></li>`).join('')}</ul>` : ''}
+            <form class="client-observe" data-client-observe="${esc(task.id)}"><textarea name="text" rows="2" maxlength="1200" required placeholder="Escribe tu observación" aria-label="Tu observación sobre ${esc(task.title)}"></textarea><button class="btn primary" type="submit">Enviar</button></form>
+          </td>
+          <td class="client-long" role="cell"><span class="client-field-label" aria-hidden="true">Recursos referentes</span>${clientReferences(task.references)}</td>
+          <td class="client-comments-cell" role="cell"><button class="btn" type="button" data-client-task="${esc(task.id)}" aria-label="Comentarios de ${esc(task.title)}">Comentarios</button></td>
         </tr>`).join('')}</tbody></table></div>` : '<p class="empty">Aún no hay tareas en el cronograma.</p>'}
     </main>`
     app.querySelector('[data-client-brand]')?.addEventListener('change',event => renderClientSchedule(event.target.value))
     app.querySelectorAll('[data-client-task]').forEach(button => button.addEventListener('click',() => showTaskComments(nameBy(tasks,button.dataset.clientTask))))
+    app.querySelectorAll('[data-client-observe]').forEach(form => form.addEventListener('submit',async event => {
+      event.preventDefault()
+      const button = form.querySelector('button')
+      const text = form.elements.text.value.trim()
+      if (!text || button.disabled) return
+      button.disabled = true
+      try {
+        await accessRequest('/api/task-comments','POST',{ task:form.dataset.clientObserve,text,kind:'observation' })
+        notify('Observación enviada al equipo.','success')
+        await renderClientSchedule(selected.key)
+      } catch(error) { notify(error.message,'error'); button.disabled = false }
+    }))
     animateEntrance(app.querySelector('.client-schedule'))
   } catch (error) {
     if (request !== clientScheduleRequest) return
@@ -4746,7 +5412,37 @@ async function renderClientSchedule(key) {
   }
 }
 
+// Instalador de Windows: abre Edge en ?instalar=1 para instalar Ideario como app de Windows
+// (menú Inicio, barra de tareas y avisos con el nombre e ícono de Ideario App).
+function offerDesktopInstall() {
+  if (!new URLSearchParams(location.search).has('instalar') || installedApp() || nativeApp) return
+  history.replaceState(null,'',location.pathname + location.hash)
+  const draw = () => {
+    const ready = Boolean(installPrompt)
+    openDialog('Instalar Ideario App',`<div class="install-guide desktop-install">
+      <p>Instala Ideario App como una app de Windows: tendrá su propia ventana, estará en el menú Inicio y los avisos llegarán con el nombre de <strong>Ideario App</strong>.</p>
+      ${ready ? '<button class="btn primary" type="button" data-desktop-install>' + menuIcon('down') + ' Instalar Ideario App</button>'
+        : `<ol><li>Arriba a la derecha de Edge, toca el menú <strong>⋯</strong>.</li><li>Elige <strong>Aplicaciones → Instalar Ideario App</strong> (o <strong>Instalar este sitio como aplicación</strong>).</li><li>Confirma con <strong>Instalar</strong>.</li></ol>
+          <p class="install-note">Si no aparece la opción, puede que ya esté instalada: búscala en el menú Inicio como <strong>Ideario App</strong>.</p>`}
+      <p class="install-note">Luego entra con Google y activa los avisos en <strong>Editar perfil → Notificaciones</strong>.</p>
+    </div>`,'down')
+    const button = modal.querySelector('[data-desktop-install]')
+    if (button) button.onclick = async () => {
+      const prompt = installPrompt
+      installPrompt = null
+      try { await prompt.prompt() } catch {}
+      modal.close()
+    }
+  }
+  // Edge avisa que se puede instalar unos segundos después de cargar.
+  const started = Date.now()
+  const wait = setInterval(() => {
+    if (installPrompt || Date.now() - started > 4000) { clearInterval(wait); draw() }
+  },250)
+}
+
 async function startWorkspace() {
+  setTimeout(offerDesktopInstall,300)
   const response = await fetch('/api/session',{ cache:'no-store' })
   // Allow the existing local preview to render while its server is being restarted.
   workspaceSession = response.status === 404 ? { mode:'preview',role:'team' } : await response.json()
@@ -4773,8 +5469,16 @@ async function startWorkspace() {
   animateIdearioLogo()
   startLiveSync()
   loadClientActivity()
+  loadInbox()
   linkTeamProfile().catch(() => {})
-  if (workspaceSession.user?.email && pushSupported()) {
+  if (workspaceSession.user?.email && nativeApp && pushSupported()) {
+    // App de Android: renueva el registro del teléfono o invita a activar los avisos.
+    const current = nativePushState()
+    if (current === 'granted') registerNativePush().catch(() => {})
+    else if (current === 'default') setTimeout(() => notify('Activa las notificaciones para recibir los avisos del equipo en este teléfono.','info',{ action:{ label:'Activar',run:() => registerNativePush().then(result => { if (result.state === 'granted') notify('Notificaciones activadas en este teléfono.') }).catch(() => {}) } }),2500)
+  } else if (workspaceSession.user?.email && androidBrowser()) {
+    dropBrowserPush()
+  } else if (workspaceSession.user?.email && pushSupported()) {
     if (Notification.permission === 'granted') subscribePush().catch(() => {})
     else if (Notification.permission === 'default' && !localStorage.getItem('ideario-push-hint')) {
       localStorage.setItem('ideario-push-hint','1')
