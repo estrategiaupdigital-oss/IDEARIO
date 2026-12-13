@@ -3942,3 +3942,23 @@ html{-webkit-text-size-adjust:100%}
 :is(.assistant-bubble-art,.assistant-panel-art) .bot-svg{transform:scale(1.32) translateY(-7%)}
 :is(.assistant-bubble-art,.assistant-panel-art) .bot-antenna{display:none}
 :is(.assistant-bubble-art,.assistant-panel-art) .bot-sparks{display:none}
+
+/* ===== Marcas sin degradado: color sólido ===== */
+:root:not(#a):not(#b) .brand-mini-card,:root:not(#a):not(#b) .brand-cover.brand-cover-card{background:#74089c}
+:root:not(#a):not(#b) .brand-mini-card.unassigned{background:#3f3f46}
+:root:not(#a):not(#b) .brand-mini-card.with-cover .bmc-bg::after,:root:not(#a):not(#b) .brand-cover-card.with-cover .brand-cover-hero::after{background:#0009}
+
+/* ===== Cuadros sin sombra ===== */
+:root:not(#a):not(#b) :is(.brand-mini-card,.brand-cover-card,.bmc-portrait,.brand-cover-card .brand-photo,.person-card,.dashboard-panel,.fx-card,.section-kpi,.brand-overview-card,.timeline-panel,.calendar-board,.table-wrap,.brand-month-group,.project-card,.cal-day){box-shadow:none}
+
+/* ===== Inicio › Marcas: botón redondo arriba a la derecha (no estirado) ===== */
+:root:not(#a):not(#b) .fx-brands .fx-head{flex-wrap:nowrap}
+:root:not(#a):not(#b) .fx-brands .fx-head .fx-go{display:grid;place-items:center;width:36px;height:36px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--raised);color:var(--ink)}
+:root:not(#a):not(#b) .fx-brands .fx-head .fx-go:hover{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+
+/* ===== Tareas por mes: separación visible entre meses ===== */
+:root:not(#a):not(#b) .content .brand-month-group+.brand-month-group{margin-top:22px;padding-top:18px;border-top:2px solid var(--line)}
+:root:not(#a):not(#b) .content .brand-month-group>summary{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--raised);border:1px solid var(--line);border-radius:14px;font-size:15px}
+:root:not(#a):not(#b) .content .brand-month-group[open]>summary{margin-bottom:10px}
+:root:not(#a):not(#b) .fx-go .menu-icon::before{display:none}
+:root:not(#a):not(#b) .content .brand-month-group+.brand-month-group{border-radius:0}
