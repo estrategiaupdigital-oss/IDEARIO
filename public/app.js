@@ -704,7 +704,7 @@ function animateNavigation(from, to) {
   if (!content || reducedMotion.matches || typeof content.animate !== 'function') return
   const direction = routePosition(to) >= routePosition(from) ? 1 : -1
   const easing = 'cubic-bezier(.2,.8,.2,1)'
-  content.animate([{ transform:`translateX(${direction * 16}px)` },{ transform:'none' }],{ duration:280,easing })
+  content.animate([{ transform:`translateX(${direction * 16}px)` },{ transform:'none' }],{ duration:240,easing })
   const limit = innerHeight
   // En celulares se animan menos bloques y más rápido: la entrada se siente ágil.
   const phone = matchMedia('(pointer:coarse)').matches
@@ -1313,23 +1313,24 @@ function topAvatar() {
     <span class="top-account-text"><small>${esc(role || 'Mi cuenta')}</small><strong>${esc(name || 'Mi perfil')}</strong></span>
   </button>
   <div class="account-menu" id="account-menu" popover role="menu" aria-label="Mi cuenta">
-    <div class="account-hero">
-      <div class="account-hero-photo">${picture}</div>
-      <div class="account-hero-text"><strong>${esc(name || 'Mi perfil')}</strong>${role ? `<small>${esc(role)}</small>` : ''}</div>
-    </div>
-    ${stats.person ? `<div class="account-stats">
-      <div class="account-progress"><span>Cómo vas</span><strong>${stats.percent}%</strong></div>
-      <div class="account-bar"><span style="width:${stats.percent}%"></span></div>
-      <dl>
+    <section class="profile-pro" aria-label="Mi perfil">
+      <span class="profile-pro-photo">${picture}</span>
+      ${stats.person ? `<span class="profile-pro-badge">${stats.percent}% al día</span>` : ''}
+      <strong class="profile-pro-name">${esc(name || 'Mi perfil')}</strong>
+      ${role ? `<span class="profile-pro-role">${esc(role)}</span>` : ''}
+      ${stats.person ? `<dl class="profile-pro-stats">
         <div><dt>Abiertas</dt><dd>${stats.open}</dd></div>
-        <div><dt>Completadas</dt><dd>${stats.done}</dd></div>
+        <div><dt>Hechas</dt><dd>${stats.done}</dd></div>
         <div class="${stats.late ? 'is-late' : ''}"><dt>Vencidas</dt><dd>${stats.late}</dd></div>
-        <div><dt>Esta semana</dt><dd>${stats.week}</dd></div>
-      </dl>
-      ${stats.open ? `<button type="button" class="account-mine" data-action="person-tasks" data-id="${esc(stats.person.id)}">Ver mis tareas <span class="round-go" aria-hidden="true">↗</span></button>` : ''}
-    </div>` : '<p class="account-nocard">Tu correo aún no está en una tarjeta del Equipo, por eso no hay cifras tuyas.</p>'}
+        <div><dt>Semana</dt><dd>${stats.week}</dd></div>
+      </dl>` : '<p class="account-nocard">Tu correo aún no está en una tarjeta del Equipo, por eso no hay cifras tuyas.</p>'}
+      <div class="profile-pro-actions">
+        <button type="button" class="profile-pro-btn" role="menuitem" data-action="edit-profile">Mi perfil</button>
+        ${stats.person ? `<button type="button" class="profile-pro-btn is-main" role="menuitem" data-action="person-tasks" data-id="${esc(stats.person.id)}">Mis tareas</button>` : ''}
+      </div>
+    </section>
     <div class="account-items">
-      ${item('edit-profile','people','Mi perfil y avisos')}
+      ${item('edit-profile','bell','Perfil y avisos')}
       ${item('appearance','appearance','Apariencia')}
       ${installOffered() ? item('install-app','down','Instalar app') : ''}
       ${workspaceSession?.user ? item('logout','people','Cerrar sesión') : ''}
@@ -3231,25 +3232,24 @@ function renderPeople() {
       const cover = profileBackground(person) === 'cover' ? workspaceImage(person.cover) : ''
       const assigned = state.tasks.filter(task => assigneeIds(task).includes(person.id))
       const done = assigned.filter(task => task.status === 'done').length
-      return `<article class="person-card person-gradient" style="${profileGradientStyle(person.gradientColor)}">
-        <button class="person-card-edit icon-btn" data-action="edit-person" data-id="${esc(person.id)}" aria-label="Editar" title="Editar perfil de ${esc(person.name)}">${menuIcon('edit')}</button>
-        ${cover ? `<img class="person-card-cover person-framed-image" src="${esc(cover)}" style="${personFrameStyle(savedPersonFrame(person,'cover'))}" alt="">` : ''}
-        <div class="person-card-info">
-          ${photo ? `<span class="person-card-photo avatar"><img class="person-framed-image" src="${esc(photo)}" style="${personFrameStyle(person.photoFrame)}" alt=""></span>` : avatar(person)}
-          <h2>${esc(person.name)}</h2>
-          ${person.role ? `<p class="person-card-role">${esc(person.role)}</p>` : ''}
-          ${loginEnabled() && !person.email?.trim() ? `<p class="person-card-noaccess">${menuIcon('alert')} Sin correo: no puede entrar</p>` : ''}
-          ${loginEnabled() && workspaceSession.admin && person.email?.trim() && accountEmailOf(person) !== accountEmailOf({ email:workspaceSession.user?.email }) ? `<button type="button" class="person-qr-toggle" data-action="toggle-share-permission" data-id="${esc(person.id)}" aria-pressed="${Boolean(person.canShareClients)}" title="Permitir que comparta el código y QR con clientes">
+      const percent = assigned.length ? Math.round(done / assigned.length * 100) : 0
+      return `<article class="person-card profile-pro-card" style="${profileGradientStyle(person.gradientColor)}">
+        <span class="profile-pro-photo">${photo ? `<img class="person-framed-image" src="${esc(photo)}" style="${personFrameStyle(person.photoFrame)}" alt="">` : `<span>${esc(initials(person.name || '?'))}</span>`}</span>
+        <span class="profile-pro-badge">${percent}% al día</span>
+        <h2 class="profile-pro-name">${esc(person.name)}</h2>
+        ${person.role ? `<p class="profile-pro-role">${esc(person.role)}</p>` : ''}
+        ${loginEnabled() && !person.email?.trim() ? `<p class="person-card-noaccess">${menuIcon('alert')} Sin correo: no puede entrar</p>` : ''}
+        ${loginEnabled() && workspaceSession.admin && person.email?.trim() && accountEmailOf(person) !== accountEmailOf({ email:workspaceSession.user?.email }) ? `<button type="button" class="person-qr-toggle" data-action="toggle-share-permission" data-id="${esc(person.id)}" aria-pressed="${Boolean(person.canShareClients)}" title="Permitir que comparta el código y QR con clientes">
             <span class="person-qr-switch" aria-hidden="true"></span><span>Compartir QR con clientes</span>
           </button>` : loginEnabled() && person.canShareClients ? `<p class="person-qr-badge">${menuIcon('check')} Puede compartir QR con clientes</p>` : ''}
-          <dl class="person-card-stats">
-            <div><dt>Abiertas</dt><dd>${assigned.length - done}</dd></div>
-            <div><dt>Completadas</dt><dd>${done}</dd></div>
-          </dl>
-          <div class="person-card-progress" aria-label="${assigned.length ? Math.round(done / assigned.length * 100) : 0}% completado"><span style="width:${assigned.length ? Math.round(done / assigned.length * 100) : 0}%"></span></div>
-        </div>
-        <div class="person-card-actions">
-          <button class="btn" data-action="person-tasks" data-id="${esc(person.id)}">Ver tareas<span class="round-go" aria-hidden="true">↗</span></button>
+        <dl class="profile-pro-stats">
+          <div><dt>Abiertas</dt><dd>${assigned.length - done}</dd></div>
+          <div><dt>Completadas</dt><dd>${done}</dd></div>
+          <div><dt>Avance</dt><dd>${percent}%</dd></div>
+        </dl>
+        <div class="profile-pro-actions">
+          <button type="button" class="profile-pro-btn" data-action="edit-person" data-id="${esc(person.id)}" title="Editar perfil de ${esc(person.name)}">Editar</button>
+          <button type="button" class="profile-pro-btn is-main" data-action="person-tasks" data-id="${esc(person.id)}">Ver tareas</button>
         </div>
       </article>`
     }).join('') || '<p class="empty">Aún no hay integrantes.</p>'}</div>`

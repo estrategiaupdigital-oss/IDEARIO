@@ -1,5 +1,6 @@
 import { createServer } from 'node:http'
-import { readFileSync, mkdirSync, existsSync } from 'node:fs'
+import { readFileSync, mkdirSync, existsSync, statSync } from 'node:fs'
+import { gzipSync, brotliCompressSync, constants as zlibConstants } from 'node:zlib'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
@@ -42,6 +43,36 @@ const files = {
 const version = createHash('sha256').update(Object.values(files).map(([file]) => {
   try { return readFileSync(join(root,'public',file)) } catch { return '' }
 }).join('|')).digest('hex').slice(0,12)
+// Archivos de la app: se guardan en memoria ya comprimidos (brotli o gzip) y con huella (ETag).
+// Si el navegador ya los tiene, recibe un 304 de pocos bytes en vez de volver a descargarlos.
+const staticCache = new Map()
+function staticEntry(file) {
+  const full = join(root,'public',file)
+  const mtime = statSync(full).mtimeMs
+  const cached = staticCache.get(file)
+  if (cached?.mtime === mtime) return cached
+  const body = readFileSync(full)
+  const compressible = /\.(html|css|js|webmanifest|json|svg)$/.test(file)
+  const entry = {
+    mtime,body,
+    etag:'"' + createHash('sha1').update(body).digest('base64url').slice(0,20) + '"',
+    br:compressible ? brotliCompressSync(body,{ params:{ [zlibConstants.BROTLI_PARAM_QUALITY]:10 } }) : null,
+    gzip:compressible ? gzipSync(body,{ level:9 }) : null
+  }
+  staticCache.set(file,entry)
+  return entry
+}
+function sendStatic(req,res,file,type) {
+  const entry = staticEntry(file)
+  const headers = { 'Content-Type':type,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff','ETag':entry.etag,'Vary':'Accept-Encoding' }
+  if (req.headers['if-none-match'] === entry.etag) return res.writeHead(304,headers).end()
+  const accepted = String(req.headers['accept-encoding'] || '')
+  let body = entry.body
+  if (entry.br && /\bbr\b/.test(accepted)) { body = entry.br; headers['Content-Encoding'] = 'br' }
+  else if (entry.gzip && /\bgzip\b/.test(accepted)) { body = entry.gzip; headers['Content-Encoding'] = 'gzip' }
+  headers['Content-Length'] = body.length
+  res.writeHead(200,headers).end(req.method === 'HEAD' ? undefined : body)
+}
 const json = (res, status, value) => res.writeHead(status, {
   'Content-Type': 'application/json',
   'Cache-Control': 'no-store',
@@ -190,8 +221,7 @@ createServer(async (req, res) => {
   if (!Object.hasOwn(files, path)) return res.writeHead(404).end()
   const [file, type] = files[path]
   if (!existsSync(join(root,'public',file))) return res.writeHead(404).end()
-  res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' })
-  res.end(readFileSync(join(root, 'public', file)))
+  sendStatic(req,res,file,type)
 }).listen(Number(process.env.PORT || 3000), '0.0.0.0', () => console.log('Ideario App listo'))
 
 // En Render gratis el servidor se duerme tras 15 minutos sin visitas: se visita a sí mismo para seguir

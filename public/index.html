@@ -8,6 +8,27 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon-192.png?v=ideario">
 <link rel="icon" href="/icon-192.png?v=ideario">
+<link rel="preload" href="/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="/app.js">
+<script>
+// Tema guardado antes de pintar: sin destello de color al abrir.
+try{var a=JSON.parse(localStorage.getItem('nexo-appearance')||'{}'),d=a.backdrop!=='white'&&(a.mode==='dark'||(a.mode!=='light'&&(!a.mode||matchMedia('(prefers-color-scheme: dark)').matches)));document.documentElement.dataset.theme=d?'dark':'light'}catch(e){}
+</script>
+<style>
+/* Vista previa mientras carga: la app nunca se ve en blanco */
+.boot{min-height:100vh;padding:14px clamp(14px,2.4vw,32px);box-sizing:border-box;background:#08080a}
+:root[data-theme=light] .boot{background:#f3f4ef}
+.boot i{display:block;border-radius:22px;background:linear-gradient(100deg,#ffffff0d 30%,#ffffff1f 50%,#ffffff0d 70%) 0 0/300% 100%;animation:boot 1.2s ease-in-out infinite}
+:root[data-theme=light] .boot i{background-image:linear-gradient(100deg,#0000000a 30%,#00000014 50%,#0000000a 70%)}
+.boot-top{display:flex;gap:12px;align-items:center}
+.boot-top i:first-child{width:140px;height:50px;border-radius:999px}.boot-top i:nth-child(2){flex:1;max-width:760px;height:50px;border-radius:999px;margin:0 auto}.boot-top i:last-child{width:170px;height:50px;border-radius:999px}
+.boot-title{width:min(420px,70%);height:54px;margin:44px 0 26px}
+.boot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}.boot-grid i{height:230px}
+@keyframes boot{from{background-position:100% 0}to{background-position:0 0}}
+@media(max-width:700px){.boot-top i:nth-child(2){display:none}.boot-title{margin:30px 0 18px}.boot-grid i{height:150px}}
+@media(prefers-reduced-motion:reduce){.boot i{animation:none}}
+</style>
 <link id="workspace-style" rel="stylesheet" href="/style.css">
 <title>Ideario App · Espacio de trabajo</title>
 </head>
@@ -23,7 +44,7 @@
     <path id="ideario-o" d="M1219 800 C1225 742 1267 699 1327 698 C1386 697 1431 743 1431 799 C1431 866 1386 910 1323 910 C1263 910 1213 866 1219 800 Z M1290 807 C1298 854 1317 891 1337 886 C1358 880 1366 848 1359 797 C1352 749 1332 718 1315 721 C1294 724 1283 757 1290 807 Z"/>
   </defs>
 </svg>
-<div id="app"><p class="loading">Cargando Ideario App…</p></div>
+<div id="app"><div class="boot" role="status" aria-label="Cargando Ideario App"><div class="boot-top"><i></i><i></i><i></i></div><i class="boot-title"></i><div class="boot-grid"><i></i><i></i><i></i><i></i></div></div></div>
 <div id="assistant-shell">
   <section id="assistant-panel" aria-label="Asistente de Ideario" hidden>
     <header class="assistant-panel-head">
@@ -55,7 +76,7 @@
   </button>
 </div>
 <dialog id="modal"></dialog>
-<div class="toast" id="toast" role="status" hidden></div>
+<ol class="toaster" id="toast" popover="manual" aria-label="Avisos" hidden></ol>
 <script type="module" src="/app.js"></script>
 </body>
 </html>
