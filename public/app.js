@@ -5625,3 +5625,76 @@ else startWorkspace().catch(() => {
   app.innerHTML = '<p class="loading">No se pudo cargar Ideario App. <a href="/">Volver a intentar</a></p>'
 })
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})
+
+// Selector de color propio en celular: reemplaza la ventana gris del sistema por una con el estilo de la app.
+const pickerSwatches = ['#EF4444','#F97316','#F59E0B','#EAB308','#84CC16','#22C55E','#10B981','#14B8A6','#06B6D4','#0EA5E9','#3B82F6','#6366F1','#8B5CF6','#A855F7','#D946EF','#EC4899','#F43F5E','#78716C','#111111','#FFFFFF']
+const hexToHsv = hex => {
+  const n = parseInt(hex.slice(1),16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255
+  const max = Math.max(r,g,b), d = max - Math.min(r,g,b)
+  let h = 0
+  if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return { h:Math.round((h * 60 + 360) % 360), s:Math.round(max ? d / max * 100 : 0), v:Math.round(max * 100) }
+}
+const hsvToHex = ({ h,s,v }) => {
+  s /= 100; v /= 100
+  const f = k => { const x = (k + h / 60) % 6; return v - v * s * Math.max(0,Math.min(x,4 - x,1)) }
+  return '#' + [f(5),f(3),f(1)].map(x => Math.round(x * 255).toString(16).padStart(2,'0')).join('').toUpperCase()
+}
+function openColorPicker(input) {
+  const start = /^#[0-9a-f]{6}$/i.test(input.value) ? input.value.toUpperCase() : '#8B5CF6'
+  let hsv = hexToHsv(start)
+  let exact = start
+  const sheet = document.createElement('dialog')
+  sheet.className = 'color-sheet'
+  sheet.innerHTML = `<form method="dialog">
+    <header><h2>Elegir color</h2><span class="color-sheet-preview"></span></header>
+    <div class="color-sheet-swatches">${pickerSwatches.map(color => `<button type="button" data-swatch="${color}" style="--sw:${color}" aria-label="${color}"></button>`).join('')}</div>
+    <label class="color-sheet-range"><span>Tono</span><input type="range" min="0" max="359" data-hsv="h"></label>
+    <label class="color-sheet-range"><span>Intensidad</span><input type="range" min="0" max="100" data-hsv="s"></label>
+    <label class="color-sheet-range"><span>Brillo</span><input type="range" min="0" max="100" data-hsv="v"></label>
+    <label class="color-sheet-hex"><span>Código</span><input type="text" maxlength="7" spellcheck="false" autocomplete="off"></label>
+    <footer><button type="button" class="btn" data-color-cancel>Cancelar</button><button type="button" class="btn primary" data-color-ok>Usar color</button></footer>
+  </form>`
+  const hexField = sheet.querySelector('.color-sheet-hex input')
+  const paint = (fromHex) => {
+    const hex = exact || hsvToHex(hsv)
+    sheet.style.setProperty('--pick',hex)
+    sheet.style.setProperty('--pick-h',hsv.h)
+    sheet.style.setProperty('--pick-full',hsvToHex({ h:hsv.h,s:100,v:100 }))
+    sheet.style.setProperty('--pick-gray',hsvToHex({ h:hsv.h,s:0,v:hsv.v }))
+    sheet.style.setProperty('--pick-sat',hsvToHex({ h:hsv.h,s:hsv.s,v:100 }))
+    sheet.querySelectorAll('[data-hsv]').forEach(range => { range.value = hsv[range.dataset.hsv] })
+    if (!fromHex) hexField.value = hex
+    sheet.querySelectorAll('[data-swatch]').forEach(button => button.setAttribute('aria-pressed',String(button.dataset.swatch === hex)))
+  }
+  sheet.addEventListener('input',event => {
+    const key = event.target.dataset.hsv
+    if (key) { hsv = { ...hsv,[key]:Number(event.target.value) }; exact = ''; paint() }
+    else if (event.target === hexField) {
+      const value = hexField.value.trim().replace(/^#?/,'#')
+      if (/^#[0-9a-f]{6}$/i.test(value)) { exact = value.toUpperCase(); hsv = hexToHsv(exact); paint(true) }
+    }
+  })
+  const close = () => { sheet.close(); sheet.remove() }
+  sheet.addEventListener('click',event => {
+    const swatch = event.target.closest('[data-swatch]')
+    if (swatch) { exact = swatch.dataset.swatch; hsv = hexToHsv(exact); paint(); return }
+    if (event.target.closest('[data-color-cancel]') || event.target === sheet) return close()
+    if (event.target.closest('[data-color-ok]')) {
+      input.value = (exact || hsvToHex(hsv)).toLowerCase()
+      input.dispatchEvent(new Event('input',{ bubbles:true }))
+      input.dispatchEvent(new Event('change',{ bubbles:true }))
+      close()
+    }
+  })
+  sheet.addEventListener('cancel',event => { event.preventDefault(); close() })
+  document.body.append(sheet)
+  paint()
+  sheet.showModal()
+}
+document.addEventListener('click',event => {
+  const input = event.target.closest?.('input[type="color"]') || event.target.closest?.('label')?.querySelector(':scope > input[type="color"]')
+  if (!input || !touchScreen.matches || input.disabled) return
+  event.preventDefault()
+  openColorPicker(input)
+},true)

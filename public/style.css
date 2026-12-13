@@ -3989,3 +3989,38 @@ html{-webkit-text-size-adjust:100%}
 :root:not(#a):not(#b) .brand-mini-card:not(.with-cover) .brand-overview-open .round-go{background:var(--surface);color:var(--ink)}
 :root:not(#a):not(#b) .brand-cover-card:not(.with-cover) :is(.brand-cover-actions .btn,.brand-back,.brand-name-edit,.brand-cover-month){background:var(--raised);border:1px solid var(--line);color:var(--ink)}
 :root:not(#a):not(#b) .brand-cover.brand-cover-card:not(.with-cover){min-height:0}
+
+/* ===== Selector de color propio (celular) ===== */
+dialog.color-sheet{width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:auto auto max(12px,env(safe-area-inset-bottom,0px));padding:0;border:1px solid var(--line);border-radius:26px;background:var(--surface);color:var(--ink);overflow:auto;animation:color-sheet-in .2s cubic-bezier(.22,1,.36,1)}
+dialog.color-sheet::backdrop{background:#0008}
+@keyframes color-sheet-in{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+.color-sheet form{display:grid;gap:14px;padding:18px}
+.color-sheet header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.color-sheet h2{margin:0;font-size:19px;font-weight:600}
+.color-sheet-preview{width:46px;height:46px;border-radius:14px;background:var(--pick);border:1px solid var(--line)}
+.color-sheet-swatches{display:grid;grid-template-columns:repeat(10,1fr);gap:8px}
+.color-sheet-swatches button{aspect-ratio:1;min-width:0;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--sw);cursor:pointer}
+.color-sheet-swatches button[aria-pressed="true"]{outline:3px solid var(--ink);outline-offset:2px}
+.color-sheet-range,.color-sheet-hex{display:grid;gap:6px;font-size:12px;font-weight:700;color:var(--muted)}
+.color-sheet-range input{-webkit-appearance:none;appearance:none;width:100%;height:30px;margin:0;border-radius:999px;border:1px solid var(--line);background:transparent;touch-action:none}
+.color-sheet-range input[data-hsv="h"]{background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.color-sheet-range input[data-hsv="s"]{background:linear-gradient(90deg,var(--pick-gray),var(--pick-full))}
+.color-sheet-range input[data-hsv="v"]{background:linear-gradient(90deg,#000,var(--pick-sat))}
+.color-sheet-range input::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:var(--pick);border:3px solid #fff;box-shadow:0 0 0 1px #0004}
+.color-sheet-range input::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--pick);border:3px solid #fff}
+.color-sheet-hex input{min-height:44px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:600 15px ui-monospace,monospace;text-transform:uppercase}
+.color-sheet footer{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.color-sheet footer .btn{min-height:48px;justify-content:center;border-radius:999px}
+
+/* ===== Marca: el botón de volver no queda tapado ===== */
+:root:not(#a):not(#b) .brand-cover-card .brand-cover-actions{left:68px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;pointer-events:none}
+:root:not(#a):not(#b) .brand-cover-card .brand-cover-actions>*{pointer-events:auto}
+:root:not(#a):not(#b) .brand-cover-card .brand-back{z-index:3}
+@media(max-width:700px){:root:not(#a):not(#b) .brand-cover-card .brand-cover-actions .btn{min-height:32px;padding:0 11px;font-size:11.5px}}
+
+/* ===== App Android: sin espacio doble arriba y abajo (la app ya deja el de las barras del sistema) ===== */
+@media(max-width:700px){
+  :root.android-app:not(#a):not(#b) .top{padding-top:0;min-height:50px}
+  :root.android-app.dock-nav{--android-nav:82px}
+  :root.android-app.dock-nav:not(#a):not(#b) .mobile-nav{bottom:10px}
+}

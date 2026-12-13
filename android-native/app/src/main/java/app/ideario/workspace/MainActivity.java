@@ -64,7 +64,8 @@ public class MainActivity extends Activity {
                 left = insets.getSystemWindowInsetLeft(); right = insets.getSystemWindowInsetRight();
             }
             view.setPadding(left, top, right, bottom);
-            return insets;
+            // El espacio ya quedó reservado aquí: la página no debe sumarlo otra vez.
+            return Build.VERSION.SDK_INT >= 30 ? WindowInsets.CONSUMED : insets.consumeSystemWindowInsets();
         });
         setContentView(root);
         getWindow().setStatusBarColor(BACKGROUND);
