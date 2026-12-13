@@ -4508,22 +4508,22 @@ function assistantFigure() {
     <span class="assistant-pose">
       <svg class="assistant-layer bot-svg" viewBox="0 0 200 200" focusable="false">
         <g class="bot-tilt">
-          <g class="bot-antenna"><path d="M95 52 L97 30" stroke="#151518" stroke-width="7" stroke-linecap="round"/><circle cx="97" cy="24" r="12" fill="#ffd60a" stroke="#151518" stroke-width="4"/><ellipse cx="93" cy="20" rx="3.6" ry="2.4" fill="#fff8b8"/></g>
-          <g class="bot-ear bot-ear-l"><rect x="14" y="88" width="34" height="56" rx="16" fill="#b48cf0" stroke="#151518" stroke-width="4.5"/><ellipse cx="24" cy="116" rx="7" ry="19" fill="#c9a8f7" stroke="#151518" stroke-width="3.5"/></g>
-          <g class="bot-ear bot-ear-r"><rect x="152" y="80" width="32" height="54" rx="16" fill="#a87fe8" stroke="#151518" stroke-width="4.5"/></g>
-          <rect class="bot-shell" x="34" y="50" width="134" height="110" rx="54" fill="#fbf6ea" stroke="#151518" stroke-width="5"/>
-          <path d="M44 120 Q60 152 104 154 Q146 152 160 124 L160 132 Q146 160 104 160 Q56 158 42 128Z" fill="#ece3cf"/>
-          <rect class="bot-screen" x="50" y="66" width="104" height="78" rx="34" fill="#0f0f12" stroke="#151518" stroke-width="4"/>
-          <path d="M62 80 Q100 66 140 74" stroke="#3a3a42" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <g class="bot-antenna"><path d="M100 64 V40" stroke="#17171b" stroke-width="6" stroke-linecap="round"/><circle cx="100" cy="31" r="11" fill="#ffd60a" stroke="#17171b" stroke-width="4"/><circle cx="96.5" cy="27.5" r="3.2" fill="#fff6b0"/></g>
+          <g class="bot-ear bot-ear-l"><rect x="19" y="90" width="28" height="48" rx="13" fill="#b28af0" stroke="#17171b" stroke-width="4.5"/><rect x="25" y="98" width="7" height="30" rx="3.5" fill="#d6c0fa"/></g>
+          <g class="bot-ear bot-ear-r"><rect x="153" y="90" width="28" height="48" rx="13" fill="#b28af0" stroke="#17171b" stroke-width="4.5"/><rect x="168" y="98" width="7" height="30" rx="3.5" fill="#d6c0fa"/></g>
+          <rect class="bot-shell" x="36" y="62" width="128" height="104" rx="48" fill="#fdf8ee" stroke="#17171b" stroke-width="5"/>
+          <path d="M42 128 Q54 160 100 162 Q146 160 158 128 Q156 154 100 160 Q46 156 42 128Z" fill="#ebe2d0"/>
+          <rect class="bot-screen" x="50" y="76" width="100" height="74" rx="32" fill="#111115" stroke="#17171b" stroke-width="3"/>
+          <path d="M66 88 Q100 80 134 88" stroke="#34343c" stroke-width="4" fill="none" stroke-linecap="round"/>
           <g class="bot-face">
-            <g class="bot-eye bot-eye-l"><ellipse class="bot-eye-open" cx="80" cy="102" rx="9" ry="12" fill="#fff"/><path class="bot-eye-wink" d="M69 108 Q80 94 91 106" stroke="#fff" stroke-width="5.5" fill="none" stroke-linecap="round"/></g>
-            <g class="bot-eye bot-eye-r"><ellipse class="bot-eye-open" cx="126" cy="99" rx="10" ry="14" fill="#fff"/><path class="bot-eye-wink" d="M115 104 Q126 92 137 102" stroke="#fff" stroke-width="5.5" fill="none" stroke-linecap="round"/></g>
-            <path class="bot-mouth" d="M94 113 Q104 111 113 109 Q114 126 104 128 Q95 128 94 113Z" fill="#c39af5"/>
+            <g class="bot-eye bot-eye-l"><ellipse class="bot-eye-open" cx="80" cy="111" rx="8.5" ry="11.5" fill="#fff"/><path class="bot-eye-wink" d="M70 115 Q80 103 90 115" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></g>
+            <g class="bot-eye bot-eye-r"><ellipse class="bot-eye-open" cx="120" cy="111" rx="8.5" ry="11.5" fill="#fff"/><path class="bot-eye-wink" d="M110 115 Q120 103 130 115" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></g>
+            <path class="bot-mouth" d="M91 124 H109 Q109 138 100 138 Q91 138 91 124Z" fill="#c39af5"/>
           </g>
         </g>
-        <g class="bot-sparks"><path d="M168 46 L180 26 L186 30 L174 50Z" fill="#ffd60a" stroke="#151518" stroke-width="3" stroke-linejoin="round"/><path d="M174 62 L192 52 L195 58 L177 67Z" fill="#ffd60a" stroke="#151518" stroke-width="3" stroke-linejoin="round"/></g>
+        <g class="bot-sparks"><path d="M146 40 L154 24" stroke="#17171b" stroke-width="9" stroke-linecap="round"/><path d="M146 40 L154 24" stroke="#ffd60a" stroke-width="4.5" stroke-linecap="round"/><path d="M156 50 L171 42" stroke="#17171b" stroke-width="9" stroke-linecap="round"/><path d="M156 50 L171 42" stroke="#ffd60a" stroke-width="4.5" stroke-linecap="round"/></g>
       </svg>
-    </span><span class="assistant-spark"></span><span class="assistant-zz">z</span><span class="assistant-heart">♥</span>
+    </span><span class="bot-shadow"></span><span class="assistant-spark"></span><span class="assistant-zz">z</span><span class="assistant-heart">♥</span>
   </span>`
 }
 

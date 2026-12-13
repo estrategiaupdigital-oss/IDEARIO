@@ -3883,7 +3883,7 @@ html{-webkit-text-size-adjust:100%}
 /* ===== Robot nuevo: cabeza con antena, ojos y boca que se mueven ===== */
 :root:not(#a):not(#b) .assistant-layer.bot-svg{filter:none;overflow:visible}
 .bot-svg *{transform-box:view-box}
-.bot-tilt{transform-origin:100px 150px;transform:rotate(calc(-7deg + var(--look-x) * 7deg)) translate(calc(var(--look-x) * 3px),calc(var(--look-y) * 2px));transition:transform .7s cubic-bezier(.22,1,.36,1)}
+.bot-tilt{transform-origin:100px 150px;transform:rotate(calc(var(--look-x) * 6deg)) translate(calc(var(--look-x) * 3px),calc(var(--look-y) * 2px));transition:transform .7s cubic-bezier(.22,1,.36,1)}
 .bot-face{transform:translate(calc(var(--look-x) * 10px),calc(var(--look-y) * 7px));transition:transform .45s cubic-bezier(.22,1,.36,1)}
 .bot-antenna{transform-origin:96px 54px;animation:bot-antenna 2.8s cubic-bezier(.45,0,.55,1) infinite}
 .bot-ear-l{transform-origin:40px 116px}.bot-ear-r{transform-origin:160px 108px}
@@ -3931,3 +3931,14 @@ html{-webkit-text-size-adjust:100%}
   :root:not(#a):not(#b) .top::after{display:none}
   :root.tabs-nav:not(#a):not(#b) .top{background:var(--top-solid)}
 }
+
+/* ===== Robot ordenado: derecho, centrado y con sombra suave ===== */
+:root:not(#a):not(#b) .assistant-figure:has(.bot-svg) .assistant-spark{display:none}
+.bot-shadow{position:absolute;z-index:-1;left:50%;bottom:6%;width:44%;height:6%;margin-left:-22%;border-radius:50%;background:radial-gradient(closest-side,#0000002e,#0000);pointer-events:none;animation:bot-shadow 6s cubic-bezier(.45,0,.55,1) infinite}
+:root[data-theme=dark] .bot-shadow{background:radial-gradient(closest-side,#00000080,#0000)}
+.assistant-bubble-art .bot-shadow,.assistant-panel-art .bot-shadow{display:none}
+:not([data-motion="idle"])>.bot-shadow{animation:none}
+@keyframes bot-shadow{0%,100%{transform:none;opacity:1}50%{transform:scale(.86);opacity:.7}}
+:is(.assistant-bubble-art,.assistant-panel-art) .bot-svg{transform:scale(1.32) translateY(-7%)}
+:is(.assistant-bubble-art,.assistant-panel-art) .bot-antenna{display:none}
+:is(.assistant-bubble-art,.assistant-panel-art) .bot-sparks{display:none}
