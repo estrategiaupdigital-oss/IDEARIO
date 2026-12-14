@@ -712,6 +712,12 @@ function haptic(kind = 'tap') {
   } catch {}
 }
 
+// Si se intenta cerrar la página mientras un cambio se está guardando, el navegador avisa antes.
+addEventListener('beforeunload', event => {
+  if (!saving) return
+  event.preventDefault()
+  event.returnValue = ''
+})
 async function change(update) {
   if (saving) return false
   const savedRoute = route
@@ -847,7 +853,7 @@ window.addEventListener('hashchange', () => {
 const findPage = (data = state) => nameBy(data.pages, route.startsWith('page/') ? route.slice(5) : '')
 const initials = name => name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()
 const avatar = (person, small = false) => person
-  ? `<span class="avatar ${esc(person.color)} ${small ? 'small' : ''} ${workspaceImage(person.photo) ? 'has-photo' : ''}" title="${esc(person.name)}">${workspaceImage(person.photo) ? `<img src="${esc(workspaceImage(person.photo))}" alt="">` : esc(initials(person.name))}</span>` : ''
+  ? `<span class="avatar ${esc(person.color)} ${small ? 'small' : ''} ${workspaceImage(person.photo) ? 'has-photo' : ''}" title="${esc(person.name)}">${workspaceImage(person.photo) ? `<img decoding="async" src="${esc(workspaceImage(person.photo))}" alt="">` : esc(initials(person.name))}</span>` : ''
 const iconShapes = {
   house:'<path d="m3 11 9-8 9 8M5.5 9v10a1 1 0 0 0 1 1H10v-5h4v5h3.5a1 1 0 0 0 1-1V9"/>',
   home:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
@@ -920,7 +926,7 @@ function myProfile() {
   return person ? { name:person.name,role:person.role || '',photo:person.photo || '',photoFrame:person.photoFrame || null } : sidebarProfile
 }
 
-const framedPhoto = (image,frame) => `<img class="person-framed-image" src="${esc(image)}" style="${personFrameStyle(frame)}" alt="">`
+const framedPhoto = (image,frame) => `<img decoding="async" class="person-framed-image" src="${esc(image)}" style="${personFrameStyle(frame)}" alt="">`
 
 function profileCard() {
   const { name,role,photo,photoFrame } = myProfile()
@@ -973,9 +979,9 @@ function editProfile() {
       const box = modal.querySelector('.profile-photo-preview')
       if (file && box) {
         const url = URL.createObjectURL(file)
-        box.innerHTML = `<img class="person-framed-image" src="${url}" alt="">`
+        box.innerHTML = `<img decoding="async" class="person-framed-image" src="${url}" alt="">`
         const wide = modal.querySelector('.profile-adjust-wide')
-        if (wide) wide.innerHTML = `<img class="person-framed-image" src="${url}" alt="">`
+        if (wide) wide.innerHTML = `<img decoding="async" class="person-framed-image" src="${url}" alt="">`
         if (adjust) adjust.hidden = false
         setFrame(personImageFrame())
       }
@@ -1356,7 +1362,7 @@ function topBrandsMenu() {
       const photo = workspaceImage(state.brandProfiles?.find(entry => entry.key === key)?.photo)
       return `<div class="tab-menu-brand">
         <button type="button" class="tab-menu-item" data-action="nav" data-id="${esc(brandRoute(key))}" ${activeKey === key ? 'aria-current="page"' : ''}>
-          <span class="tab-menu-logo">${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(name))}</span><span>${esc(name)}</span><small>${tasks.length}</small>
+          <span class="tab-menu-logo">${photo ? `<img decoding="async" src="${esc(photo)}" alt="">` : esc(initials(name))}</span><span>${esc(name)}</span><small>${tasks.length}</small>
         </button>
         ${months.length ? `<div class="tab-menu-months">${months.map(month => `<button type="button" data-action="brand-menu-month" data-id="${esc(JSON.stringify([key,month]))}">${esc(monthLabel(month).split(' de ')[0])}</button>`).join('')}</div>` : ''}
       </div>`
@@ -1502,6 +1508,7 @@ function render() {
   const oldTimelineBoard = app.querySelector('.timeline-board-scroll')
   const openBrands = new Set([...app.querySelectorAll('.brand-week[open]')].map(el => el.dataset.brandKey))
   app.innerHTML = `
+    <button class="skip-link" type="button" data-action="skip-content">Saltar al contenido</button>
     <aside id="workspace-sidebar" class="sidebar ${mobileMenu ? 'open' : ''}" aria-label="Menú del espacio de trabajo">
       <div class="sidebar-toolbar">
         <button class="icon-btn sidebar-toggle" type="button" data-action="sidebar-toggle" aria-controls="workspace-sidebar" aria-label="Plegar menú">${menuIcon('left')}</button>
@@ -1551,7 +1558,7 @@ function render() {
           </button>
         </div>
       </header>
-      <div class="content ${route === 'calendar' ? 'calendar-content' : ''}">${route === 'calendar' ? renderCalendar() : route === 'timeline' ? renderTimeline() : brand ? renderBrandTasks(brand) : page ? renderPage(page) : route === 'projects' ? renderProjects() : route === 'people' ? renderPeople() : route === 'home' ? renderSummary(openBrands) : route === 'brands' || route.startsWith('brands/') ? renderBrands() : '<h1>Página no disponible</h1>'}</div>
+      <div class="content ${route === 'calendar' ? 'calendar-content' : ''}" id="contenido" tabindex="-1">${route === 'calendar' ? renderCalendar() : route === 'timeline' ? renderTimeline() : brand ? renderBrandTasks(brand) : page ? renderPage(page) : route === 'projects' ? renderProjects() : route === 'people' ? renderPeople() : route === 'home' ? renderSummary(openBrands) : route === 'brands' || route.startsWith('brands/') ? renderBrands() : '<h1>Página no disponible</h1>'}</div>
     </main>
     <div id="brand-options" class="brand-options" popover></div>`
   syncSidebar()
@@ -1960,7 +1967,7 @@ function renderHomeBrands(today) {
     const percent = brand.tasks.length ? Math.round(done / brand.tasks.length * 100) : 0
     const photo = workspaceImage(state.brandProfiles?.find(entry => entry.key === brand.key)?.photo)
     return `<button type="button" class="home-brand" data-action="open-brand" data-id="${esc(brandRoute(brand.key))}" style="--tone:var(--palette-${homeTones[i]})">
-      <span class="home-brand-logo">${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(brand.name))}</span>
+      <span class="home-brand-logo">${photo ? `<img decoding="async" src="${esc(photo)}" alt="">` : esc(initials(brand.name))}</span>
       <small>Marca</small><strong>${esc(brand.name)}</strong>
       <span class="home-brand-count">${brand.tasks.length} ${brand.tasks.length === 1 ? 'tarea' : 'tareas'}</span>
       <span class="home-brand-percent">${percent}%</span><small>${late ? late + ' vencida' + (late === 1 ? '' : 's') : 'avance'}</small>
@@ -2131,7 +2138,7 @@ function renderTimeline() {
       ${brands.map(([key,name]) => {
         const photo = workspaceImage(state.brandProfiles?.find(profile => profile.key === key)?.photo)
         return `<button type="button" data-action="timeline-brand" data-id="${esc(key)}" title="${esc(name)}" aria-pressed="${key === brand.key}">
-          <span class="timeline-brand-icon" aria-hidden="true">${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(name))}</span>
+          <span class="timeline-brand-icon" aria-hidden="true">${photo ? `<img decoding="async" src="${esc(photo)}" alt="">` : esc(initials(name))}</span>
           <span>${esc(name)}</span></button>`
       }).join('')}
     </nav>
@@ -2181,7 +2188,7 @@ function renderTimelineBrandSummary(brand,tasks) {
   const progress = tasks.length ? Math.round(completed / tasks.length * 100) : 0
   return `<section class="timeline-panel timeline-snapshot" aria-label="Avance de ${esc(brand.name)}">
     <div class="timeline-snapshot-head">
-      <span class="timeline-brand-icon" aria-hidden="true">${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(brand.name))}</span>
+      <span class="timeline-brand-icon" aria-hidden="true">${photo ? `<img decoding="async" src="${esc(photo)}" alt="">` : esc(initials(brand.name))}</span>
       <div><h2>${esc(brand.name)}</h2><p>${completed} de ${tasks.length} tareas completadas</p></div>
       <strong>${progress}%</strong>
     </div>
@@ -2342,7 +2349,7 @@ function renderBrandTimeline({ key,name },days,today,tasks,events) {
   const undated = tasks.filter(task => task.status !== 'done' && !task.due && !task.publishOn).length
   return `<section class="timeline-brand" aria-label="Cronograma de ${esc(name)}">
     <header class="timeline-brand-head">
-      <div class="brand-overview-icon stat-icon lavender" aria-hidden="true">${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(name))}</div>
+      <div class="brand-overview-icon stat-icon lavender" aria-hidden="true">${photo ? `<img decoding="async" src="${esc(photo)}" alt="">` : esc(initials(name))}</div>
       <h3><button type="button" class="text-btn" data-action="open-brand" data-id="${esc(brandRoute(key))}">${esc(name)}</button></h3>
       <p>${deliveries || publications ? `${deliveries} ${deliveries === 1 ? 'entrega' : 'entregas'} · ${publications} ${publications === 1 ? 'publicación' : 'publicaciones'}` : 'Sin fechas esta semana'}</p>
       ${undated ? `<p class="timeline-undated">${undated} ${undated === 1 ? 'pendiente sin fecha' : 'pendientes sin fecha'}</p>` : ''}
@@ -2412,9 +2419,9 @@ function renderBrandOverview(key, name, today) {
     : counts.late ? ['late','Con retraso'] : open.length ? ['doing','Activa'] : ['done','Completada']
   const coverStyle = cover ? brandCoverStyle(profile?.coverFrame) : ''
   return `<article class="brand-overview-card brand-mini-card${cover ? ' with-cover' : ''}${key ? '' : ' unassigned'}">
-    <div class="bmc-bg" aria-hidden="true">${cover ? `<img src="${esc(cover)}" style="${coverStyle}" alt="">` : ''}</div>
+    <div class="bmc-bg" aria-hidden="true">${cover ? `<img decoding="async" src="${esc(cover)}" style="${coverStyle}" alt="">` : ''}</div>
     <span class="bmc-health ${tone}">${health}</span>
-    <div class="bmc-portrait" aria-hidden="true">${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(name))}</div>
+    <div class="bmc-portrait" aria-hidden="true">${photo ? `<img decoding="async" src="${esc(photo)}" alt="">` : esc(initials(name))}</div>
     <h2 class="bmc-name">${esc(name)}</h2>
     <p class="bmc-sub">${tasks.length} ${tasks.length === 1 ? 'tarea' : 'tareas'} en total${undated ? ` · ${undated} sin fecha` : ''}</p>
     ${tasks.length ? `<dl class="bmc-stats">
@@ -2686,7 +2693,7 @@ function adjustBrandCover() {
   const frame = personImageFrame(profile.coverFrame)
   const form = editForm('Ajustar portada',`<div class="cover-adjust">
     <p>Mueve la imagen y acércala hasta que se vea como quieres.</p>
-    <div class="cover-adjust-preview"><img src="${esc(cover)}" style="${brandCoverStyle(frame)}" alt=""><span class="cover-adjust-name">${esc(brand.name)}</span></div>
+    <div class="cover-adjust-preview"><img decoding="async" src="${esc(cover)}" style="${brandCoverStyle(frame)}" alt=""><span class="cover-adjust-name">${esc(brand.name)}</span></div>
     <div class="cover-adjust-sliders">${Object.entries(personFrameControls).map(([axis,{ label,min,max }]) =>
       `<label><span>${label}</span><input type="range" data-frame-axis="${axis}" min="${min}" max="${max}" value="${frame[axis]}"></label>`).join('')}
       <button class="btn" type="button" data-cover-reset>Centrar</button>
@@ -2836,7 +2843,7 @@ function renderBrandTasks(brand) {
   const coverMonth = monthPattern.test(month) ? monthLabel(month).replace(/^./,c => c.toUpperCase()) : month === 'undated' ? 'Sin mes' : 'Todos los meses'
   return `<section class="brand-board">
     <div class="brand-cover brand-cover-card ${cover ? 'with-cover' : ''}">
-      <div class="brand-cover-hero" aria-hidden="true">${cover ? `<img class="brand-cover-image" src="${esc(cover)}" style="${brandCoverStyle(profile?.coverFrame)}" alt="">` : ''}</div>
+      <div class="brand-cover-hero" aria-hidden="true">${cover ? `<img decoding="async" class="brand-cover-image" src="${esc(cover)}" style="${brandCoverStyle(profile?.coverFrame)}" alt="">` : ''}</div>
       <div class="brand-cover-actions">
         <button class="btn" type="button" data-action="brand-cover-upload">${cover ? 'Cambiar portada' : '＋ Añadir portada'}</button>
         ${cover ? '<button class="btn" type="button" data-action="brand-cover-adjust">Ajustar portada</button><button class="btn" type="button" data-action="brand-cover-remove">Quitar portada</button>' : ''}
@@ -2846,7 +2853,7 @@ function renderBrandTasks(brand) {
         <button class="brand-back" type="button" data-action="nav" data-id="brands" aria-label="Volver a Marcas" title="Volver a Marcas">←</button>
         <div class="brand-photo-control">
           <button class="brand-letter brand-photo" type="button" data-action="brand-photo" title="${photo ? 'Cambiar foto de la marca' : 'Subir foto de la marca'}" aria-label="${photo ? 'Cambiar foto de la marca' : 'Subir foto de la marca'}">
-            ${photo ? `<img src="${esc(photo)}" alt="">` : esc(initials(brand.name))}<span class="brand-photo-badge" aria-hidden="true">${photo ? '↻' : '+'}</span>
+            ${photo ? `<img decoding="async" src="${esc(photo)}" alt="">` : esc(initials(brand.name))}<span class="brand-photo-badge" aria-hidden="true">${photo ? '↻' : '+'}</span>
           </button>
           <input type="file" accept="image/*" id="brandPhoto" hidden>
         </div>
@@ -3370,7 +3377,7 @@ function renderPeople() {
       const done = assigned.filter(task => task.status === 'done').length
       const percent = assigned.length ? Math.round(done / assigned.length * 100) : 0
       return `<article class="person-card profile-pro-card" style="${profileGradientStyle(person.gradientColor)}">
-        <span class="profile-pro-photo">${photo ? `<img class="person-framed-image" src="${esc(photo)}" style="${personFrameStyle(person.photoFrame)}" alt="">` : `<span>${esc(initials(person.name || '?'))}</span>`}</span>
+        <span class="profile-pro-photo">${photo ? `<img decoding="async" class="person-framed-image" src="${esc(photo)}" style="${personFrameStyle(person.photoFrame)}" alt="">` : `<span>${esc(initials(person.name || '?'))}</span>`}</span>
         <span class="profile-pro-badge">${percent}% al día</span>
         <h2 class="profile-pro-name">${esc(person.name)}</h2>
         ${person.role ? `<p class="profile-pro-role">${esc(person.role)}</p>` : ''}
@@ -3403,7 +3410,7 @@ function renderBlock(block) {
   if (block.type === 'check') return `<label class="check"><input type="checkbox" data-check="${esc(block.id)}" ${block.checked ? 'checked' : ''}> ${esc(block.text)}</label>`
   if (block.type === 'image') {
     const url = safeHttpUrl(block.text)
-    return url ? `<figure><img src="${esc(url)}" alt="${esc(block.alt)}" referrerpolicy="no-referrer"><figcaption>${esc(block.alt)}</figcaption></figure>` : '<p>Agrega una URL de imagen.</p>'
+    return url ? `<figure><img decoding="async" src="${esc(url)}" alt="${esc(block.alt)}" referrerpolicy="no-referrer" loading="lazy"><figcaption>${esc(block.alt)}</figcaption></figure>` : '<p>Agrega una URL de imagen.</p>'
   }
   return `<div class="table-wrap"><table><thead><tr>${block.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${block.rows.map(row => `<tr>${block.headers.map((_,i) => `<td>${esc(row[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
 }
@@ -3744,7 +3751,7 @@ function personImageField(key,label,removeLabel,person) {
     ${image ? `<label class="check profile-remove-photo"><input type="checkbox"> ${removeLabel}</label>` : ''}
     <div class="person-image-adjustments"${image ? '' : ' hidden'}>
       <div class="person-image-preview person-image-preview-${key}">
-        <img class="person-framed-image"${image ? ` src="${esc(image)}"` : ''} style="${personFrameStyle(frame)}" alt="">
+        <img decoding="async" class="person-framed-image"${image ? ` src="${esc(image)}"` : ''} style="${personFrameStyle(frame)}" alt="">
       </div>
       <div class="person-image-sliders">${Object.entries(personFrameControls).map(([axis,{ label:axisLabel,min,max }]) =>
         `<label>${axisLabel}<input type="range" data-frame-axis="${axis}" min="${min}" max="${max}" value="${frame[axis]}" aria-label="${axisLabel} · ${label}"></label>`
@@ -3786,7 +3793,7 @@ function editEntity(kind, item) {
           </button>
           <button class="appearance-mode" type="button" data-profile-background="cover" aria-pressed="${backgroundStyle === 'cover'}">
             <span class="appearance-mode-preview person-cover-option" aria-hidden="true">
-              ${menuIcon('image')}<img class="person-framed-image" ${cover ? `src="${esc(cover)}"` : 'hidden'} style="${personFrameStyle(savedPersonFrame(item,'cover'))}" alt="">
+              ${menuIcon('image')}<img decoding="async" class="person-framed-image" ${cover ? `src="${esc(cover)}"` : 'hidden'} style="${personFrameStyle(savedPersonFrame(item,'cover'))}" alt="">
               ${check}
             </span>
             <span>Imagen de portada</span>
@@ -4096,6 +4103,11 @@ async function copyBrandLink(brand,month) {
 }
 
 const actions = {
+  'skip-content': () => {
+    const content = document.getElementById('contenido')
+    content?.focus({ preventScroll:true })
+    content?.scrollIntoView({ block:'start' })
+  },
   nav: (key,button) => {
     if (modal.open) modal.close()
     go(key)
@@ -5220,7 +5232,7 @@ async function editBrandAccess() {
       <button class="btn" type="button" data-revoke-code hidden>Retirar acceso</button>
     </div>
     <div class="access-share" hidden>
-      <img class="access-qr" alt="Código QR del cronograma">
+      <img decoding="async" class="access-qr" alt="Código QR del cronograma">
       <div class="access-share-fields">
         <label>Código para compartir<input data-share-code readonly></label>
         <label>Enlace con el código<input type="url" data-share-link readonly></label>

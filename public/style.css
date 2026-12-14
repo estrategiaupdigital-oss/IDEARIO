@@ -3730,3 +3730,8 @@ dialog.color-sheet::backdrop{background:#0008}
 :root:not(#a):not(#b){--icon-sm:16px;--icon-md:18px}
 :root:not(#a):not(#b) .content .btn:not(.icon-btn) > .menu-icon > svg{width:var(--icon-sm);height:var(--icon-sm)}
 :root:not(#a):not(#b) .content .icon-btn > .menu-icon > svg{width:var(--icon-md);height:var(--icon-md)}
+
+/* Enlace "Saltar al contenido": invisible hasta que se llega con el teclado. */
+.skip-link{position:fixed;left:12px;top:12px;z-index:1000;padding:10px 16px;border:0;border-radius:999px;background:#111;color:#fff;box-shadow:0 0 0 2px #fff;font:inherit;font-weight:700;font-size:14px;transform:translateY(-160%);opacity:0;transition:transform .18s ease,opacity .18s ease;pointer-events:none}
+.skip-link:focus-visible{transform:none;opacity:1;pointer-events:auto;outline:2px solid #111;outline-offset:2px}
+#contenido:focus{outline:none}
