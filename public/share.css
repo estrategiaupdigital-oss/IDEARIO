@@ -89,6 +89,7 @@ dialog{width:min(560px,calc(100vw - 24px));max-height:min(86vh,720px);padding:0;
 dialog[open]{display:flex;animation:share-in .2s ease-out}
 dialog::backdrop{background:#0008}
 @keyframes share-in{from{opacity:0;transform:translateY(10px) scale(.98)}}
+@keyframes share-toast-in{from{opacity:0;transform:translate(-50%,14px) scale(.97)}}
 .share-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line)}
 .share-dialog-head h2{font-size:18px}
 .share-thread{flex:1;overflow:auto;margin:0;padding:14px 18px;list-style:none;display:grid;gap:10px;align-content:start;min-height:120px}
@@ -102,9 +103,14 @@ dialog::backdrop{background:#0008}
 .share-comment-form{display:grid;gap:8px;padding:14px 18px 18px;border-top:1px solid var(--line)}
 .share-comment-form label{display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--muted)}
 .share-comment-form .share-btn{justify-self:end}
-#share-toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));z-index:20;transform:translateX(-50%);max-width:calc(100vw - 24px);
-  padding:11px 16px;border-radius:12px;background:var(--ink);color:var(--canvas);font-weight:600;box-shadow:0 10px 30px #0004;animation:share-in .2s ease-out}
-#share-toast[data-kind=error]{background:var(--danger);color:#fff}
+#share-toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));z-index:20;transform:translateX(-50%);width:max-content;max-width:min(380px,calc(100vw - 24px));
+  display:flex;align-items:center;gap:10px;padding:9px 16px 9px 9px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font-weight:600;line-height:1.4;
+  box-shadow:0 12px 32px -10px #0f172a4d,0 2px 6px #0f172a14;animation:share-toast-in .32s cubic-bezier(.25,1,.5,1)}
+#share-toast[hidden]{display:none}
+.share-toast-icon{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:var(--positive-bg);color:var(--positive)}
+.share-toast-icon svg{width:17px;height:17px}
+#share-toast[data-kind=error] .share-toast-icon{background:var(--danger-bg);color:var(--danger)}
+#share-toast[data-kind=info] .share-toast-icon{background:var(--info-bg);color:var(--info)}
 @media(max-width:640px){
   .share-name>span{display:none}
   .share-hero{padding:14px;gap:12px;flex-wrap:wrap}
@@ -114,3 +120,43 @@ dialog::backdrop{background:#0008}
   .share-table td,.share-table th{padding:10px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* ===== Acabado refinado (igual que la app del equipo) ===== */
+@media(prefers-color-scheme:dark){:root{
+  --canvas:#0b0c10;--chrome:#0b0c10;--surface:#1b1e28;--raised:#262a36;--inset:#11131a;--line:#323644
+}}
+.share-hero{background:color-mix(in srgb,var(--accent) 10%,var(--surface));box-shadow:0 1px 2px #1018280d,0 1px 3px #1018280a}
+.share-hero h1{letter-spacing:-.03em}
+.share-photo{border-radius:16px}
+.share-table-wrap{box-shadow:0 1px 2px #1018280d,0 1px 3px #1018280a}
+.share-table th{text-transform:none;letter-spacing:0;font-size:12px;font-weight:650}
+.share-table tbody tr{transition:background-color .15s ease}
+.share-table tbody tr:hover{background:color-mix(in srgb,var(--raised) 55%,transparent)}
+.share-edit-btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:650}
+.share-edit-btn:hover{border-color:color-mix(in srgb,var(--accent-ink) 40%,var(--line));background:var(--raised)}
+.share-live i{animation-duration:3s}
+.share-name input:focus-visible,.share-edit :is(input,textarea):focus-visible,.share-comment-form :is(textarea,select):focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
+:is(.share-btn,.share-edit-btn,a):focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+::selection{background:color-mix(in srgb,var(--accent) 38%,transparent)}
+.share-edit-btn{display:inline-flex;align-items:center;gap:5px}
+/* Celular: sin las columnas Cliente y Mes (ya aparecen arriba) para ver primero lo importante */
+@media(max-width:640px){
+  .share-table{min-width:880px}
+  .share-table :is(th,td):is(:nth-child(1),:nth-child(2)){display:none}
+}
+
+/* Textos largos: 3 líneas en la tabla; el texto completo se lee y edita en una ventana emergente. */
+.share-text.share-clamp,.share-long .share-text.share-clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}
+.share-cell-actions{display:flex;flex-wrap:wrap;gap:6px}
+.share-cell-actions:empty{display:none}
+.share-editor{width:min(640px,calc(100vw - 24px))}
+.share-editor-body{display:grid;gap:8px;padding:16px 18px;overflow:auto}
+.share-editor .share-edit{display:flex;flex-direction:column;min-height:0;gap:0}
+.share-editor textarea{min-height:min(340px,48dvh);max-height:62dvh;font:inherit;font-size:15px;line-height:1.55;resize:vertical}
+.share-editor input{font:inherit;font-size:15px}
+.share-read{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.6;max-height:62dvh;overflow:auto}
+.share-editor-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px 16px;border-top:1px solid var(--line)}
+@media (max-width:640px){
+  .share-editor{width:calc(100vw - 16px);max-height:calc(100dvh - 16px);margin:8px auto auto}
+  .share-editor textarea{min-height:38dvh}
+}
