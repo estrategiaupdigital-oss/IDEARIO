@@ -288,7 +288,9 @@ function applyAppearance(view = location.hash.slice(1)) {
 function editAppearance() {
   const { palette } = appearance
   const activeGroup = appearancePalettes[palette].group
-  const previousColors = Array.from(logoLetters(),letter => getComputedStyle(letter).fill)
+  // Los colores del logo se leen solo si se cambia la paleta: abrir la ventana no fuerza cálculos de estilo.
+  let previousColors = null
+  const rememberLogo = () => { previousColors ??= Array.from(logoLetters(),letter => getComputedStyle(letter).fill) }
   const choices = (key,items) => Object.entries(items).map(([value,label]) =>
     `<button type="button" class="btn" data-theme-${key}="${value}" aria-pressed="${appearance[key] === value}">${label}</button>`
   ).join('')
@@ -420,6 +422,7 @@ function editAppearance() {
     const buttons = modal.querySelectorAll(`[data-theme-${key}]`)
     buttons.forEach(button => {
       button.onclick = () => {
+        if (key === 'palette') rememberLogo()
         appearance[key] = button.getAttribute(`data-theme-${key}`)
         if (key === 'palette') appearance.accent = normalizedAccent()
         saveAppearance()
@@ -429,7 +432,7 @@ function editAppearance() {
     })
   }
   modal.addEventListener('close',() => {
-    if (palette !== appearance.palette) animateIdearioLogo(previousColors)
+    if (palette !== appearance.palette) animateIdearioLogo(previousColors || [])
   }, { once:true })
   modal.querySelector('[data-appearance-done]').onclick = () => modal.close()
   modal.querySelector('[data-neon-toggle]').onclick = event => {
@@ -655,9 +658,17 @@ async function change(update) {
   const savedRoute = route
   saving = true
   try {
+    var previous = state, optimistic = null
+    const sameData = (a,b) => JSON.stringify({ ...a,revision:0 }) === JSON.stringify({ ...b,revision:0 })
     for (let attempt = 0; attempt < 3; attempt++) {
       const draft = structuredClone(state)
       update(draft)
+      // Se muestra el cambio al instante; si el servidor responde distinto, se corrige después.
+      if (attempt === 0) {
+        state = optimistic = draft
+        render()
+        if (route === savedRoute) animateEntrance(app.querySelector('.content'),{ y:4,scale:1,opacity:.82,duration:180 })
+      }
       const response = await fetch('/api/workspace', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft)
       })
@@ -669,18 +680,21 @@ async function change(update) {
         const reason = (await response.json().catch(() => ({}))).error
         throw Object.assign(Error(reason || ''),{ spanish:Boolean(reason) })
       }
-      const doneBefore = state.tasks.filter(task => task.status === 'done').length
-      const tasksBefore = state.tasks.length
-      state = await response.json()
-      render()
+      const doneBefore = previous.tasks.filter(task => task.status === 'done').length
+      const tasksBefore = previous.tasks.length
+      const saved = await response.json()
+      const changed = !sameData(saved,draft)
+      state = saved
+      if (attempt > 0 || changed) render()
       const doneAfter = state.tasks.filter(task => task.status === 'done').length
       if (doneAfter > doneBefore) reactAssistant('celebrate')
       else if (state.tasks.length > tasksBefore) reactAssistant('reply')
-      if (route === savedRoute) animateEntrance(app.querySelector('.content'),{ y:4,scale:1,opacity:.82,duration:180 })
       return true
     }
     throw Error()
   } catch (error) {
+    // Si no se pudo guardar, la pantalla vuelve a como estaba.
+    if (optimistic && state === optimistic) state = previous
     notify(error.spanish ? error.message : 'No se pudo guardar el cambio. Revisa tu conexión e inténtalo de nuevo.','error')
     render()
     return false
@@ -704,22 +718,25 @@ function animateNavigation(from, to) {
   if (!content || reducedMotion.matches || typeof content.animate !== 'function') return
   const direction = routePosition(to) >= routePosition(from) ? 1 : -1
   const easing = 'cubic-bezier(.2,.8,.2,1)'
-  content.animate([{ transform:`translateX(${direction * 16}px)` },{ transform:'none' }],{ duration:280,easing })
+  content.animate([{ transform:`translateX(${direction * 16}px)` },{ transform:'none' }],{ duration:240,easing })
   const limit = innerHeight
+  // En celulares se animan menos bloques y más rápido: la entrada se siente ágil.
+  const phone = matchMedia('(pointer:coarse)').matches
+  const most = phone ? 6 : 12
   const blocks = []
   for (const element of content.children) {
     const box = element.getBoundingClientRect()
-    if (box.top > limit || blocks.length >= 12) break
+    if (box.top > limit || blocks.length >= most) break
     if (box.height > limit * .6 && element.children.length > 1) {
       for (const child of element.children) {
         const inner = child.getBoundingClientRect()
-        if (inner.height && inner.top < limit && blocks.length < 12) blocks.push(child)
+        if (inner.height && inner.top < limit && blocks.length < most) blocks.push(child)
       }
     } else if (box.height) blocks.push(element)
   }
   blocks.forEach((element,index) => element.animate(
     [{ opacity:0,transform:'translateY(12px) scale(.985)' },{ opacity:1,transform:'none' }],
-    { duration:260,delay:index * 30,easing,fill:'backwards' }
+    { duration:phone ? 220 : 260,delay:index * (phone ? 22 : 30),easing,fill:'backwards' }
   ))
 }
 
@@ -813,6 +830,7 @@ try {
   if (typeof saved?.name === 'string') sidebarProfile.name = saved.name.slice(0,80)
   if (typeof saved?.role === 'string') sidebarProfile.role = saved.role.slice(0,80)
   if (typeof saved?.photo === 'string') sidebarProfile.photo = saved.photo
+  if (saved?.photoFrame && typeof saved.photoFrame === 'object') sidebarProfile.photoFrame = saved.photoFrame
 } catch {
   // The profile can still be edited for this session.
 }
@@ -825,24 +843,26 @@ function myPerson() {
 }
 function myProfile() {
   const person = myPerson()
-  return person ? { name:person.name,role:person.role || '',photo:person.photo || '' } : sidebarProfile
+  return person ? { name:person.name,role:person.role || '',photo:person.photo || '',photoFrame:person.photoFrame || null } : sidebarProfile
 }
 
+const framedPhoto = (image,frame) => `<img class="person-framed-image" src="${esc(image)}" style="${personFrameStyle(frame)}" alt="">`
+
 function profileCard() {
-  const { name,role,photo } = myProfile()
+  const { name,role,photo,photoFrame } = myProfile()
   const image = workspaceImage(photo)
   const letters = esc(initials(name || 'Mi perfil'))
   return `<button class="sidebar-profile-shortcut" data-action="edit-profile" type="button" aria-label="Editar perfil" title="Editar perfil">
-    ${image ? `<img src="${esc(image)}" alt="">` : letters}
+    ${image ? framedPhoto(image,photoFrame) : letters}
   </button>
-  ${menuProfileCard(image,letters,name,role)}`
+  ${menuProfileCard(image,letters,name,role,photoFrame)}`
 }
 
-function menuProfileCard(image,letters,name,role) {
+function menuProfileCard(image,letters,name,role,photoFrame) {
   const stats = myStats()
   return `<section class="menu-profile-card" aria-label="Mi perfil">
     <div class="mpc-top">
-      <span class="mpc-photo">${image ? `<img src="${esc(image)}" alt="">` : letters}</span>
+      <span class="mpc-photo">${image ? framedPhoto(image,photoFrame) : letters}</span>
       ${stats.person ? `<dl class="mpc-stats">
         <div><dt>Abiertas</dt><dd>${stats.open}</dd></div>
         <div><dt>Hechas</dt><dd>${stats.done}</dd></div>
@@ -860,13 +880,31 @@ function menuProfileCard(image,letters,name,role) {
 
 function editProfile() {
   const person = myPerson()
-  const { name,role,photo } = myProfile()
+  const { name,role,photo,photoFrame } = myProfile()
+  const startFrame = personImageFrame(photoFrame)
   queueMicrotask(() => {
     const input = modal.querySelector('[data-profile-photo]')
+    const adjust = modal.querySelector('.profile-photo-adjust')
+    const sliders = () => modal.querySelectorAll('.profile-photo-adjust [data-frame-axis]')
+    const paint = () => {
+      if (!adjust) return
+      const style = personFrameStyle(readPersonImageFrame(adjust))
+      modal.querySelectorAll('.profile-photo-preview img,.profile-adjust-wide img').forEach(img => { img.style.cssText = style })
+    }
+    const setFrame = frame => { sliders().forEach(slider => { slider.value = frame[slider.dataset.frameAxis] }); paint() }
+    adjust?.addEventListener('input',paint)
+    adjust?.querySelector('[data-frame-reset]')?.addEventListener('click',() => setFrame(personImageFrame()))
     if (input) input.onchange = () => {
       const file = input.files[0]
       const box = modal.querySelector('.profile-photo-preview')
-      if (file && box) box.innerHTML = `<img src="${URL.createObjectURL(file)}" alt="">`
+      if (file && box) {
+        const url = URL.createObjectURL(file)
+        box.innerHTML = `<img class="person-framed-image" src="${url}" alt="">`
+        const wide = modal.querySelector('.profile-adjust-wide')
+        if (wide) wide.innerHTML = `<img class="person-framed-image" src="${url}" alt="">`
+        if (adjust) adjust.hidden = false
+        setFrame(personImageFrame())
+      }
     }
   })
   const form = editForm('Editar perfil',
@@ -874,12 +912,18 @@ function editProfile() {
     field('Cargo','role',role,'maxlength="80"') +
     `<div class="profile-head">
       <label class="profile-photo-pick" title="Cambiar foto de perfil">
-        <span class="profile-photo-preview">${workspaceImage(photo) ? `<img src="${esc(workspaceImage(photo))}" alt="">` : `<span>${esc(initials(name || 'Mi perfil'))}</span>`}</span>
+        <span class="profile-photo-preview">${workspaceImage(photo) ? framedPhoto(workspaceImage(photo),startFrame) : `<span>${esc(initials(name || 'Mi perfil'))}</span>`}</span>
         <span class="profile-photo-badge" aria-hidden="true">${menuIcon('edit')}</span>
         <input type="file" accept="image/*" data-profile-photo aria-label="Foto de perfil">
       </label>
       <div class="profile-head-text"><strong>${esc(name || 'Mi perfil')}</strong><small>${esc(role || 'Toca la foto para cambiarla')}</small>
         ${myStats().person ? `<span class="profile-head-stats"><b>${myStats().open}</b> abiertas · <b>${myStats().done}</b> completadas · <b>${myStats().percent}%</b></span>` : ''}</div>
+    </div>` +
+    `<div class="profile-photo-adjust" ${workspaceImage(photo) ? '' : 'hidden'}>
+      <p class="profile-photo-adjust-title">Ajustar foto <button type="button" class="btn" data-frame-reset>Centrar</button></p>
+      <span class="profile-adjust-wide" aria-hidden="true">${workspaceImage(photo) ? framedPhoto(workspaceImage(photo),startFrame) : ''}</span>
+      ${Object.entries(personFrameControls).map(([axis,{ label,min,max }]) =>
+        `<label>${label}<input type="range" data-frame-axis="${axis}" min="${min}" max="${max}" value="${startFrame[axis]}"></label>`).join('')}
     </div>` +
     (photo ? '<label class="check profile-remove-photo"><input name="removePhoto" type="checkbox" value="yes"> Quitar foto actual</label>' : '') +
     pushSettings() +
@@ -888,6 +932,7 @@ function editProfile() {
       const message = form.querySelector('.profile-message')
       const photoFile = form.querySelector('[data-profile-photo]').files[0]
       let nextPhoto = values.removePhoto ? '' : photo
+      const nextFrame = nextPhoto || photoFile ? readPersonImageFrame(form.querySelector('.profile-photo-adjust')) : null
       try {
         if (photoFile) nextPhoto = await cropWorkspaceImage(photoFile,person ? null : .8,person ? 480 : 320)
       } catch {
@@ -901,15 +946,13 @@ function editProfile() {
           if (!target) throw Error('Integrante eliminado')
           target.name = values.name
           target.role = values.role
-          if (nextPhoto !== photo) {
-            target.photo = nextPhoto
-            target.photoFrame = null
-          }
+          if (nextPhoto !== photo) target.photo = nextPhoto
+          target.photoFrame = nextPhoto ? nextFrame : null
         })
         if (saved) notify('Perfil actualizado.')
         return saved
       }
-      const next = { name:values.name,role:values.role,photo:nextPhoto }
+      const next = { name:values.name,role:values.role,photo:nextPhoto,photoFrame:nextPhoto ? nextFrame : null }
       try { localStorage.setItem('nexo-profile',JSON.stringify(next)) }
       catch {
         message.textContent = 'No se pudo guardar el perfil en este navegador.'
@@ -1274,33 +1317,34 @@ function myStats() {
 }
 
 function topAvatar() {
-  const { name,role,photo } = myProfile()
+  const { name,role,photo,photoFrame } = myProfile()
   const image = workspaceImage(photo)
   const stats = myStats()
   const item = (action,icon,label) => `<button type="button" role="menuitem" data-action="${action}">${menuIcon(icon)}<span>${label}</span></button>`
-  const picture = image ? `<img src="${esc(image)}" alt="">` : `<span>${esc(initials(name || 'Mi perfil'))}</span>`
+  const picture = image ? framedPhoto(image,photoFrame) : `<span>${esc(initials(name || 'Mi perfil'))}</span>`
   return `<button type="button" class="top-avatar top-account" popovertarget="account-menu" aria-haspopup="menu" aria-label="Mi cuenta: ${esc(name || 'Mi perfil')}" title="Mi cuenta">
     <span class="top-account-photo">${picture}</span>
     <span class="top-account-text"><small>${esc(role || 'Mi cuenta')}</small><strong>${esc(name || 'Mi perfil')}</strong></span>
   </button>
   <div class="account-menu" id="account-menu" popover role="menu" aria-label="Mi cuenta">
-    <div class="account-hero">
-      <div class="account-hero-photo">${picture}</div>
-      <div class="account-hero-text"><strong>${esc(name || 'Mi perfil')}</strong>${role ? `<small>${esc(role)}</small>` : ''}</div>
-    </div>
-    ${stats.person ? `<div class="account-stats">
-      <div class="account-progress"><span>Cómo vas</span><strong>${stats.percent}%</strong></div>
-      <div class="account-bar"><span style="width:${stats.percent}%"></span></div>
-      <dl>
+    <section class="profile-pro" aria-label="Mi perfil">
+      <span class="profile-pro-photo">${picture}</span>
+      ${stats.person ? `<span class="profile-pro-badge">${stats.percent}% al día</span>` : ''}
+      <strong class="profile-pro-name">${esc(name || 'Mi perfil')}</strong>
+      ${role ? `<span class="profile-pro-role">${esc(role)}</span>` : ''}
+      ${stats.person ? `<dl class="profile-pro-stats">
         <div><dt>Abiertas</dt><dd>${stats.open}</dd></div>
-        <div><dt>Completadas</dt><dd>${stats.done}</dd></div>
+        <div><dt>Hechas</dt><dd>${stats.done}</dd></div>
         <div class="${stats.late ? 'is-late' : ''}"><dt>Vencidas</dt><dd>${stats.late}</dd></div>
-        <div><dt>Esta semana</dt><dd>${stats.week}</dd></div>
-      </dl>
-      ${stats.open ? `<button type="button" class="account-mine" data-action="person-tasks" data-id="${esc(stats.person.id)}">Ver mis tareas <span class="round-go" aria-hidden="true">↗</span></button>` : ''}
-    </div>` : '<p class="account-nocard">Tu correo aún no está en una tarjeta del Equipo, por eso no hay cifras tuyas.</p>'}
+        <div><dt>Semana</dt><dd>${stats.week}</dd></div>
+      </dl>` : '<p class="account-nocard">Tu correo aún no está en una tarjeta del Equipo, por eso no hay cifras tuyas.</p>'}
+      <div class="profile-pro-actions">
+        <button type="button" class="profile-pro-btn" role="menuitem" data-action="edit-profile">Mi perfil</button>
+        ${stats.person ? `<button type="button" class="profile-pro-btn is-main" role="menuitem" data-action="person-tasks" data-id="${esc(stats.person.id)}">Mis tareas</button>` : ''}
+      </div>
+    </section>
     <div class="account-items">
-      ${item('edit-profile','people','Mi perfil y avisos')}
+      ${item('edit-profile','bell','Perfil y avisos')}
       ${item('appearance','appearance','Apariencia')}
       ${installOffered() ? item('install-app','down','Instalar app') : ''}
       ${workspaceSession?.user ? item('logout','people','Cerrar sesión') : ''}
@@ -1443,7 +1487,21 @@ function render() {
     newTimelineBoard.scrollLeft = oldTimelineBoard.scrollLeft
   }
   renderAssistantShell(true)
+  watchOffscreenMotion()
+  flushDeferredRows()
+  syncCovered()
 }
+
+// Los personajes animados que no se ven en pantalla se pausan: ahorra batería y el scroll va más suelto.
+const offscreenMotion = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+  for (const entry of entries) entry.target.toggleAttribute('data-offscreen',!entry.isIntersecting)
+}) : null
+function watchOffscreenMotion() {
+  if (!offscreenMotion) return
+  offscreenMotion.disconnect()
+  document.querySelectorAll('.assistant-home-art,.assistant-figure').forEach(element => offscreenMotion.observe(element))
+}
+document.addEventListener('visibilitychange',() => document.documentElement.toggleAttribute('data-hidden',document.hidden))
 
 const metrics = [
   ['todo', 'Pendientes', 'clock'],
@@ -3065,9 +3123,33 @@ const projectTag = task => {
   return taskPill('project',project || { id:'',name:'Sin proyecto' })
 }
 const priorityTag = task => taskPill('priority',{ id:task.priority || '',name:task.priority || 'Sin prioridad' })
+// Listas largas: se dibujan las primeras filas al instante y el resto justo después, en pequeños bloques.
+const deferredRows = new Map()
+let deferredSeq = 0
+function deferRows(rows, first = 24) {
+  if (rows.length <= first + 8) return rows.join('')
+  const id = ++deferredSeq
+  deferredRows.set(id,rows.slice(first))
+  return rows.slice(0,first).join('') + `<tr hidden data-defer-rows="${id}"></tr>`
+}
+function flushDeferredRows() {
+  for (const marker of document.querySelectorAll('tr[data-defer-rows]')) {
+    const id = Number(marker.dataset.deferRows)
+    const rest = deferredRows.get(id)
+    deferredRows.delete(id)
+    if (!rest) { marker.remove(); continue }
+    const step = () => {
+      if (!marker.isConnected) return
+      marker.insertAdjacentHTML('beforebegin',rest.splice(0,20).join(''))
+      if (rest.length) (window.requestIdleCallback || setTimeout)(step,{ timeout:120 })
+      else marker.remove()
+    }
+    ;(window.requestIdleCallback || setTimeout)(step,{ timeout:120 })
+  }
+}
 function renderList(tasks, today) {
   return `<div class="table-wrap task-list-table"><table role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Tarea</th><th scope="col" role="columnheader">Estado</th><th scope="col" role="columnheader">Responsable</th><th scope="col" role="columnheader">Proyecto</th><th scope="col" role="columnheader">Fecha</th><th scope="col" role="columnheader">Prioridad</th></tr></thead><tbody role="rowgroup">
-  ${tasks.map(task => {
+  ${deferRows(tasks.map(task => {
     const late = today && isOverdue(task,today)
     return `<tr role="row">
       ${taskCell(task,'title',esc(task.title),'task-title-cell',taskDetails(task))}
@@ -3077,7 +3159,7 @@ function renderList(tasks, today) {
       ${taskCell(task,'due',dateLabel(task.due) + (late ? ' <span class="late-label">Vencida</span>' : ''),late ? 'late-date' : '')}
       ${taskCell(task,'priority',priorityTag(task))}
     </tr>`
-  }).join('')}
+  }))}
   </tbody></table>${tasks.length ? '' : '<p class="empty">No hay tareas con estos filtros.</p>'}</div>`
 }
 
@@ -3177,7 +3259,7 @@ function savedPersonFrame(person,key) {
   return personImageFrame(person?.[key + 'Frame'] ?? (key === 'cover' && person?.cover ? { x:100 } : null))
 }
 
-const profileGradientStyle = slot => paletteSlots.includes(slot) ? `--person-main:var(--palette-${slot})` : ''
+const profileGradientStyle = slot => paletteSlots.includes(slot) ? `--person-main:var(--palette-${slot});--person-on:var(--on-palette-${slot})` : ''
 const profileBackground = person => person?.profileBackground === 'gradient' || !workspaceImage(person?.cover) ? 'gradient' : 'cover'
 
 function renderPeople() {
@@ -3190,25 +3272,24 @@ function renderPeople() {
       const cover = profileBackground(person) === 'cover' ? workspaceImage(person.cover) : ''
       const assigned = state.tasks.filter(task => assigneeIds(task).includes(person.id))
       const done = assigned.filter(task => task.status === 'done').length
-      return `<article class="person-card person-gradient" style="${profileGradientStyle(person.gradientColor)}">
-        <button class="person-card-edit icon-btn" data-action="edit-person" data-id="${esc(person.id)}" aria-label="Editar" title="Editar perfil de ${esc(person.name)}">${menuIcon('edit')}</button>
-        ${cover ? `<img class="person-card-cover person-framed-image" src="${esc(cover)}" style="${personFrameStyle(savedPersonFrame(person,'cover'))}" alt="">` : ''}
-        <div class="person-card-info">
-          ${photo ? `<span class="person-card-photo avatar"><img class="person-framed-image" src="${esc(photo)}" style="${personFrameStyle(person.photoFrame)}" alt=""></span>` : avatar(person)}
-          <h2>${esc(person.name)}</h2>
-          ${person.role ? `<p class="person-card-role">${esc(person.role)}</p>` : ''}
-          ${loginEnabled() && !person.email?.trim() ? `<p class="person-card-noaccess">${menuIcon('alert')} Sin correo: no puede entrar</p>` : ''}
-          ${loginEnabled() && workspaceSession.admin && person.email?.trim() && accountEmailOf(person) !== accountEmailOf({ email:workspaceSession.user?.email }) ? `<button type="button" class="person-qr-toggle" data-action="toggle-share-permission" data-id="${esc(person.id)}" aria-pressed="${Boolean(person.canShareClients)}" title="Permitir que comparta el código y QR con clientes">
+      const percent = assigned.length ? Math.round(done / assigned.length * 100) : 0
+      return `<article class="person-card profile-pro-card" style="${profileGradientStyle(person.gradientColor)}">
+        <span class="profile-pro-photo">${photo ? `<img class="person-framed-image" src="${esc(photo)}" style="${personFrameStyle(person.photoFrame)}" alt="">` : `<span>${esc(initials(person.name || '?'))}</span>`}</span>
+        <span class="profile-pro-badge">${percent}% al día</span>
+        <h2 class="profile-pro-name">${esc(person.name)}</h2>
+        ${person.role ? `<p class="profile-pro-role">${esc(person.role)}</p>` : ''}
+        ${loginEnabled() && !person.email?.trim() ? `<p class="person-card-noaccess">${menuIcon('alert')} Sin correo: no puede entrar</p>` : ''}
+        ${loginEnabled() && workspaceSession.admin && person.email?.trim() && accountEmailOf(person) !== accountEmailOf({ email:workspaceSession.user?.email }) ? `<button type="button" class="person-qr-toggle" data-action="toggle-share-permission" data-id="${esc(person.id)}" aria-pressed="${Boolean(person.canShareClients)}" title="Permitir que comparta el código y QR con clientes">
             <span class="person-qr-switch" aria-hidden="true"></span><span>Compartir QR con clientes</span>
           </button>` : loginEnabled() && person.canShareClients ? `<p class="person-qr-badge">${menuIcon('check')} Puede compartir QR con clientes</p>` : ''}
-          <dl class="person-card-stats">
-            <div><dt>Abiertas</dt><dd>${assigned.length - done}</dd></div>
-            <div><dt>Completadas</dt><dd>${done}</dd></div>
-          </dl>
-          <div class="person-card-progress" aria-label="${assigned.length ? Math.round(done / assigned.length * 100) : 0}% completado"><span style="width:${assigned.length ? Math.round(done / assigned.length * 100) : 0}%"></span></div>
-        </div>
-        <div class="person-card-actions">
-          <button class="btn" data-action="person-tasks" data-id="${esc(person.id)}">Ver tareas<span class="round-go" aria-hidden="true">↗</span></button>
+        <dl class="profile-pro-stats">
+          <div><dt>Abiertas</dt><dd>${assigned.length - done}</dd></div>
+          <div><dt>Completadas</dt><dd>${done}</dd></div>
+          <div><dt>Avance</dt><dd>${percent}%</dd></div>
+        </dl>
+        <div class="profile-pro-actions">
+          <button type="button" class="profile-pro-btn" data-action="edit-person" data-id="${esc(person.id)}" title="Editar perfil de ${esc(person.name)}">Editar</button>
+          <button type="button" class="profile-pro-btn is-main" data-action="person-tasks" data-id="${esc(person.id)}">Ver tareas</button>
         </div>
       </article>`
     }).join('') || '<p class="empty">Aún no hay integrantes.</p>'}</div>`
@@ -3241,7 +3322,11 @@ function renderPage(page) {
     <button class="btn primary add-block" data-action="new-block">＋ Añadir bloque</button></div>`
 }
 
-modal.addEventListener('close', () => modal.querySelector('.date-popover:popover-open')?.hidePopover())
+modal.addEventListener('close', () => { modal.querySelector('.date-popover:popover-open')?.hidePopover(); syncCovered() })
+// Con una ventana o el menú abiertos, lo de atrás (el robot) se pausa: todo responde más rápido.
+function syncCovered() {
+  document.documentElement.toggleAttribute('data-covered',modal.open || mobileMenu)
+}
 
 function openDialog(title, body, icon) {
   modal.querySelector('.date-popover:popover-open')?.hidePopover()
@@ -3249,6 +3334,7 @@ function openDialog(title, body, icon) {
   modal.innerHTML = `<header><h2 id="workspace-dialog-title">${icon ? menuIcon(icon) : ''}${esc(title)}</h2><button class="icon-btn" data-close aria-label="Cerrar">${menuIcon('close')}</button></header>${body}`
   modal.querySelector('[data-close]').onclick = () => modal.close()
   if (!modal.open) modal.showModal()
+  syncCovered()
   animateEntrance(modal,{ y:13,scale:.98,duration:240 })
 }
 const field = (label, name, value = '', extra = '') => `<label>${label}<input name="${name}" value="${esc(value)}" ${extra}></label>`
@@ -3588,7 +3674,7 @@ function editEntity(kind, item) {
   const check = `<span class="appearance-mode-check">${menuIcon('check')}</span>`
   const body = project ? `<div class="project-editor-fields">${nameField}<div>${brandField}${colorField}</div></div>` :
     `<div class="person-settings">
-      <fieldset class="appearance-display"><legend>Fondo de la tarjeta</legend>
+      <fieldset class="appearance-display" hidden><legend>Fondo de la tarjeta</legend>
         <input type="hidden" name="profileBackground" value="${backgroundStyle}">
         <div class="appearance-modes person-background-options">
           <button class="appearance-mode" type="button" data-profile-background="gradient" aria-pressed="${backgroundStyle === 'gradient'}">
@@ -3604,6 +3690,13 @@ function editEntity(kind, item) {
           </button>
         </div>
       </fieldset>
+      <section class="appearance-settings">
+        <h3>Foto</h3>
+        <div class="appearance-settings-list">
+          ${personImageField('photo','Subir foto de perfil','Quitar foto de perfil',item)}
+          <div hidden>${personImageField('cover','Subir imagen de portada','Quitar imagen de portada',item)}</div>
+        </div>
+      </section>
       <section class="appearance-settings">
         <h3>Perfil</h3>
         <div class="appearance-settings-list person-settings-fields">
@@ -3621,16 +3714,9 @@ function editEntity(kind, item) {
         </div>
       </section>` : ''}
       <section class="appearance-settings">
-        <h3>Imágenes</h3>
-        <div class="appearance-settings-list">
-          ${personImageField('photo','Subir foto de perfil','Quitar foto de perfil',item)}
-          ${personImageField('cover','Subir imagen de portada','Quitar imagen de portada',item)}
-        </div>
-      </section>
-      <section class="appearance-settings">
         <h3>Colores</h3>
         <div class="appearance-settings-list person-settings-fields">
-          ${select('Color principal del degradado','gradientColor',gradientColors,item?.gradientColor || '')}
+          ${select('Color de la tarjeta','gradientColor',gradientColors,item?.gradientColor || '')}
           ${colorField}
         </div>
       </section>
@@ -3920,7 +4006,16 @@ const actions = {
   },
   menu: () => {
     mobileMenu = !mobileMenu
-    render()
+    // Celular: abrir o cerrar «Más» solo cambia el menú, sin redibujar toda la app (se siente instantáneo).
+    const sidebar = app.querySelector('#workspace-sidebar')
+    if (sidebar && dockNav && !desktopView && mobileLayout.matches) {
+      sidebar.classList.toggle('open',mobileMenu)
+      app.querySelector('.scrim')?.remove()
+      if (mobileMenu) sidebar.insertAdjacentHTML('afterend','<button class="scrim" data-action="menu" aria-label="Cerrar menú"></button>')
+      app.querySelectorAll('[data-action="menu"][aria-controls="workspace-sidebar"]').forEach(button => button.setAttribute('aria-expanded',String(mobileMenu)))
+      syncSidebar()
+      syncCovered()
+    } else render()
     if (mobileMenu) animateEntrance(app.querySelector('.sidebar'),dockNav && mobileLayout.matches ? { x:0,y:24,scale:1,opacity:1,duration:240 } : { x:-16,y:0,scale:1,duration:220 })
     const focus = mobileMenu ? app.querySelector('.sidebar-close') : app.querySelector('.sidebar-toggle')
     focus?.focus({ preventScroll:true })
@@ -4447,10 +4542,24 @@ const pick = items => items[Math.floor(Math.random() * items.length)]
 function assistantFigure() {
   return `<span class="assistant-figure" data-motion="${assistantMotion}" aria-hidden="true">
     <span class="assistant-pose">
-      <img class="assistant-layer assistant-body" src="/assistant-robot.webp" alt="" draggable="false">
-      <img class="assistant-layer assistant-head" src="/assistant-robot.webp" alt="" draggable="false">
-      <img class="assistant-layer assistant-hand" src="/assistant-robot.webp" alt="" draggable="false">
-    </span><span class="assistant-spark"></span><span class="assistant-zz">z</span><span class="assistant-heart">♥</span>
+      <svg class="assistant-layer bot-svg" viewBox="0 0 200 200" focusable="false">
+        <g class="bot-tilt">
+          <g class="bot-antenna"><path d="M100 64 V40" stroke="#17171b" stroke-width="6" stroke-linecap="round"/><circle cx="100" cy="31" r="11" fill="#ffd60a" stroke="#17171b" stroke-width="4"/><circle cx="96.5" cy="27.5" r="3.2" fill="#fff6b0"/></g>
+          <g class="bot-ear bot-ear-l"><rect x="19" y="90" width="28" height="48" rx="13" fill="#b28af0" stroke="#17171b" stroke-width="4.5"/><rect x="25" y="98" width="7" height="30" rx="3.5" fill="#d6c0fa"/></g>
+          <g class="bot-ear bot-ear-r"><rect x="153" y="90" width="28" height="48" rx="13" fill="#b28af0" stroke="#17171b" stroke-width="4.5"/><rect x="168" y="98" width="7" height="30" rx="3.5" fill="#d6c0fa"/></g>
+          <rect class="bot-shell" x="36" y="62" width="128" height="104" rx="48" fill="#fdf8ee" stroke="#17171b" stroke-width="5"/>
+          <path d="M42 128 Q54 160 100 162 Q146 160 158 128 Q156 154 100 160 Q46 156 42 128Z" fill="#ebe2d0"/>
+          <rect class="bot-screen" x="50" y="76" width="100" height="74" rx="32" fill="#111115" stroke="#17171b" stroke-width="3"/>
+          <path d="M66 88 Q100 80 134 88" stroke="#34343c" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <g class="bot-face">
+            <g class="bot-eye bot-eye-l"><ellipse class="bot-eye-open" cx="80" cy="111" rx="8.5" ry="11.5" fill="#fff"/><path class="bot-eye-wink" d="M70 115 Q80 103 90 115" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></g>
+            <g class="bot-eye bot-eye-r"><ellipse class="bot-eye-open" cx="120" cy="111" rx="8.5" ry="11.5" fill="#fff"/><path class="bot-eye-wink" d="M110 115 Q120 103 130 115" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></g>
+            <path class="bot-mouth" d="M91 124 H109 Q109 138 100 138 Q91 138 91 124Z" fill="#c39af5"/>
+          </g>
+        </g>
+        <g class="bot-sparks"><path d="M146 40 L154 24" stroke="#17171b" stroke-width="9" stroke-linecap="round"/><path d="M146 40 L154 24" stroke="#ffd60a" stroke-width="4.5" stroke-linecap="round"/><path d="M156 50 L171 42" stroke="#17171b" stroke-width="9" stroke-linecap="round"/><path d="M156 50 L171 42" stroke="#ffd60a" stroke-width="4.5" stroke-linecap="round"/></g>
+      </svg>
+    </span><span class="bot-shadow"></span><span class="assistant-spark"></span><span class="assistant-zz">z</span><span class="assistant-heart">♥</span>
   </span>`
 }
 
@@ -4458,10 +4567,10 @@ function reactAssistant(motion) {
   clearTimeout(assistantMotionTimer)
   assistantMotion = motion
   document.querySelectorAll('.assistant-figure').forEach(figure => {
+    if (figure.dataset.motion !== motion) { figure.dataset.motion = motion; return }
+    // Mismo gesto dos veces: se reinicia en el siguiente cuadro, sin forzar un recálculo de toda la página.
     figure.removeAttribute('data-motion')
-    // Restart the same gesture when two consecutive interactions use it.
-    void figure.offsetWidth
-    figure.dataset.motion = motion
+    requestAnimationFrame(() => { if (assistantMotion === motion) figure.dataset.motion = motion })
   })
   const phrase = assistantPhrases[motion]
   document.querySelectorAll('.assistant-home-art').forEach(art => {
@@ -4505,8 +4614,8 @@ let assistantLeanTimer
 function aimAssistant() {
   assistantGazeFrame = 0
   const still = reducedMotion.matches || document.hidden
-  for (const figure of document.querySelectorAll('.assistant-figure')) {
-    const box = figure.getBoundingClientRect()
+  const measured = [...document.querySelectorAll('.assistant-figure')].map(figure => [figure,figure.getBoundingClientRect()])
+  for (const [figure,box] of measured) {
     if (!box.width) continue
     let dx = 0, dy = 0, near = false
     if (!still && !['sleep','spin'].includes(assistantMotion)) {
@@ -4524,9 +4633,14 @@ function aimAssistant() {
         near = assistantGaze.mode === 'pointer' && Math.hypot(rx,ry) < Math.max(box.width,box.height) * .75
       }
     }
-    figure.style.setProperty('--look-x',dx.toFixed(3))
-    figure.style.setProperty('--look-y',dy.toFixed(3))
-    figure.style.setProperty('--lean',assistantLean.toFixed(2))
+    // Solo se escribe si cambió: menos recálculos de estilo por cuadro.
+    const look = dx.toFixed(2) + '|' + dy.toFixed(2) + '|' + assistantLean.toFixed(2)
+    if (figure.dataset.look !== look) {
+      figure.dataset.look = look
+      figure.style.setProperty('--look-x',dx.toFixed(2))
+      figure.style.setProperty('--look-y',dy.toFixed(2))
+      figure.style.setProperty('--lean',assistantLean.toFixed(2))
+    }
     figure.toggleAttribute('data-near',near)
     if (near && assistantMotion === 'idle' && Date.now() - assistantNearGreet > 8000 && figure.closest('.assistant-home-art')) {
       assistantNearGreet = Date.now()
@@ -5547,3 +5661,76 @@ else startWorkspace().catch(() => {
   app.innerHTML = '<p class="loading">No se pudo cargar Ideario App. <a href="/">Volver a intentar</a></p>'
 })
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})
+
+// Selector de color propio en celular: reemplaza la ventana gris del sistema por una con el estilo de la app.
+const pickerSwatches = ['#EF4444','#F97316','#F59E0B','#EAB308','#84CC16','#22C55E','#10B981','#14B8A6','#06B6D4','#0EA5E9','#3B82F6','#6366F1','#8B5CF6','#A855F7','#D946EF','#EC4899','#F43F5E','#78716C','#111111','#FFFFFF']
+const hexToHsv = hex => {
+  const n = parseInt(hex.slice(1),16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255
+  const max = Math.max(r,g,b), d = max - Math.min(r,g,b)
+  let h = 0
+  if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return { h:Math.round((h * 60 + 360) % 360), s:Math.round(max ? d / max * 100 : 0), v:Math.round(max * 100) }
+}
+const hsvToHex = ({ h,s,v }) => {
+  s /= 100; v /= 100
+  const f = k => { const x = (k + h / 60) % 6; return v - v * s * Math.max(0,Math.min(x,4 - x,1)) }
+  return '#' + [f(5),f(3),f(1)].map(x => Math.round(x * 255).toString(16).padStart(2,'0')).join('').toUpperCase()
+}
+function openColorPicker(input) {
+  const start = /^#[0-9a-f]{6}$/i.test(input.value) ? input.value.toUpperCase() : '#8B5CF6'
+  let hsv = hexToHsv(start)
+  let exact = start
+  const sheet = document.createElement('dialog')
+  sheet.className = 'color-sheet'
+  sheet.innerHTML = `<form method="dialog">
+    <header><h2>Elegir color</h2><span class="color-sheet-preview"></span></header>
+    <div class="color-sheet-swatches">${pickerSwatches.map(color => `<button type="button" data-swatch="${color}" style="--sw:${color}" aria-label="${color}"></button>`).join('')}</div>
+    <label class="color-sheet-range"><span>Tono</span><input type="range" min="0" max="359" data-hsv="h"></label>
+    <label class="color-sheet-range"><span>Intensidad</span><input type="range" min="0" max="100" data-hsv="s"></label>
+    <label class="color-sheet-range"><span>Brillo</span><input type="range" min="0" max="100" data-hsv="v"></label>
+    <label class="color-sheet-hex"><span>Código</span><input type="text" maxlength="7" spellcheck="false" autocomplete="off"></label>
+    <footer><button type="button" class="btn" data-color-cancel>Cancelar</button><button type="button" class="btn primary" data-color-ok>Usar color</button></footer>
+  </form>`
+  const hexField = sheet.querySelector('.color-sheet-hex input')
+  const paint = (fromHex) => {
+    const hex = exact || hsvToHex(hsv)
+    sheet.style.setProperty('--pick',hex)
+    sheet.style.setProperty('--pick-h',hsv.h)
+    sheet.style.setProperty('--pick-full',hsvToHex({ h:hsv.h,s:100,v:100 }))
+    sheet.style.setProperty('--pick-gray',hsvToHex({ h:hsv.h,s:0,v:hsv.v }))
+    sheet.style.setProperty('--pick-sat',hsvToHex({ h:hsv.h,s:hsv.s,v:100 }))
+    sheet.querySelectorAll('[data-hsv]').forEach(range => { range.value = hsv[range.dataset.hsv] })
+    if (!fromHex) hexField.value = hex
+    sheet.querySelectorAll('[data-swatch]').forEach(button => button.setAttribute('aria-pressed',String(button.dataset.swatch === hex)))
+  }
+  sheet.addEventListener('input',event => {
+    const key = event.target.dataset.hsv
+    if (key) { hsv = { ...hsv,[key]:Number(event.target.value) }; exact = ''; paint() }
+    else if (event.target === hexField) {
+      const value = hexField.value.trim().replace(/^#?/,'#')
+      if (/^#[0-9a-f]{6}$/i.test(value)) { exact = value.toUpperCase(); hsv = hexToHsv(exact); paint(true) }
+    }
+  })
+  const close = () => { sheet.close(); sheet.remove() }
+  sheet.addEventListener('click',event => {
+    const swatch = event.target.closest('[data-swatch]')
+    if (swatch) { exact = swatch.dataset.swatch; hsv = hexToHsv(exact); paint(); return }
+    if (event.target.closest('[data-color-cancel]') || event.target === sheet) return close()
+    if (event.target.closest('[data-color-ok]')) {
+      input.value = (exact || hsvToHex(hsv)).toLowerCase()
+      input.dispatchEvent(new Event('input',{ bubbles:true }))
+      input.dispatchEvent(new Event('change',{ bubbles:true }))
+      close()
+    }
+  })
+  sheet.addEventListener('cancel',event => { event.preventDefault(); close() })
+  document.body.append(sheet)
+  paint()
+  sheet.showModal()
+}
+document.addEventListener('click',event => {
+  const input = event.target.closest?.('input[type="color"]') || event.target.closest?.('label')?.querySelector(':scope > input[type="color"]')
+  if (!input || !touchScreen.matches || input.disabled) return
+  event.preventDefault()
+  openColorPicker(input)
+},true)
