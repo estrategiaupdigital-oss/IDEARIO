@@ -369,7 +369,7 @@ dialog footer{display:flex;justify-content:end;gap:8px;margin-top:13px}
 .cal-quick :is(input,select){width:100%;min-width:0;min-height:35px;padding:6px 8px}
 .cal-quick>.btn{justify-self:end}
 .cal-side-details{display:grid;gap:7px;border:1px solid var(--line)}
-.cal-filters summary,.cal-next h3,.cal-undated summary{font-size:12px;font-weight:800}
+.cal-filters summary,.cal-next .cal-next-title,.cal-undated summary{font-size:12px;font-weight:800}
 .cal-filters summary{cursor:pointer}
 .cal-filters summary .menu-icon{width:13px;height:13px;margin-inline-end:4px}
 .cal-legend{border:0;margin:0;padding:3px 0 0;min-width:0}
@@ -377,7 +377,7 @@ dialog footer{display:flex;justify-content:end;gap:8px;margin-top:13px}
 .cal-legend input{accent-color:#6553dc;margin:0}
 .cal-dot{display:inline-block;width:9px;height:9px;border-radius:50%;border:1px solid currentColor}
 .cal-next,.cal-undated{border-top:1px solid var(--line);padding:10px 0 1px}
-.cal-next h3{margin:0 0 3px}
+.cal-next .cal-next-title{margin:0 0 3px}
 .cal-next p,.cal-undated p{font-size:11px;margin-bottom:6px}
 .cal-undated summary{cursor:pointer;margin-bottom:5px}
 .cal-undated summary strong{color:#6553dc;margin-left:3px}
@@ -4104,4 +4104,16 @@ dialog.color-sheet::backdrop{background:#0008}
   :root:not(#a):not(#b) .fx-card.fx-states{display:flex;flex-direction:column}
   :root:not(#a):not(#b) .fx-states .home-bars-row{flex:1 1 auto;height:auto;min-height:150px;margin-top:8px}
   :root:not(#a):not(#b) .fx-states .home-bar-fill{width:min(100%,40px)}
+}
+
+/* ===== Guía UI/UX Pro Max: tamaño de toque, retardo de toque y foco ===== */
+:root:not(#a):not(#b) :is(button,a,summary,[role=button],label){touch-action:manipulation}
+:root:not(#a):not(#b) .content .text-btn{min-height:24px;display:inline-flex;align-items:center}
+:root:not(#a):not(#b) .content .cell-trigger{min-height:24px;min-width:24px}
+:root:not(#a):not(#b) .content .fx-next-task{min-height:24px}
+:root:not(#a):not(#b) .calendar-aside summary{min-height:32px;padding-top:8px;padding-bottom:8px;box-sizing:border-box}
+:root:not(#a):not(#b) .calendar-aside .cal-next .cal-next-title{font-family:inherit;font-size:12px;font-weight:800;line-height:inherit;letter-spacing:normal;margin:0 0 3px}
+:root:not(#a):not(#b) .calendar-aside input[type=checkbox]{width:16px;height:16px}
+@media(max-width:700px) and (pointer:coarse){
+  :root:not(#a):not(#b) .content .btn:not(.cell-trigger),:root:not(#a):not(#b) dialog .btn{min-height:44px}
 }

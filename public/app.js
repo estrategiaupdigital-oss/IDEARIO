@@ -1708,7 +1708,7 @@ function renderCalendar() {
             ${calendarKinds.map(([kind,label]) => `<label><input type="checkbox" data-cal-kind="${kind}" ${calendarHidden.has(kind) ? '' : 'checked'}><span class="cal-dot cal-${kind}"></span>${label}</label>`).join('')}
           </fieldset>
         </details>
-        ${nextDelivery ? `<section class="cal-next"><h3>Próxima entrega</h3><p>${calendarFormat(nextDelivery.day,{ day:'numeric',month:'long' })}</p>${calendarCard(nextDelivery,true)}</section>` : ''}
+        ${nextDelivery ? `<section class="cal-next"><h2 class="cal-next-title">Próxima entrega</h2><p>${calendarFormat(nextDelivery.day,{ day:'numeric',month:'long' })}</p>${calendarCard(nextDelivery,true)}</section>` : ''}
         <details class="cal-undated" ${calendarUndatedOpen ? 'open' : ''}><summary>Pendientes sin fecha de entrega <strong>${undated.length}</strong></summary>
           ${undated.length ? undated.map(task => calendarCard({ task,title:task.title,kind:'delivery' },true)).join('') : '<p>Todas las tareas pendientes tienen fecha de entrega.</p>'}
         </details>
