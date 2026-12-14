@@ -1,7 +1,10 @@
 const app = document.querySelector('#app')
 const modal = document.querySelector('#modal')
 const toast = document.querySelector('#toast')
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+const motionQuery = matchMedia('(prefers-reduced-motion: reduce)')
+// Equipos con poca memoria o procesador lento: se omiten las animaciones de paso entre pantallas.
+const liteDevice = document.documentElement.classList.contains('lite')
+const reducedMotion = { get matches() { return motionQuery.matches || liteDevice } }
 const entranceAnimations = new WeakMap()
 function animateEntrance(element, { x = 0, y = 9, scale = .99, opacity = .56, duration = 250 } = {}) {
   duration = Math.min(duration,160)
@@ -335,7 +338,7 @@ function editAppearance() {
             <div class="appearance-swatches"></div>
             <div class="appearance-custom">
               <input type="color" aria-label="Elegir color personalizado" value="${appearance.customColor}">
-              <input type="text" aria-label="Código hexadecimal del acento" value="${appearance.customColor}" maxlength="7" spellcheck="false" autocomplete="off">
+              <input type="text" autocapitalize="characters" autocorrect="off" enterkeyhint="done" aria-label="Código hexadecimal del acento" value="${appearance.customColor}" maxlength="7" spellcheck="false" autocomplete="off">
               ${choices('accent',{ custom:'Personalizado' })}
             </div>
           </div>
@@ -633,24 +636,80 @@ function checkVersion(response) {
     notify('Hay una versión nueva de Ideario App.','info',{ duration:Infinity,action:{ label:'Actualizar',run:() => location.reload() } })
   }
 }
+// Red: ninguna petición se queda esperando para siempre (servidor despertando o señal débil).
+function fetchWithTimeout(url, options = {}, ms = 25000) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(),ms)
+  return fetch(url,{ ...options,signal:controller.signal }).finally(() => clearTimeout(timer))
+}
+// Copia local del espacio de trabajo: la app abre al instante con lo último que vio este equipo
+// mientras el servidor responde. Se borra al cerrar sesión.
+let workspaceTag = ''
+const offlineCache = 'ideario-datos-v1', offlineWorkspace = '/__ideario/workspace', offlineSession = '/__ideario/session'
+const offlineReady = () => 'caches' in window && !window.IDEARIO_PREVIEW
+function storeOffline(key, body) {
+  if (!offlineReady()) return
+  caches.open(offlineCache).then(cache => cache.put(key,new Response(body,{ headers:{ 'Content-Type':'application/json' } }))).catch(() => {})
+}
+async function readOffline(key) {
+  if (!offlineReady()) return null
+  try {
+    const hit = await (await caches.open(offlineCache)).match(key)
+    return hit ? await hit.json() : null
+  } catch { return null }
+}
+const forgetOffline = () => offlineReady() ? caches.delete(offlineCache).catch(() => {}) : Promise.resolve()
+let offlineTimer
+function rememberWorkspace() {
+  if (!offlineReady() || !state) return
+  clearTimeout(offlineTimer)
+  offlineTimer = setTimeout(() => {
+    const save = () => { if (state) storeOffline(offlineWorkspace,JSON.stringify(state)) }
+    'requestIdleCallback' in window ? requestIdleCallback(save,{ timeout:4000 }) : save()
+  },3000)
+}
+// Envío comprimido: los cambios suben más rápido con datos móviles lentos.
+async function workspacePayload(text) {
+  if (typeof CompressionStream !== 'function' || text.length < 8192) return { body:text,headers:{} }
+  try {
+    const body = await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).blob()
+    return { body,headers:{ 'Content-Encoding':'gzip' } }
+  } catch { return { body:text,headers:{} } }
+}
+
 async function refresh() {
   lastRefresh = Date.now()
-  const response = await fetch('/api/workspace')
+  // Si el servidor ya tiene la misma revisión responde 304 y no se vuelve a descargar todo.
+  const response = await fetchWithTimeout('/api/workspace',state && workspaceTag ? { headers:{ 'If-None-Match':workspaceTag } } : {})
   checkVersion(response)
   if (response.status === 403 && loginEnabled()) {
+    forgetOffline()
     location.assign('/')
     return
   }
-  if (!response.ok) throw Error()
-  const latest = await response.json()
+  let latest = null
+  if (response.status !== 304) {
+    if (!response.ok) throw Error()
+    if (offlineReady()) storeOffline(offlineWorkspace,response.clone().body)
+    latest = await response.json()
+    workspaceTag = response.headers.get('ETag') || ''
+  }
   if (inlineEdit) return
-  if ((state?.revision ?? -1) < latest.revision && !saving) {
+  if (latest && (state?.revision ?? -1) < latest.revision && !saving) {
     state = latest
     render()
   } else if (!saving && ((['home','brands'].includes(route) && renderedDay !== localDay()) ||
     (['calendar','timeline'].includes(route) && calendarRenderedDay !== calendarToday()))) {
     render()
   }
+}
+
+// Vibración suave solo en momentos importantes (tarea completada, error al guardar).
+function haptic(kind = 'tap') {
+  try {
+    if (typeof window.IdearioAndroid?.haptic === 'function') return window.IdearioAndroid.haptic(kind)
+    if (navigator.vibrate && matchMedia('(pointer:coarse)').matches) navigator.vibrate(kind === 'error' ? [24,60,24] : kind === 'success' ? 18 : 8)
+  } catch {}
 }
 
 async function change(update) {
@@ -667,11 +726,14 @@ async function change(update) {
       if (attempt === 0) {
         state = optimistic = draft
         render()
+        // Al completar una tarea se siente al instante, sin esperar al servidor.
+        if (draft.tasks.filter(task => task.status === 'done').length > previous.tasks.filter(task => task.status === 'done').length) haptic('success')
         if (route === savedRoute) animateEntrance(app.querySelector('.content'),{ y:4,scale:1,opacity:.82,duration:180 })
       }
-      const response = await fetch('/api/workspace', {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft)
-      })
+      const payload = await workspacePayload(JSON.stringify(draft))
+      const response = await fetchWithTimeout('/api/workspace', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json',...payload.headers }, body: payload.body
+      },45000)
       if (response.status === 409) {
         state = await response.json()
         continue
@@ -682,10 +744,21 @@ async function change(update) {
       }
       const doneBefore = previous.tasks.filter(task => task.status === 'done').length
       const tasksBefore = previous.tasks.length
-      const saved = await response.json()
-      const changed = !sameData(saved,draft)
-      state = saved
-      if (attempt > 0 || changed) render()
+      const tag = response.headers.get('ETag') || ''
+      const savedRevision = Number(/^"w(\d+)-/.exec(tag)?.[1])
+      if (attempt === 0 && savedRevision === draft.revision + 1) {
+        // El servidor guardó exactamente lo enviado: no hace falta volver a descargarlo ni redibujar.
+        response.body?.cancel().catch(() => {})
+        draft.revision = savedRevision
+        state = draft
+      } else {
+        const saved = await response.json()
+        const changed = !sameData(saved,draft)
+        state = saved
+        if (attempt > 0 || changed) render()
+      }
+      workspaceTag = tag
+      rememberWorkspace()
       const doneAfter = state.tasks.filter(task => task.status === 'done').length
       if (doneAfter > doneBefore) reactAssistant('celebrate')
       else if (state.tasks.length > tasksBefore) reactAssistant('reply')
@@ -695,6 +768,7 @@ async function change(update) {
   } catch (error) {
     // Si no se pudo guardar, la pantalla vuelve a como estaba.
     if (optimistic && state === optimistic) state = previous
+    haptic('error')
     notify(error.spanish ? error.message : 'No se pudo guardar el cambio. Revisa tu conexión e inténtalo de nuevo.','error')
     render()
     return false
@@ -1685,7 +1759,7 @@ function renderCalendar() {
           ${calendarView === 'month' ? weekLabel.map(day => `<div class="cal-month-label">${day}</div>`).join('') : ''}
           ${days.map(day => `<section class="cal-day ${day === today ? 'cal-current' : ''} ${calendarView === 'month' && day.slice(0,7) !== month ? 'cal-outside' : ''}" aria-label="${dayLabel(day)}">
             <div class="cal-day-head"><button data-action="cal-day" data-id="${day}" aria-label="Abrir ${dayLabel(day)}">${calendarView === 'month' ? '' : `<small>${calendarFormat(day,{ weekday:'short' })}</small>`}<strong>${Number(day.slice(8))}</strong></button><button class="icon-btn" data-action="cal-new" data-id="${day}" aria-label="Añadir tarea para ${dayLabel(day)}">${menuIcon('add')}</button></div>
-            <div class="cal-day-events">${(eventsByDay.get(day) || []).map(event => calendarCard(event,calendarView === 'month')).join('')}</div>
+            <div class="cal-day-events">${(eventsByDay.get(day) || []).map(event => calendarCard(event,calendarView === 'month')).join('') || (calendarView === 'day' ? '<p class="cal-day-empty">No hay entregas ni fechas este día. Usa <strong>+</strong> para añadir una.</p>' : '')}</div>
           </section>`).join('')}
         </div>
       </div>
@@ -1931,9 +2005,8 @@ function renderSummary(openBrands) {
           ${next ? `<strong class="fx-big">${next.due.slice(8,10)}<small> ${esc(new Intl.DateTimeFormat('es',{ month:'short' }).format(new Date(next.due + 'T12:00:00')).replace('.',''))}</small></strong>
           <button class="fx-next-task" type="button" data-action="edit-task" data-id="${esc(next.id)}">${esc(next.title)}</button>` : '<p class="fx-sub">Sin entregas con fecha.</p>'}
         </div>
-        ${next ? `<div class="fx-days" aria-label="${daysLeft < 0 ? 'Vencida hace ' + -daysLeft + ' días' : 'Faltan ' + daysLeft + ' días'}">
-          <small>${daysLeft < 0 ? 'Días tarde' : 'Días'}</small>
-          <span aria-hidden="true">${Math.abs(daysLeft) + 1}</span><strong>${Math.abs(daysLeft)}</strong><span aria-hidden="true">${Math.max(0,Math.abs(daysLeft) - 1)}</span>
+        ${next ? `<div class="fx-days ${daysLeft < 0 ? 'is-late' : daysLeft <= 2 ? 'is-soon' : 'is-ok'}" aria-label="${daysLeft < 0 ? 'Vencida hace ' + -daysLeft + (daysLeft === -1 ? ' día' : ' días') : daysLeft === 0 ? 'Se entrega hoy' : 'Faltan ' + daysLeft + (daysLeft === 1 ? ' día' : ' días')}">
+          ${daysLeft === 0 ? '<strong class="fx-days-today">Hoy</strong>' : `<strong>${Math.abs(daysLeft)}</strong><small>${daysLeft < 0 ? (daysLeft === -1 ? 'día tarde' : 'días tarde') : (daysLeft === 1 ? 'día' : 'días')}</small>`}
         </div>` : ''}
       </section>
       ${renderAssistantHome({ date,today,total,percent })}
@@ -2526,7 +2599,30 @@ function editBrandName(brand = currentBrand()) {
   }, null, 'Guardar nombre')
 }
 
-const workspaceImage = value => /^data:image\/(?:webp|png);base64,[A-Za-z0-9+/=]+$/.test(value || '') ? value : ''
+// Imágenes del espacio de trabajo: se guardan como texto (data URL), pero en pantalla se muestran desde una
+// copia en memoria (blob). Así cada redibujado no vuelve a copiar ni a descodificar cientos de KB por foto.
+const imageUrlCache = new Map()
+const workspaceImage = value => {
+  if (!value || typeof value !== 'string') return ''
+  const cached = imageUrlCache.get(value)
+  if (cached !== undefined) return cached
+  let url = ''
+  if (/^data:image\/(?:webp|png);base64,[A-Za-z0-9+/=]+$/.test(value)) {
+    url = value
+    try {
+      const comma = value.indexOf(','), binary = atob(value.slice(comma + 1)), bytes = new Uint8Array(binary.length)
+      for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index)
+      url = URL.createObjectURL(new Blob([bytes],{ type:value.slice(5,value.indexOf(';')) }))
+    } catch {}
+  }
+  if (imageUrlCache.size >= 400) {
+    const [oldest,oldUrl] = imageUrlCache.entries().next().value
+    imageUrlCache.delete(oldest)
+    if (oldUrl.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(oldUrl),60000)
+  }
+  imageUrlCache.set(value,url)
+  return url
+}
 
 async function cropWorkspaceImage(file,ratio,maxWidth) {
   if (!file.type.startsWith('image/') || file.size > 20_000_000) throw Error()
@@ -2778,7 +2874,7 @@ function renderBrandTasks(brand) {
       <div class="brand-toolbar">
         <div class="brand-toolbar-main">
           <button class="btn primary" data-action="new-task">＋ Nueva tarea</button>
-          <label class="brand-task-search">${menuIcon('search')}<input type="search" id="brandSearch" aria-label="Buscar tareas" placeholder="Buscar tareas" value="${esc(brandSearch)}" autocomplete="off"></label>
+          <label class="brand-task-search">${menuIcon('search')}<input type="search" enterkeyhint="search" id="brandSearch" aria-label="Buscar tareas" placeholder="Buscar tareas" value="${esc(brandSearch)}" autocomplete="off"></label>
         </div>
         <div class="filters brand-task-filters">
           ${renderBrandFilter('brandMonth','Mes del tablero',monthOptions(brandTasks,month,brand.key),month)}
@@ -3352,11 +3448,18 @@ function editForm(title, body, save, remove, submitLabel = remove ? 'Guardar cam
   const cancel = form.querySelector('[data-cancel]')
   cancel.onclick = () => modal.close()
   if (destructive) cancel.focus()
-  async function submit(callback) {
+  async function submit(callback, label = 'Guardando…') {
     const buttons = [...form.querySelectorAll('button:not([disabled])')]
     buttons.forEach(b => { b.disabled = true })
-    if (await callback()) modal.close()
-    buttons.forEach(b => { b.disabled = false })
+    // Si tarda, el botón muestra que está trabajando (sin parpadeo cuando responde rápido).
+    const main = form.querySelector('button[type="submit"]'), original = main?.innerHTML
+    const busy = setTimeout(() => { if (main) { main.setAttribute('aria-busy','true'); main.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span>${label}` } },250)
+    try { if (await callback()) modal.close() }
+    finally {
+      clearTimeout(busy)
+      if (main?.hasAttribute('aria-busy')) { main.removeAttribute('aria-busy'); main.innerHTML = original }
+      buttons.forEach(b => { b.disabled = false })
+    }
   }
   form.onsubmit = event => {
     event.preventDefault()
@@ -3701,7 +3804,7 @@ function editEntity(kind, item) {
         <h3>Perfil</h3>
         <div class="appearance-settings-list person-settings-fields">
           ${nameField}${field('Cargo','role',item?.role,'maxlength="80"')}
-          ${field('Correo de Google','email',item?.email,'type="email" maxlength="120" autocomplete="off" placeholder="nombre@gmail.com"' + (loginEnabled() && !workspaceSession.admin ? ' readonly title="Solo la administración cambia los correos del Equipo"' : ''))}
+          ${field('Correo de Google','email',item?.email,'type="email" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120" autocomplete="off" placeholder="nombre@gmail.com"' + (loginEnabled() && !workspaceSession.admin ? ' readonly title="Solo la administración cambia los correos del Equipo"' : ''))}
           ${loginEnabled() ? `<p class="month-help">${workspaceSession.admin ? 'Con este correo la persona entra con Google y recibe sus avisos. Al quitarlo pierde el acceso.' : 'Solo la administración cambia los correos del Equipo.'}</p>` : ''}
         </div>
       </section>
@@ -3888,7 +3991,7 @@ function editBlock(page, block) {
       ? field('Columnas (separadas por |)','headers',previous?.headers.join(' | ') || 'Nombre | Estado','required') +
         area('Filas (una por línea, con celdas separadas por |)','rows',previous?.rows.map(row => row.join(' | ')).join('\n'))
       : type === 'image'
-        ? field('URL de la imagen','text',previous?.text,'type="url" pattern="https?://.+" required') + field('Descripción de la imagen','alt',previous?.alt)
+        ? field('URL de la imagen','text',previous?.text,'type="url" inputmode="url" autocapitalize="off" spellcheck="false" pattern="https?://.+" required') + field('Descripción de la imagen','alt',previous?.alt)
         : area('Contenido','text',previous?.text,'required')
     const rows = form.elements.rows
     if (rows) {
@@ -3906,7 +4009,7 @@ function editBlock(page, block) {
   fields()
 }
 function search() {
-  openDialog('Buscar en Ideario App', '<input id="query" type="search" placeholder="Buscar tareas y páginas…" aria-label="Buscar tareas y páginas"><div id="results"></div>')
+  openDialog('Buscar en Ideario App', '<input id="query" type="search" enterkeyhint="search" autocomplete="off" placeholder="Buscar tareas y páginas…" aria-label="Buscar tareas y páginas"><div id="results"></div>')
   const input = modal.querySelector('#query')
   function results() {
     const q = input.value.trim().toLocaleLowerCase('es')
@@ -4764,7 +4867,7 @@ function renderMonthBars(today) {
     </div>
     <strong class="fx-big">${now[1]}<small> en ${esc(monthLabel(month).split(' de ')[0])}</small></strong>
     <div class="fx-bars" role="img" aria-label="${data.map(([m,n,d]) => `${monthLabel(m)}: ${n} programadas, ${d} completadas`).join('; ')}">
-      ${data.map(([m,n,d]) => `<div class="fx-bar${m === month ? ' is-now' : ''}">
+      ${data.map(([m,n,d]) => `<div class="fx-bar${m === month ? ' is-now' : ''}" title="${esc(monthLabel(m))}: ${n} programadas, ${d} completadas">
         <span class="fx-bar-track"><span class="fx-bar-total" style="height:${Math.round(n / max * 100)}%"></span><span class="fx-bar-done" style="height:${Math.round(d / max * 100)}%"></span></span>
         <small>${esc(label(m))}</small>
       </div>`).join('')}
@@ -4774,7 +4877,7 @@ function renderMonthBars(today) {
 
 // Marcas con su avance (como "Usage plan").
 function renderHomeBrandUsage(today) {
-  const brands = homeBrandGroups().slice(0,5)
+  const brands = homeBrandGroups().slice(0,8)
   return `<section class="fx-card fx-brands" aria-label="Marcas">
     <div class="fx-head"><h2>Marcas</h2><button class="fx-go" type="button" data-action="nav" data-id="brands" aria-label="Ver marcas" title="Ver marcas">${menuIcon('chevron')}</button></div>
     ${brands.length ? `<ul>${brands.map((brand,i) => {
@@ -4783,6 +4886,7 @@ function renderHomeBrandUsage(today) {
       return `<li><button type="button" data-action="open-brand" data-id="${esc(brandRoute(brand.key))}" style="--tone:var(--palette-${homeTones[i]})">
         <span class="fx-brand-name">${esc(brand.name)}</span><span class="fx-brand-pct">${percent}%</span>
         <span class="fx-brand-bar"><span style="width:${percent}%"></span></span>
+        <small class="fx-brand-meta">${done} de ${brand.tasks.length} ${brand.tasks.length === 1 ? 'tarea completada' : 'tareas completadas'}</small>
       </button></li>`
     }).join('')}</ul>` : '<p class="dashboard-empty">Asigna marcas a los proyectos.</p>'}
   </section>`
@@ -5020,6 +5124,7 @@ async function accessRequest(path,method = 'GET',body) {
 
 async function signOut() {
   try {
+    await forgetOffline()
     await accessRequest('/api/logout','POST')
     location.assign('/')
   } catch (error) { notify(error.message,'error') }
@@ -5035,7 +5140,7 @@ function renderLogin() {
   app.innerHTML = `<main class="access-shell"><section class="access-signin">
     ${idearioLogo}<h1>Acceso a Ideario App</h1><p>${detail}</p>
     ${mode === 'local' ? `<form class="client-entry-form" data-team-entry>
-      <label>Correo<input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+      <label>Correo<input name="email" type="email" inputmode="email" autocapitalize="off" spellcheck="false" autocomplete="username" maxlength="254" required></label>
       <label>Contraseña<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
       <button class="btn primary" type="submit">Iniciar sesión</button><p class="access-message" role="status"></p>
     </form>` : ''}
@@ -5555,11 +5660,64 @@ function offerDesktopInstall() {
   },250)
 }
 
+// Mensaje bajo la vista previa de carga cuando el servidor tarda (por ejemplo, al despertar).
+function bootNote(text) {
+  const boot = app.querySelector('.boot')
+  if (!boot) return
+  let note = boot.querySelector('.boot-note')
+  if (!note) {
+    note = document.createElement('p')
+    note.className = 'boot-note'
+    note.setAttribute('role','status')
+    boot.prepend(note)
+  }
+  note.textContent = text
+}
+async function loadSession() {
+  for (let attempt = 0; ; attempt++) {
+    try { return await fetchWithTimeout('/api/session',{ cache:'no-store' },45000) }
+    catch (error) {
+      if (attempt >= 3) throw error
+      bootNote('Reintentando la conexión…')
+      await new Promise(resolve => setTimeout(resolve,1500 * (attempt + 1)))
+    }
+  }
+}
+
 async function startWorkspace() {
   setTimeout(offerDesktopInstall,300)
-  const response = await fetch('/api/session',{ cache:'no-store' })
+  const slowNote = setTimeout(() => bootNote('Conectando con el servidor… la primera vez del día puede tardar unos segundos.'),3500)
+  // Si el servidor tarda, se abre al instante la última copia guardada en este equipo.
+  let cachedShown = false, sessionKnown = false
+  const linkLogin = new URLSearchParams(location.hash.slice(1)).get('acceso') || new URLSearchParams(location.search).has('cliente')
+  const early = linkLogin ? 0 : setTimeout(async () => {
+    const [session,cached] = await Promise.all([readOffline(offlineSession),readOffline(offlineWorkspace)])
+    if (sessionKnown || state || session?.role !== 'team' || !Array.isArray(cached?.tasks)) return
+    workspaceSession = session
+    state = cached
+    cachedShown = true
+    render()
+  },700)
+  let response
+  try { response = await loadSession() }
+  catch (error) {
+    clearTimeout(slowNote)
+    if (!cachedShown) throw error
+    notify('Sin conexión con el servidor: estás viendo la última copia guardada en este equipo.','warning')
+    return
+  }
+  sessionKnown = true
+  clearTimeout(slowNote)
+  clearTimeout(early)
   // Allow the existing local preview to render while its server is being restarted.
   workspaceSession = response.status === 404 ? { mode:'preview',role:'team' } : await response.json()
+  if (workspaceSession.role === 'team' && workspaceSession.user) {
+    const { mode,role,user,admin } = workspaceSession
+    storeOffline(offlineSession,JSON.stringify({ mode,role,user,admin }))
+  } else if (workspaceSession.mode !== 'preview') {
+    forgetOffline()
+    if (cachedShown) { state = null; cachedShown = false }
+  }
   document.querySelector('[data-assistant-dot]').innerHTML = assistantDotLink()
   const prefilledCode = new URLSearchParams(location.hash.slice(1)).get('acceso') || ''
   const clientLink = prefilledCode || new URLSearchParams(location.search).has('cliente')
@@ -5579,7 +5737,11 @@ async function startWorkspace() {
     assistantAvailable = data.enabled === true
     assistantConnectionState = data.connection
   }).catch(() => { assistantAvailable = false }).finally(() => renderAssistantShell())
-  await refresh()
+  try { await refresh() }
+  catch (error) {
+    if (!cachedShown) throw error
+    notify('Sin conexión con el servidor: estás viendo la última copia guardada en este equipo. Se actualizará sola.','warning')
+  }
   animateIdearioLogo()
   startLiveSync()
   loadClientActivity()
@@ -5658,9 +5820,16 @@ async function showDownload(target) {
 const downloadTarget = new URLSearchParams(location.search).get('descargar')
 if (['android','servidor'].includes(downloadTarget)) showDownload(downloadTarget)
 else startWorkspace().catch(() => {
-  app.innerHTML = '<p class="loading">No se pudo cargar Ideario App. <a href="/">Volver a intentar</a></p>'
+  app.innerHTML = '<main class="access-shell"><section class="access-signin"><h1>No se pudo conectar</h1><p>Revisa tu conexión a internet. Si el problema sigue, espera un minuto: el servidor puede estar despertando.</p><a class="btn primary" href="/">Volver a intentar</a></section></main>'
 })
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {})
+  navigator.serviceWorker.addEventListener('message',event => {
+    if (event.data !== 'ideario-update' || versionNoticeShown) return
+    versionNoticeShown = true
+    notify('Hay una versión nueva de Ideario App.','info',{ duration:Infinity,action:{ label:'Actualizar',run:() => location.reload() } })
+  })
+}
 
 // Selector de color propio en celular: reemplaza la ventana gris del sistema por una con el estilo de la app.
 const pickerSwatches = ['#EF4444','#F97316','#F59E0B','#EAB308','#84CC16','#22C55E','#10B981','#14B8A6','#06B6D4','#0EA5E9','#3B82F6','#6366F1','#8B5CF6','#A855F7','#D946EF','#EC4899','#F43F5E','#78716C','#111111','#FFFFFF']
@@ -5688,7 +5857,7 @@ function openColorPicker(input) {
     <label class="color-sheet-range"><span>Tono</span><input type="range" min="0" max="359" data-hsv="h"></label>
     <label class="color-sheet-range"><span>Intensidad</span><input type="range" min="0" max="100" data-hsv="s"></label>
     <label class="color-sheet-range"><span>Brillo</span><input type="range" min="0" max="100" data-hsv="v"></label>
-    <label class="color-sheet-hex"><span>Código</span><input type="text" maxlength="7" spellcheck="false" autocomplete="off"></label>
+    <label class="color-sheet-hex"><span>Código</span><input type="text" maxlength="7" spellcheck="false" autocomplete="off" autocapitalize="characters" autocorrect="off" enterkeyhint="done"></label>
     <footer><button type="button" class="btn" data-color-cancel>Cancelar</button><button type="button" class="btn primary" data-color-ok>Usar color</button></footer>
   </form>`
   const hexField = sheet.querySelector('.color-sheet-hex input')
@@ -5734,3 +5903,53 @@ document.addEventListener('click',event => {
   event.preventDefault()
   openColorPicker(input)
 },true)
+
+// Botón Atrás (Android y navegador): primero cierra la ventana, el menú o la lista que esté abierta,
+// en lugar de cambiar de pantalla y dejarla abierta encima.
+;(() => {
+  let pushed = false, ignore = 0, queued = false
+  const openPopover = () => {
+    try { return [...document.querySelectorAll('[popover]')].reverse().find(element => element.matches(':popover-open')) } catch { return null }
+  }
+  const openDialog = () => [...document.querySelectorAll('dialog[open]')].pop()
+  const anyOpen = () => Boolean(openPopover() || openDialog() || mobileMenu)
+  function closeTop() {
+    const popover = openPopover()
+    if (popover) { popover.hidePopover(); return }
+    const dialog = openDialog()
+    if (dialog) {
+      const cancel = new Event('cancel',{ cancelable:true })
+      dialog.dispatchEvent(cancel)
+      if (!cancel.defaultPrevented && dialog.open) dialog.close()
+      return
+    }
+    if (mobileMenu) actions.menu()
+  }
+  function sync() {
+    queued = false
+    const open = anyOpen()
+    if (open && !pushed) {
+      if (!history.state?.idearioOverlay) history.pushState({ ...(history.state || {}),idearioOverlay:true },'')
+      pushed = true
+    } else if (!open && pushed) {
+      pushed = false
+      const href = location.href
+      setTimeout(() => {
+        if (!anyOpen() && history.state?.idearioOverlay && location.href === href) { ignore++; history.back() }
+      },0)
+    }
+  }
+  const schedule = () => { if (!queued) { queued = true; queueMicrotask(sync) } }
+  addEventListener('popstate',() => {
+    if (ignore) { ignore--; return }
+    if (pushed) {
+      pushed = false
+      closeTop()
+      schedule()
+    } else if (history.state?.idearioOverlay && !anyOpen()) { ignore++; history.back() }
+  })
+  document.addEventListener('toggle',schedule,true)
+  document.addEventListener('close',schedule,true)
+  new MutationObserver(schedule).observe(document.body,{ subtree:true,attributes:true,attributeFilter:['open','class'],childList:false })
+  new MutationObserver(schedule).observe(app,{ childList:true })
+})()

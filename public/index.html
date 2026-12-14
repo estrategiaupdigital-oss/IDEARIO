@@ -14,6 +14,8 @@
 <script>
 // Tema guardado antes de pintar: sin destello de color al abrir.
 try{var a=JSON.parse(localStorage.getItem('nexo-appearance')||'{}'),d=a.backdrop!=='white'&&(a.mode==='dark'||(a.mode!=='light'&&(!a.mode||matchMedia('(prefers-color-scheme: dark)').matches)));document.documentElement.dataset.theme=d?'dark':'light'}catch(e){}
+// Modo ligero automático en equipos con poca memoria, procesador lento o ahorro de datos.
+try{var n=navigator,c=n.connection;if((n.deviceMemory&&n.deviceMemory<=3)||(n.hardwareConcurrency&&n.hardwareConcurrency<=4)||(c&&c.saveData))document.documentElement.classList.add('lite')}catch(e){}
 </script>
 <style>
 /* Vista previa mientras carga: la app nunca se ve en blanco */
@@ -28,6 +30,8 @@ try{var a=JSON.parse(localStorage.getItem('nexo-appearance')||'{}'),d=a.backdrop
 @keyframes boot{from{background-position:100% 0}to{background-position:0 0}}
 @media(max-width:700px){.boot-top i:nth-child(2){display:none}.boot-title{margin:30px 0 18px}.boot-grid i{height:150px}}
 @media(prefers-reduced-motion:reduce){.boot i{animation:none}}
+.boot-note{margin:0 0 14px;padding:10px 14px;border-radius:14px;font:600 14px/1.4 system-ui,sans-serif;color:#d6d6de;background:#ffffff12}
+:root[data-theme=light] .boot-note{color:#3a3a48;background:#0000000d}
 </style>
 <link id="workspace-style" rel="stylesheet" href="/style.css">
 <title>Ideario App · Espacio de trabajo</title>

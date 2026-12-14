@@ -1,12 +1,50 @@
+// Carcasa de la app guardada en el equipo: abre al instante aunque el servidor esté despertando.
+// Siempre se pide la versión nueva en segundo plano; la app avisa con "Actualizar" cuando cambia.
+const SHELL = 'ideario-shell-v1'
+const shellFile = path => path === '/' || path === '/index.html' || path === '/app.js' || path === '/style.css' ||
+  path === '/manifest.webmanifest' || path === '/assistant-robot.webp' || /^\/fonts\/[\w.-]+\.woff2$/.test(path) || /^\/icon-\d+\.png$/.test(path)
+
 self.addEventListener('install', event => event.waitUntil(self.skipWaiting()))
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()))
+self.addEventListener('activate', event => event.waitUntil((async () => {
+  for (const key of await caches.keys()) if (key.startsWith('ideario-shell-') && key !== SHELL) await caches.delete(key)
+  await self.clients.claim()
+})()))
+
+const offlinePage = () => new Response(
+  '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ideario App</title><body style="margin:2rem;font:1rem system-ui;color:#242439;background:#f8f9fc"><main><h1>Ideario App</h1><p>Necesitas conexión para consultar y sincronizar tu espacio de trabajo.</p><button onclick="location.reload()">Volver a intentar</button></main></body></html>',
+  { status:503,headers:{ 'Content-Type':'text/html; charset=utf-8' } }
+)
 
 self.addEventListener('fetch', event => {
-  if (event.request.mode !== 'navigate' || new URL(event.request.url).origin !== self.location.origin) return
-  event.respondWith(fetch(event.request).catch(() => new Response(
-    '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ideario App</title><body style="margin:2rem;font:1rem system-ui;color:#242439;background:#f8f9fc"><main><h1>Ideario App</h1><p>Necesitas conexión para consultar y sincronizar tu espacio de trabajo.</p><button onclick="location.reload()">Volver a intentar</button></main></body></html>',
-    { status:503,headers:{ 'Content-Type':'text/html; charset=utf-8' } }
-  )))
+  const request = event.request
+  const url = new URL(request.url)
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return
+  const navigate = request.mode === 'navigate'
+  const path = navigate && (url.pathname === '/' || url.pathname === '/index.html') ? '/' : url.pathname
+  if (!shellFile(path) || (navigate && path !== '/')) {
+    if (navigate) event.respondWith(fetch(request).catch(offlinePage))
+    return
+  }
+  event.respondWith((async () => {
+    const cache = await caches.open(SHELL)
+    const cached = await cache.match(path)
+    const network = fetch(navigate ? '/' : request, navigate ? { credentials:'same-origin' } : undefined).then(response => {
+      if (response.ok && response.type === 'basic' && !response.redirected) {
+        const before = cached?.headers.get('ETag'), after = response.headers.get('ETag')
+        cache.put(path,response.clone()).catch(() => {})
+        // Código nuevo publicado: la app ofrece "Actualizar" para cargarlo.
+        if (cached && before && after && before !== after && ['/','/app.js','/style.css'].includes(path)) {
+          self.clients.matchAll({ type:'window' }).then(list => list.forEach(client => client.postMessage('ideario-update')))
+        }
+      }
+      return response
+    })
+    if (cached) {
+      event.waitUntil(network.catch(() => {}))
+      return cached
+    }
+    return network.catch(() => navigate ? offlinePage() : Response.error())
+  })())
 })
 
 // Notificaciones push del equipo.

@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import { readFileSync, mkdirSync, existsSync, statSync } from 'node:fs'
-import { gzipSync, brotliCompressSync, constants as zlibConstants } from 'node:zlib'
+import { gzipSync, gunzipSync, brotliCompressSync, constants as zlibConstants } from 'node:zlib'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
@@ -73,11 +73,22 @@ function sendStatic(req,res,file,type) {
   headers['Content-Length'] = body.length
   res.writeHead(200,headers).end(req.method === 'HEAD' ? undefined : body)
 }
-const json = (res, status, value) => res.writeHead(status, {
-  'Content-Type': 'application/json',
-  'Cache-Control': 'no-store',
-  'X-Ideario-Version': version
-}).end(JSON.stringify(value))
+// Respuestas JSON comprimidas cuando valen la pena: en celulares con datos lentos el espacio de trabajo
+// llega varias veces más rápido. Las cabeceras extra (por ejemplo ETag) se pasan en el cuarto argumento.
+const json = (res, status, value, extra = {}) => {
+  let body = Buffer.from(JSON.stringify(value))
+  const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Ideario-Version': version, ...extra }
+  const accepted = String(res.req?.headers['accept-encoding'] || '')
+  if (body.length > 2048) {
+    headers.Vary = 'Accept-Encoding'
+    if (/\bbr\b/.test(accepted)) { body = brotliCompressSync(body,{ params:{ [zlibConstants.BROTLI_PARAM_QUALITY]:4,[zlibConstants.BROTLI_PARAM_SIZE_HINT]:body.length } }); headers['Content-Encoding'] = 'br' }
+    else if (/\bgzip\b/.test(accepted)) { body = gzipSync(body,{ level:5 }); headers['Content-Encoding'] = 'gzip' }
+  }
+  headers['Content-Length'] = body.length
+  return res.writeHead(status, headers).end(body)
+}
+// Huella del espacio de trabajo: si el navegador ya tiene esta revisión, recibe un 304 vacío.
+const workspaceTag = () => `"w${state.revision}-${version}"`
 if (store.kind !== 'firestore' && process.env.RENDER) {
   console.warn('ATENCIÓN: los datos se guardan en archivos del servidor y Render los borra al reiniciar. Configura FIREBASE_SERVICE_ACCOUNT.')
 }
@@ -149,7 +160,11 @@ createServer(async (req, res) => {
   }
   if (path === '/api/assistant') return handleAssistant(req,res,state,json)
   if (path === '/api/workspace') {
-    if (req.method === 'GET') return json(res, 200, state)
+    if (req.method === 'GET') {
+      const tag = workspaceTag()
+      if (req.headers['if-none-match'] === tag) return res.writeHead(304,{ 'ETag':tag,'Cache-Control':'no-store','X-Ideario-Version':version }).end()
+      return json(res, 200, state, { ETag:tag })
+    }
     if (req.method !== 'PUT') return json(res, 405, {})
     if (!req.headers['content-type']?.startsWith('application/json')) return json(res, 415, {})
     try {
@@ -160,7 +175,14 @@ createServer(async (req, res) => {
         if (size > 8_000_000) return json(res, 413, {})
         chunks.push(chunk)
       }
-      const next = JSON.parse(Buffer.concat(chunks))
+      let raw = Buffer.concat(chunks)
+      // El celular puede enviar los cambios comprimidos (gzip) para subirlos más rápido.
+      if (req.headers['content-encoding'] === 'gzip') {
+        try { raw = gunzipSync(raw,{ maxOutputLength:8_000_000 }) }
+        catch (error) { return json(res, error?.code === 'ERR_BUFFER_TOO_LARGE' ? 413 : 400, {}) }
+      }
+      else if (req.headers['content-encoding'] && req.headers['content-encoding'] !== 'identity') return json(res, 415, {})
+      const next = JSON.parse(raw)
       if (!['tasks', 'pages', 'people', 'projects'].every(key => Array.isArray(next?.[key]))) {
         return json(res, 400, {})
       }
@@ -181,7 +203,7 @@ createServer(async (req, res) => {
       store.write('workspace', next)
       const previous = state
       state = next
-      json(res, 200, state)
+      json(res, 200, state, { ETag:workspaceTag() })
       team.broadcast(state.revision)
       try { team.workspaceChanged(previous,next,access.userFor(req)) } catch (error) { console.error('Notificaciones:',error) }
       return

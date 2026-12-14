@@ -12,6 +12,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.Settings;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
@@ -303,6 +304,15 @@ public class MainActivity extends Activity {
     private class Bridge {
         @JavascriptInterface public String platform() { return "android"; }
         @JavascriptInterface public String version() { return BuildConfig.VERSION_NAME; }
+        // Vibración suave del sistema (respeta la configuración del teléfono; no necesita permisos).
+        @JavascriptInterface public void haptic(String kind) {
+            runOnUiThread(() -> {
+                int effect = HapticFeedbackConstants.KEYBOARD_TAP;
+                if ("success".equals(kind)) effect = Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.VIRTUAL_KEY;
+                else if ("error".equals(kind)) effect = Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.REJECT : HapticFeedbackConstants.LONG_PRESS;
+                web.performHapticFeedback(effect);
+            });
+        }
         @JavascriptInterface public String pushState() { return MainActivity.this.pushState(); }
         @JavascriptInterface public void requestPush() { runOnUiThread(MainActivity.this::requestPush); }
         @JavascriptInterface public void openNotificationSettings() {
