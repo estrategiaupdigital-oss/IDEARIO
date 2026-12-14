@@ -2908,13 +2908,15 @@ const inlineFields = {
   postType:'Tipo de publicación', notes:'Observaciones de la pieza'
 }
 const taskLabelFields = ['status','format','project','priority']
+// Textos largos: se muestran resumidos en la tabla y se leen o editan en una ventana flotante.
+const taskTextFields = ['copy','notes','references']
 const priorities = [['Baja','Baja'],['Media','Media'],['Alta','Alta']]
 let inlineEdit
 
 function taskCell(task, key, content, extra = '', separate = '') {
   const label = 'Editar ' + inlineFields[key].toLocaleLowerCase('es')
   return `<td role="cell" data-task-field="${key}" data-task-label="${esc(inlineFields[key])}" class="task-cell ${extra}"><div class="task-cell-view">
-    <button class="cell-trigger" type="button" data-inline-task="${esc(task.id)}" data-inline-field="${key}" title="${esc(label)}" aria-label="${esc(label)}" ${taskLabelFields.includes(key) ? 'aria-haspopup="dialog" aria-expanded="false"' : ''}>${content}</button>
+    <button class="cell-trigger" type="button" data-inline-task="${esc(task.id)}" data-inline-field="${key}" title="${esc(label)}" aria-label="${esc(label)}" ${taskLabelFields.includes(key) || taskTextFields.includes(key) ? 'aria-haspopup="dialog" aria-expanded="false"' : ''}>${content}</button>
     ${separate}
   </div></td>`
 }
@@ -3101,15 +3103,16 @@ function openInlineEdit(button) {
   if (!task || !Object.hasOwn(inlineFields,key)) return
   const cell = button.closest('td')
   const form = document.createElement('form')
-  const floating = taskLabelFields.includes(key)
-  form.className = floating ? 'inline-task-form task-picker' : 'inline-task-form'
+  const textPanel = taskTextFields.includes(key)
+  const floating = taskLabelFields.includes(key) || textPanel
+  form.className = textPanel ? 'inline-task-form task-picker task-text-panel' : floating ? 'inline-task-form task-picker' : 'inline-task-form'
   if (floating) {
     form.setAttribute('popover','manual')
     form.setAttribute('role','dialog')
     form.setAttribute('aria-label','Editar ' + inlineFields[key].toLocaleLowerCase('es'))
   }
   const autoSave = key === 'title'
-  form.innerHTML = inlineControl(task,key) + (autoSave ? '' :
+  form.innerHTML = (textPanel ? `<small class="task-text-task">${esc(task.title)}</small>` : '') + inlineControl(task,key) + (autoSave ? '' :
     '<div class="inline-task-actions"><button type="submit" class="btn primary">Guardar</button><button type="button" class="btn" data-inline-cancel>Cancelar</button></div>')
   button.parentElement.hidden = !floating
   cell.append(form)
@@ -3117,7 +3120,7 @@ function openInlineEdit(button) {
   inlineEdit = edit
   if (floating) {
     form.showPopover({ source:button })
-    const position = () => positionTaskPicker(form,button)
+    const position = () => textPanel ? positionTextPanel(form,button) : positionTaskPicker(form,button)
     const controller = new AbortController()
     const observer = new ResizeObserver(position)
     observer.observe(form)
@@ -3146,6 +3149,12 @@ function openInlineEdit(button) {
     })
   }
   form.onkeydown = event => {
+    // Ctrl/Cmd + Enter guarda el texto sin tener que buscar el botón.
+    if (textPanel && event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault()
+      form.requestSubmit()
+      return
+    }
     if (event.key === 'Escape' && !edit.busy && !form.querySelector(':popover-open')) {
       event.stopPropagation()
       closeInlineEdit()
@@ -3192,6 +3201,8 @@ function openInlineEdit(button) {
   }
   const focusTarget = form.querySelector('[aria-pressed="true"],input:checked') || form.querySelector('input:not([type=hidden]),select,textarea,button')
   focusTarget.focus({ preventScroll:true })
+  // En la ventana de texto el cursor queda al final, listo para seguir escribiendo.
+  if (textPanel && focusTarget.matches('textarea')) focusTarget.setSelectionRange(focusTarget.value.length,focusTarget.value.length)
   if (focusTarget.matches('[data-date-toggle]')) toggleDatePicker(focusTarget)
 }
 
@@ -3215,8 +3226,8 @@ function renderBrandTaskRow(task,index) {
     ${taskCell(task,'publishOn',dateLabel(task.publishOn))}
     ${taskCell(task,'format',taskFormat(task))}
     ${taskCell(task,'postType',esc(task.postType || '—'))}
-    ${taskCell(task,'copy',esc(task.copy || '—'),'brand-copy')}
-    ${taskCell(task,'notes',esc(task.notes || '—'),'brand-copy')}
+    ${taskCell(task,'copy',task.copy ? `<span class="cell-clamp">${esc(task.copy)}</span>` : '—','brand-copy')}
+    ${taskCell(task,'notes',task.notes ? `<span class="cell-clamp">${esc(task.notes)}</span>` : '—','brand-copy')}
     ${taskCell(task,'references',resources ? 'Editar recursos' : '—','resource-cell',resources)}
   </tr>`
 }
@@ -4306,6 +4317,16 @@ function toggleTaskPicker(button) {
   picker.showPopover({ source:button })
   positionTaskPicker(picker,button)
   picker.querySelector('[aria-pressed="true"]')?.focus({ preventScroll:true })
+}
+
+// Ventana de texto: junto a la celda en pantallas grandes; arriba y a lo ancho en celulares (el teclado ocupa la parte de abajo).
+function positionTextPanel(panel,button) {
+  if (window.innerWidth < 701) {
+    panel.style.left = '8px'
+    panel.style.top = 'calc(8px + env(safe-area-inset-top))'
+    return
+  }
+  positionTaskPicker(panel,button)
 }
 
 function positionTaskPicker(picker,button) {
@@ -5921,12 +5942,19 @@ document.addEventListener('click',event => {
 ;(() => {
   let pushed = false, ignore = 0, queued = false
   const openPopover = () => {
-    try { return [...document.querySelectorAll('[popover]')].reverse().find(element => element.matches(':popover-open')) } catch { return null }
+    // Los avisos (toaster) y una celda que ya se está guardando no cuentan como ventana abierta.
+    try { return [...document.querySelectorAll('[popover]')].reverse().find(element => element.matches(':popover-open') && element.id !== 'toast' && !(inlineEdit?.busy && inlineEdit.form === element)) } catch { return null }
   }
   const openDialog = () => [...document.querySelectorAll('dialog[open]')].pop()
   const anyOpen = () => Boolean(openPopover() || openDialog() || mobileMenu)
   function closeTop() {
     const popover = openPopover()
+    // Celda en edición: si hay texto sin guardar, Atrás lo guarda y cierra la ventana; no se pierde nada.
+    if (popover && inlineEdit?.form === popover) {
+      if (hasInlineDraft()) popover.requestSubmit()
+      else closeInlineEdit(false)
+      return
+    }
     if (popover) { popover.hidePopover(); return }
     const dialog = openDialog()
     if (dialog) {

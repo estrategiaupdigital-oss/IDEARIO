@@ -3735,3 +3735,12 @@ dialog.color-sheet::backdrop{background:#0008}
 .skip-link{position:fixed;left:12px;top:12px;z-index:1000;padding:10px 16px;border:0;border-radius:999px;background:#111;color:#fff;box-shadow:0 0 0 2px #fff;font:inherit;font-weight:700;font-size:14px;transform:translateY(-160%);opacity:0;transition:transform .18s ease,opacity .18s ease;pointer-events:none}
 .skip-link:focus-visible{transform:none;opacity:1;pointer-events:auto;outline:2px solid #111;outline-offset:2px}
 #contenido:focus{outline:none}
+
+/* Textos largos en la tabla: se ven 3 líneas y el texto completo se abre en una ventana flotante. */
+.cell-clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
+:root:not(#a):not(#b) .inline-task-form.task-text-panel{width:min(560px,calc(100vw - 16px));padding:16px;gap:12px;border-radius:20px}
+.task-text-panel .task-text-task{color:var(--muted);font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.task-text-panel label{font-size:13px;gap:8px}
+:root:not(#a):not(#b) .task-text-panel textarea{min-width:0;min-height:min(320px,46dvh);max-height:calc(100dvh - 180px);padding:12px;border-radius:12px;font-size:14px;font-weight:400;line-height:1.55;resize:vertical;white-space:pre-wrap}
+.task-text-panel .inline-task-actions{display:flex;gap:8px}
+@media (max-width:700px){:root:not(#a):not(#b) .inline-task-form.task-text-panel{width:calc(100vw - 16px)}}
