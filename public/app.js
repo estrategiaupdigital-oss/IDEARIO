@@ -658,9 +658,17 @@ async function change(update) {
   const savedRoute = route
   saving = true
   try {
+    var previous = state, optimistic = null
+    const sameData = (a,b) => JSON.stringify({ ...a,revision:0 }) === JSON.stringify({ ...b,revision:0 })
     for (let attempt = 0; attempt < 3; attempt++) {
       const draft = structuredClone(state)
       update(draft)
+      // Se muestra el cambio al instante; si el servidor responde distinto, se corrige después.
+      if (attempt === 0) {
+        state = optimistic = draft
+        render()
+        if (route === savedRoute) animateEntrance(app.querySelector('.content'),{ y:4,scale:1,opacity:.82,duration:180 })
+      }
       const response = await fetch('/api/workspace', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft)
       })
@@ -672,18 +680,21 @@ async function change(update) {
         const reason = (await response.json().catch(() => ({}))).error
         throw Object.assign(Error(reason || ''),{ spanish:Boolean(reason) })
       }
-      const doneBefore = state.tasks.filter(task => task.status === 'done').length
-      const tasksBefore = state.tasks.length
-      state = await response.json()
-      render()
+      const doneBefore = previous.tasks.filter(task => task.status === 'done').length
+      const tasksBefore = previous.tasks.length
+      const saved = await response.json()
+      const changed = !sameData(saved,draft)
+      state = saved
+      if (attempt > 0 || changed) render()
       const doneAfter = state.tasks.filter(task => task.status === 'done').length
       if (doneAfter > doneBefore) reactAssistant('celebrate')
       else if (state.tasks.length > tasksBefore) reactAssistant('reply')
-      if (route === savedRoute) animateEntrance(app.querySelector('.content'),{ y:4,scale:1,opacity:.82,duration:180 })
       return true
     }
     throw Error()
   } catch (error) {
+    // Si no se pudo guardar, la pantalla vuelve a como estaba.
+    if (optimistic && state === optimistic) state = previous
     notify(error.spanish ? error.message : 'No se pudo guardar el cambio. Revisa tu conexión e inténtalo de nuevo.','error')
     render()
     return false
@@ -1477,6 +1488,7 @@ function render() {
   }
   renderAssistantShell(true)
   watchOffscreenMotion()
+  flushDeferredRows()
   syncCovered()
 }
 
@@ -3111,9 +3123,33 @@ const projectTag = task => {
   return taskPill('project',project || { id:'',name:'Sin proyecto' })
 }
 const priorityTag = task => taskPill('priority',{ id:task.priority || '',name:task.priority || 'Sin prioridad' })
+// Listas largas: se dibujan las primeras filas al instante y el resto justo después, en pequeños bloques.
+const deferredRows = new Map()
+let deferredSeq = 0
+function deferRows(rows, first = 24) {
+  if (rows.length <= first + 8) return rows.join('')
+  const id = ++deferredSeq
+  deferredRows.set(id,rows.slice(first))
+  return rows.slice(0,first).join('') + `<tr hidden data-defer-rows="${id}"></tr>`
+}
+function flushDeferredRows() {
+  for (const marker of document.querySelectorAll('tr[data-defer-rows]')) {
+    const id = Number(marker.dataset.deferRows)
+    const rest = deferredRows.get(id)
+    deferredRows.delete(id)
+    if (!rest) { marker.remove(); continue }
+    const step = () => {
+      if (!marker.isConnected) return
+      marker.insertAdjacentHTML('beforebegin',rest.splice(0,20).join(''))
+      if (rest.length) (window.requestIdleCallback || setTimeout)(step,{ timeout:120 })
+      else marker.remove()
+    }
+    ;(window.requestIdleCallback || setTimeout)(step,{ timeout:120 })
+  }
+}
 function renderList(tasks, today) {
   return `<div class="table-wrap task-list-table"><table role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Tarea</th><th scope="col" role="columnheader">Estado</th><th scope="col" role="columnheader">Responsable</th><th scope="col" role="columnheader">Proyecto</th><th scope="col" role="columnheader">Fecha</th><th scope="col" role="columnheader">Prioridad</th></tr></thead><tbody role="rowgroup">
-  ${tasks.map(task => {
+  ${deferRows(tasks.map(task => {
     const late = today && isOverdue(task,today)
     return `<tr role="row">
       ${taskCell(task,'title',esc(task.title),'task-title-cell',taskDetails(task))}
@@ -3123,7 +3159,7 @@ function renderList(tasks, today) {
       ${taskCell(task,'due',dateLabel(task.due) + (late ? ' <span class="late-label">Vencida</span>' : ''),late ? 'late-date' : '')}
       ${taskCell(task,'priority',priorityTag(task))}
     </tr>`
-  }).join('')}
+  }))}
   </tbody></table>${tasks.length ? '' : '<p class="empty">No hay tareas con estos filtros.</p>'}</div>`
 }
 
@@ -4531,10 +4567,10 @@ function reactAssistant(motion) {
   clearTimeout(assistantMotionTimer)
   assistantMotion = motion
   document.querySelectorAll('.assistant-figure').forEach(figure => {
+    if (figure.dataset.motion !== motion) { figure.dataset.motion = motion; return }
+    // Mismo gesto dos veces: se reinicia en el siguiente cuadro, sin forzar un recálculo de toda la página.
     figure.removeAttribute('data-motion')
-    // Restart the same gesture when two consecutive interactions use it.
-    void figure.offsetWidth
-    figure.dataset.motion = motion
+    requestAnimationFrame(() => { if (assistantMotion === motion) figure.dataset.motion = motion })
   })
   const phrase = assistantPhrases[motion]
   document.querySelectorAll('.assistant-home-art').forEach(art => {

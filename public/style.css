@@ -4024,3 +4024,79 @@ dialog.color-sheet::backdrop{background:#0008}
   :root.android-app.dock-nav{--android-nav:82px}
   :root.android-app.dock-nav:not(#a):not(#b) .mobile-nav{bottom:10px}
 }
+
+/* ===== Rendimiento: el navegador no dibuja lo que está fuera de la pantalla ===== */
+:root:not(#a):not(#b) .timeline-card{content-visibility:auto;contain-intrinsic-size:auto 170px}
+:root:not(#a):not(#b) .task-list-table tbody tr{content-visibility:auto;contain-intrinsic-size:auto 64px}
+:root:not(#a):not(#b) .weekly-brands{content-visibility:auto;contain-intrinsic-size:auto 600px}
+@media(max-width:700px){:root:not(#a):not(#b) .task-list-table tbody tr{contain-intrinsic-size:auto 176px}}
+
+/* =====================================================================
+   SISTEMA DE DISEÑO GLOBAL (múltiplos de 4 y 8) — mismas medidas en toda la app
+   ===================================================================== */
+:root{--ds-1:4px;--ds-2:8px;--ds-3:12px;--ds-4:16px;--ds-5:20px;--ds-6:24px;--ds-8:32px;--ds-card-radius:24px;--ds-control:40px;--ds-control-sm:36px}
+
+/* Celular primero */
+@media(max-width:700px){
+  :root:not(#a):not(#b){--mobile-space:16px}
+  /* Títulos de cada pantalla iguales */
+  :root:not(#a):not(#b) .content :is(.intro,.overview,.calendar-shell,.timeline-page,.projects-page)>h1,
+  :root:not(#a):not(#b) .content .intro h1,:root:not(#a):not(#b) .content>h1,:root:not(#a):not(#b) .calendar-content h1{font-size:28px;line-height:1.1;margin:4px 0 4px;letter-spacing:-.02em}
+  :root:not(#a):not(#b) .content .intro p{font-size:14px;line-height:1.4;margin:0}
+  :root:not(#a):not(#b) .content .intro{gap:var(--ds-3)}
+  /* Botones: altura cómoda al tocar */
+  :root:not(#a):not(#b) .content .btn:not(.cell-trigger){min-height:var(--ds-control);border-radius:999px}
+  :root:not(#a):not(#b) .content :is(.icon-btn,.fx-go,.timeline-mini-controls button,.project-week-controls button,.cal-nav button):not(.task-details){min-width:var(--ds-control-sm);min-height:var(--ds-control-sm)}
+  :root:not(#a):not(#b) .content .cell-trigger{min-height:32px}
+  :root:not(#a):not(#b) .content .icon-btn.task-details{min-width:36px;min-height:36px}
+  /* Cuadros de números: dos columnas parejas en todas las pantallas */
+  :root:not(#a):not(#b) .content :is(.section-kpis,.projects-stats,.timeline-board-stats){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ds-3)}
+  :root:not(#a):not(#b) .content :is(.section-kpis,.projects-stats,.timeline-board-stats)>:last-child:nth-child(odd){grid-column:1/-1}
+  /* Tarjetas: mismo redondeo */
+  :root:not(#a):not(#b) .content :is(.brand-mini-card,.brand-cover.brand-cover-card,.person-card,.fx-card,.dashboard-panel,.timeline-panel,.project-panel,.section-kpi){border-radius:var(--ds-card-radius)}
+  /* Textos mínimos legibles */
+  :root:not(#a):not(#b) .content :is(.brand-month-count,.timeline-week-chip){font-size:11px}
+  /* Tablero del cronograma: selector de estado del mismo tamaño que el resto */
+  :root:not(#a):not(#b) .content .timeline-card select{font-size:13px;font-weight:700;min-height:36px;padding-block:0}
+  /* Ventanas: aprovechan el ancho y respetan la zona segura */
+  :root:not(#a):not(#b) dialog:not(.color-sheet)[open]{max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+  /* Pie de las ventanas: botones iguales y cómodos */
+  :root:not(#a):not(#b) dialog:not(.color-sheet)>form>footer{gap:var(--ds-2)}
+  :root:not(#a):not(#b) dialog:not(.color-sheet)>form>footer .btn{min-height:44px;padding-inline:var(--ds-4);border-radius:999px}
+}
+@media(max-width:700px){
+  :root:not(#a):not(#b) .content :is(input[type=search],.brand-search input,input[placeholder^="Buscar"]){min-height:var(--ds-control)}
+  :root:not(#a):not(#b) .content details>summary{min-height:var(--ds-control);display:flex;align-items:center}
+  :root:not(#a):not(#b) .content input[type=checkbox]{width:18px;height:18px}
+  :root:not(#a):not(#b) .content .fx-next-task{min-height:28px}
+}
+@media(max-width:700px){
+  :root:not(#a):not(#b) .content .timeline-board-stats>div{grid-column:auto}
+  :root:not(#a):not(#b) .content .timeline-board-stats>div:last-child:nth-child(odd){grid-column:1/-1}
+}
+@media(max-width:700px){
+  :root:not(#a):not(#b) .content .projects-list,:root:not(#a):not(#b) .content ul:has(>li>.project-list-icon){grid-template-columns:1fr}
+  :root:not(#a):not(#b) .content li:has(>.project-list-icon) .item-actions{display:grid;grid-template-columns:1fr 1fr;gap:var(--ds-2);width:100%}
+  :root:not(#a):not(#b) .content li:has(>.project-list-icon) .item-actions .btn{width:100%;justify-content:center}
+}
+@media(max-width:700px){
+  :root:not(#a):not(#b) .content :is(.fx-bar small,.home-bar small,.brand-week-counts strong,.late-label,.cal-day-head small,.timeline-brand-icon,.timeline-chart-day,.timeline-chart-day span,.timeline-panel-list small,.timeline-panel-list time,.timeline-mini-grid span,.timeline-lane .count,.timeline-late,.timeline-delivery,.timeline-publication,.timeline-card-people span:not(.avatar),.project-list-name small,.project-list-progress small,.projects-deliveries small,.task-list-table td[data-task-field=rowNumber]){font-size:11px}
+}
+:root:not(#a):not(#b) .content :is(.timeline-board-stats,.projects-stats) dt{overflow-wrap:normal;word-break:normal;padding-right:14px;min-width:0}
+@media(min-width:701px) and (max-width:1100px){:root:not(#a):not(#b) .content .timeline-board-stats dt{font-size:12px;gap:6px}}
+
+/* ===== DESIGN SYSTEM · WEB Y PC (tablet y escritorio) ===== */
+@media(min-width:1141px){
+  :root:not(#a):not(#b) .calendar-content{padding-left:32px;padding-right:32px;padding-top:32px}
+}
+@media(min-width:701px){
+  :root:not(#a):not(#b) .content :is(.btn,.timeline-add):not(.cell-trigger){min-height:32px}
+  :root:not(#a):not(#b) .content .icon-btn{min-width:32px;min-height:32px}
+  :root:not(#a):not(#b) .fx-states .home-bars-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+  :root:not(#a):not(#b) .fx-states .home-bar{min-width:0}
+  :root:not(#a):not(#b) .fx-states .home-bar small{white-space:normal;overflow:visible;text-overflow:clip;font-size:10px;line-height:1.15;text-align:center;overflow-wrap:normal;max-width:none;min-height:2.3em}
+}
+@media(min-width:701px) and (max-width:1100px){
+  :root:not(#a):not(#b) .calendar-board .cal-view-week .cal-event strong{font-size:11.5px;line-height:1.25}
+  :root:not(#a):not(#b) .calendar-board .cal-view-week .cal-event{padding-left:7px;padding-right:4px}
+}
