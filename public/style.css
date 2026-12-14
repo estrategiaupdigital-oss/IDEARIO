@@ -4100,3 +4100,8 @@ dialog.color-sheet::backdrop{background:#0008}
   :root:not(#a):not(#b) .calendar-board .cal-view-week .cal-event strong{font-size:11.5px;line-height:1.25}
   :root:not(#a):not(#b) .calendar-board .cal-view-week .cal-event{padding-left:7px;padding-right:4px}
 }
+@media(min-width:701px){
+  :root:not(#a):not(#b) .fx-card.fx-states{display:flex;flex-direction:column}
+  :root:not(#a):not(#b) .fx-states .home-bars-row{flex:1 1 auto;height:auto;min-height:150px;margin-top:8px}
+  :root:not(#a):not(#b) .fx-states .home-bar-fill{width:min(100%,40px)}
+}
