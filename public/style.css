@@ -3363,11 +3363,10 @@ html{-webkit-text-size-adjust:100%}
 /* ===== Calendario grande con el estilo de la app: días como tarjetas ===== */
 :root:not(#a):not(#b) .calendar-board .cal-grid{gap:8px;padding:6px 16px 16px;background:transparent;border:0}
 :root:not(#a):not(#b) .calendar-board .cal-month-label{padding:8px 0 2px;border:0;background:transparent;color:var(--muted);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;text-align:center}
-:root:not(#a):not(#b) .calendar-board .cal-day{position:relative;display:flex;flex-direction:column;gap:6px;min-height:112px;padding:8px;border:1px solid transparent;border-radius:18px;
-  background:var(--raised);box-shadow:none;transition:background-color .15s ease,border-color .15s ease,transform .15s ease;overflow:hidden}
+:root:not(#a):not(#b) .calendar-board .cal-day{position:relative;display:flex;flex-direction:column;gap:6px;min-height:112px;padding:8px;border:0;border-radius:18px;
+  background:var(--raised);box-shadow:none;transition:background-color .15s ease,transform .15s ease;overflow:hidden}
 :root:not(#a):not(#b) .calendar-board .cal-view-week .cal-day,:root:not(#a):not(#b) .calendar-board .cal-view-day .cal-day{min-height:420px}
-:root:not(#a):not(#b) .calendar-board .cal-day:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
-:root:not(#a):not(#b) .calendar-board .cal-day.cal-outside{background:transparent;border-color:var(--line);opacity:.55}
+:root:not(#a):not(#b) .calendar-board .cal-day.cal-outside{background:transparent;opacity:.55}
 :root:not(#a):not(#b) .calendar-board .cal-day-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0;border:0;background:transparent;min-height:30px}
 :root:not(#a):not(#b) .calendar-board .cal-day-head>button:first-child{display:inline-flex;align-items:center;gap:6px;padding:0;border:0;background:none;color:var(--muted);font-size:12px;cursor:pointer}
 :root:not(#a):not(#b) .calendar-board .cal-day-head strong{display:grid;place-items:center;min-width:30px;height:30px;padding:0 6px;border-radius:999px;font-size:14px;font-weight:800;color:var(--ink);box-sizing:border-box}
@@ -3375,7 +3374,7 @@ html{-webkit-text-size-adjust:100%}
 :root:not(#a):not(#b) .calendar-board .cal-day:is(:hover,:focus-within) .cal-day-head .icon-btn{opacity:1}
 @media(pointer:coarse){:root:not(#a):not(#b) .calendar-board .cal-day-head .icon-btn{opacity:.7}}
 /* Hoy */
-:root:not(#a):not(#b) .calendar-board .cal-day.cal-current{background:color-mix(in srgb,var(--accent) 12%,var(--raised));border-color:var(--accent)}
+:root:not(#a):not(#b) .calendar-board .cal-day.cal-current{background:color-mix(in srgb,var(--accent) 12%,var(--raised))}
 :root:not(#a):not(#b) .calendar-board .cal-day.cal-current .cal-day-head strong{background:var(--accent);color:var(--on-accent)}
 /* El día y sus eventos usan la misma paleta que los filtros del calendario. */
 .calendar-shell [data-cal-tone=holiday]{--tone:#f5b301}
@@ -3393,11 +3392,8 @@ html{-webkit-text-size-adjust:100%}
   --day-ink:color-mix(in srgb,var(--tone) 36%,var(--ink))
 }
 :root #app #contenido .calendar-board .cal-day[data-cal-tone]{
-  background:var(--day-fill);border-color:color-mix(in srgb,var(--tone) 32%,var(--day-fill));
-  box-shadow:inset 3px 0 var(--tone);padding:8px 9px 10px 12px;border-radius:14px;gap:5px
+  background:var(--day-fill);padding:8px 10px 10px;border-radius:14px;gap:5px
 }
-:root #app #contenido .calendar-board .cal-day[data-cal-tone]:is(:hover,:focus-within){border-color:var(--day-ink)}
-:root #app #contenido .calendar-board .cal-day[data-cal-tone].cal-current{border-color:var(--accent);outline:1px solid var(--accent);outline-offset:-1px}
 :root #app #contenido .calendar-board .cal-day[data-cal-tone] .cal-day-head>button{color:var(--day-ink)}
 :root #app #contenido .calendar-board .cal-day[data-cal-tone] .cal-day-head .icon-btn{background:transparent}
 :root #app #contenido .calendar-board .cal-day[data-cal-tone]:not(.cal-current) .cal-day-head strong{color:var(--ink)}
@@ -3422,11 +3418,11 @@ html{-webkit-text-size-adjust:100%}
 :root #app #contenido .calendar-board .cal-event .avatar.small+.avatar.small{margin-left:-5px}
 .cal-avatars>small{margin-left:3px}
 :root #app #contenido .calendar-board .cal-day:not(.cal-mixed) .cal-event+.cal-event{
-  padding-top:8px;border-radius:0;border-top:1px solid color-mix(in srgb,var(--day-ink) 20%,transparent)
+  padding-top:8px
 }
 :root #app #contenido .calendar-board .cal-view-week .cal-mixed .cal-event:not(:first-child),
 :root #app #contenido .calendar-board .cal-view-day .cal-event:not(:only-child){
-  padding:9px;background:var(--day-fill);border-radius:9px;border:1px solid color-mix(in srgb,var(--tone) 35%,var(--surface))
+  padding:9px;background:var(--day-fill);border-radius:9px;border:0
 }
 :root #app #contenido .calendar-board .cal-view-month .cal-event{gap:3px;padding:0}
 :root #app #contenido .calendar-board .cal-view-month button.cal-event strong{
@@ -3434,7 +3430,7 @@ html{-webkit-text-size-adjust:100%}
 }
 :root #app #contenido .calendar-board .cal-more{
   display:block;max-width:100%;width:fit-content;min-height:26px;line-height:1.25;padding:4px 6px;border-radius:7px;
-  background:var(--day-fill);color:var(--ink);border:1px solid color-mix(in srgb,var(--tone) 48%,var(--day-fill));
+  background:var(--day-fill);color:var(--ink);border:0;
   font-size:11px;font-weight:700;text-align:left;cursor:pointer;overflow-wrap:anywhere
 }
 .cal-view-month .cal-day-events{container-type:inline-size}
@@ -3442,14 +3438,15 @@ html{-webkit-text-size-adjust:100%}
   .cal-more>span{display:none}
   .cal-more::after{content:"más"}
 }
-:root #app #contenido .calendar-board .cal-more:hover{border-color:var(--day-ink)}
+:root #app #contenido .calendar-board .cal-more:hover{text-decoration:underline}
 :root #app #contenido .calendar-board .cal-view-day .cal-day{min-height:155px;padding:14px 16px}
 :root #app #contenido .calendar-board .cal-view-day .cal-event strong{font-size:16px}
 :root #app #contenido .calendar-board .cal-view-day .cal-event :is(.cal-event-type,small){font-size:12px}
 :root #app #contenido .calendar-board .cal-view-week{min-width:768px;align-items:start}
 :root #app #contenido .calendar-board .cal-view-week .cal-day{min-height:132px}
 :root #app #contenido .calendar-board button.cal-event{cursor:pointer;transition:background-color .15s ease,transform .15s ease}
-:root #app #contenido .calendar-board button.cal-event:is(:hover,:focus-visible){background:color-mix(in srgb,var(--tone) 12%,var(--day-fill));outline:1px solid var(--day-ink)}
+:root #app #contenido .calendar-board button.cal-event:is(:hover,:focus-visible){background:color-mix(in srgb,var(--tone) 12%,var(--day-fill))}
+:root #app #contenido .calendar-board button.cal-event:focus-visible{outline:2px solid var(--day-ink)}
 :root #app #contenido .calendar-board button.cal-event:active{transform:scale(.98)}
 :root.bg-neon:not(#a):not(#b) .calendar-board{--ink:var(--theme-ink);--muted:var(--theme-muted)}
 @media(max-width:700px){
@@ -3457,7 +3454,6 @@ html{-webkit-text-size-adjust:100%}
   :root #app #contenido .calendar-board .cal-view-week{grid-template-columns:repeat(7,clamp(150px,44vw,210px));min-width:0;width:max-content}
   :root #app #contenido .calendar-board .cal-view-month{gap:4px;min-width:0}
   :root #app #contenido .calendar-board .cal-view-month .cal-day{min-height:61px;padding:4px 1px;gap:2px;border-radius:10px;align-items:center;justify-content:center}
-  :root #app #contenido .calendar-board .cal-view-month .cal-day[data-cal-tone]{box-shadow:none}
   :root #app #contenido .calendar-board .cal-view-month .cal-day-head{min-height:26px}
   :root #app #contenido .calendar-board .cal-view-month .cal-day-head strong{min-width:25px;height:25px;font-size:13px}
   :root #app #contenido .calendar-board .cal-view-month .cal-day-head button:first-child::after{content:"";position:absolute;inset:0}
