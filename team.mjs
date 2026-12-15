@@ -13,6 +13,20 @@ const fieldLabels = {
   publishOn:'fecha de publicación', format:'formato', priority:'prioridad', project:'proyecto',
   notes:'observaciones', postType:'tipo de publicación'
 }
+// Datos de la tarjeta del aviso (iguales en el panel de Avisos, en la app de Android y en el navegador).
+function taskCard(state,task,kind,sub) {
+  const project = state.projects?.find(item => item.id === task?.project)
+  const names = assigneeIds(task).map(id => state.people.find(person => person.id === id)?.name).filter(Boolean)
+  return { kind,task:task?.id || '',priority:task?.priority || '',brand:String(project?.brand || '').trim(),sub:String(sub || '').slice(0,300),
+    people:names.slice(0,4),due:task?.due || '',status:task ? statusName(state,task) : '',stage:task?.status || '' }
+}
+const plainCard = (kind,sub,extra = {}) => ({ kind,task:'',priority:'',brand:'',sub:String(sub || '').slice(0,300),people:[],due:'',status:'',stage:'',...extra })
+function cleanCard(card) {
+  if (!card || typeof card !== 'object') return undefined
+  const text = (value,max) => String(value ?? '').slice(0,max)
+  return { kind:text(card.kind,30),task:text(card.task,80),priority:text(card.priority,20),brand:text(card.brand,80),sub:text(card.sub,300),
+    people:(Array.isArray(card.people) ? card.people : []).slice(0,4).map(name => text(name,60)),due:text(card.due,10),status:text(card.status,40),stage:text(card.stage,10) }
+}
 const list = (items,limit = 3) => items.slice(0,limit).join(', ') + (items.length > limit ? ` y ${items.length - limit} más` : '')
 
 // Fechas de Colombia (mismo cálculo que el calendario de la app).
@@ -116,7 +130,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
     for (const email of emails) {
       const items = Array.isArray(inbox[email]) ? inbox[email] : []
       items.unshift({ id:at.toString(36) + Math.random().toString(36).slice(2,8),title:String(payload.title || 'Ideario App').slice(0,200),
-        body:String(payload.body || '').slice(0,600),url:String(payload.url || '/'),tag:payload.tag,actorId,at,read:false })
+        body:String(payload.body || '').slice(0,600),url:String(payload.url || '/'),tag:payload.tag,actorId,at,read:false,card:cleanCard(payload.card) })
       inbox[email] = items.slice(0,60)
     }
     writeJson(inboxFile,inbox)
@@ -235,8 +249,10 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
     for (const { person,items } of outbox.values()) {
       const entries = [...items.values()]
       const payload = entries.length === 1
-        ? { title:entries[0].task.title || 'Tarea',body:entries[0].lines.join(' · '),url:'/#brands',tag:'task-' + entries[0].task.id }
-        : { title:`${entries.length} tareas con novedades`,body:list(entries.map(entry => entry.task.title || 'Tarea')),url:'/#brands',tag:'tasks' }
+        ? { title:entries[0].task.title || 'Tarea',body:entries[0].lines.join(' · '),url:'/#brands',tag:'task-' + entries[0].task.id,
+          card:taskCard(next,entries[0].task,'Tarea',entries[0].lines.join(' · ')) }
+        : { title:`${entries.length} tareas con novedades`,body:list(entries.map(entry => entry.task.title || 'Tarea')),url:'/#brands',tag:'tasks',
+          card:plainCard('Tareas',list(entries.map(entry => entry.task.title || 'Tarea')),{ people:[] }) }
       notifyPeople(next,[person],{ ...payload,actorId:actor?.id }).catch(() => {})
     }
   }
@@ -249,7 +265,8 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
     notifyPeople(state,mentioned,{
       title:`${comment.author} te mencionó`,
       body:`${task.title || 'Tarea'}: ${comment.text.slice(0,140)}`,
-      url:'/#brands',tag:'comment-' + task.id,actorId:authorPerson?.id
+      url:'/#brands',tag:'comment-' + task.id,actorId:authorPerson?.id,
+      card:taskCard(state,task,'Mención',`${comment.author}: ${comment.text.slice(0,140)}`)
     }).catch(() => {})
   }
 
@@ -273,7 +290,8 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
       saveLog()
       if (overdue.length) await notifyPeople(state,everyone(state),{
         title:overdue.length === 1 ? '⚠️ Tarea vencida' : `⚠️ ${overdue.length} tareas vencidas`,
-        body:list(overdue.map(task => task.title || 'Tarea')),url:'/#calendar',tag:'overdue'
+        body:list(overdue.map(task => task.title || 'Tarea')),url:'/#calendar',tag:'overdue',
+        card:overdue.length === 1 ? taskCard(state,overdue[0],'Vencida','La fecha de entrega ya pasó') : plainCard('Vencidas',list(overdue.map(task => task.title || 'Tarea')),{ priority:'Alta' })
       })
       const year = Number(day.slice(0,4))
       const tomorrow = calendarShift(day,1)
@@ -286,7 +304,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
       const publications = state.tasks.filter(task => task.publishOn === day)
       if (deliveries.length) lines.push(`Entregas de hoy: ${list(deliveries.map(task => task.title || 'Tarea'))}`)
       if (publications.length) lines.push(`Publicaciones de hoy: ${list(publications.map(task => task.title || 'Tarea'))}`)
-      if (lines.length) await notifyPeople(state,everyone(state),{ title:'📅 Fechas importantes',body:lines.join('\n'),url:'/#calendar',tag:'dates-' + day })
+      if (lines.length) await notifyPeople(state,everyone(state),{ title:'📅 Fechas importantes',body:lines.join('\n'),url:'/#calendar',tag:'dates-' + day,card:plainCard('Fechas',lines.join(' · '),{ due:day }) })
     }
     if ((weekday === 'Mon' && hour >= morningHour && log.weekly !== day) || force.weekly) {
       log.weekly = day
@@ -302,7 +320,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
       await notifyPeople(state,everyone(state),{
         title:'🗓️ Resumen semanal',
         body:`${completed} completadas la semana pasada · ${open.length} pendientes · ${overdue} vencidas\nEsta semana: ${dueThisWeek} entregas y ${publishing} publicaciones`,
-        url:'/#home',tag:'weekly'
+        url:'/#home',tag:'weekly',card:plainCard('Resumen',`${completed} completadas · ${open.length} pendientes · ${overdue} vencidas`,{ due:day })
       })
     }
   }
@@ -340,7 +358,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
       const email = plain(user.email)
       if (path === '/api/push/test') {
         const report = { phones:0,phonesSent:0,browsers:0,phoneError:'' }
-        const sent = await sendTo([email],{ title:'Ideario App',body:'¡Las notificaciones funcionan en este dispositivo!',url:'/#home',tag:'test' },report)
+        const sent = await sendTo([email],{ title:'Ideario App',body:'¡Las notificaciones funcionan en este dispositivo!',url:'/#home',tag:'test',card:plainCard('Prueba','¡Las notificaciones funcionan en este dispositivo!') },report)
         return json(res,200,{ sent,...report })
       }
       // Registro del teléfono desde la app de Android (token de Firebase).
@@ -376,7 +394,9 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
   function clientActivity(entry) {
     const state = getState()
     const what = entry.type === 'comment' ? `${entry.kindLabel}: ${entry.value.slice(0,120)}` : `Cambió ${entry.fieldLabel.toLowerCase()}: ${entry.value.slice(0,100)}`
-    notifyPeople(state,state.people,{ title:`${entry.brandName} · ${entry.taskTitle || 'Publicación'}`,body:`${entry.author} — ${what}`,url:'/#brands',tag:'client-' + entry.task }).catch(() => {})
+    const task = state.tasks.find(item => item.id === entry.task)
+    const card = task ? { ...taskCard(state,task,'Cliente',`${entry.author} — ${what}`),brand:entry.brandName || taskCard(state,task,'').brand } : plainCard('Cliente',`${entry.author} — ${what}`,{ brand:entry.brandName || '' })
+    notifyPeople(state,state.people,{ title:`${entry.brandName} · ${entry.taskTitle || 'Publicación'}`,body:`${entry.author} — ${what}`,url:'/#brands',tag:'client-' + entry.task,card }).catch(() => {})
   }
 
   // Datos para el panel de estado: pantallas conectadas en vivo y dispositivos con avisos por correo.

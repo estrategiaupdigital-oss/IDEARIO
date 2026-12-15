@@ -47,12 +47,32 @@ self.addEventListener('fetch', event => {
   })())
 })
 
+// El aviso del sistema repite la tarjeta del panel de Avisos: motivo (↳), tipo · prioridad · marca y responsables · fecha · estado.
+function cardDay(day) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day || '')) return ''
+  const local = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+  const shift = days => new Date(local.getTime() + days * 86400000).toISOString().slice(0,10)
+  if (day === shift(0)) return 'Hoy'
+  if (day === shift(1)) return 'Mañana'
+  if (day === shift(-1)) return 'Ayer'
+  return new Intl.DateTimeFormat('es',{ day:'numeric',month:'short',timeZone:'UTC' }).format(new Date(day + 'T12:00:00Z'))
+}
+function cardText(data) {
+  const card = data.card
+  if (!card || typeof card !== 'object') return data.body || ''
+  const sub = card.sub || data.body || ''
+  const chips = [card.kind,card.priority && '⚑ ' + card.priority,card.brand].filter(Boolean).join(' · ')
+  const day = cardDay(card.due)
+  const foot = [(card.people || []).join(', '),day && '📅 ' + day,card.status && '◔ ' + card.status].filter(Boolean).join(' · ')
+  return [sub && '↳ ' + sub,chips,foot].filter(Boolean).join('\n')
+}
+
 // Notificaciones push del equipo.
 self.addEventListener('push', event => {
   let data = {}
   try { data = event.data ? event.data.json() : {} } catch { data = { body:event.data?.text() } }
   event.waitUntil(self.registration.showNotification(data.title || 'Ideario App', {
-    body:data.body || '',
+    body:cardText(data),
     icon:'/icon-192.png?v=ideario',
     badge:'/icon-192.png?v=ideario',
     tag:data.tag,

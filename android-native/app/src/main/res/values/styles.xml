@@ -1,0 +1,24 @@
+<resources>
+    <color name="ideario_accent">#7C5CFF</color>
+    <color name="ideario_dark">#0B0C10</color>
+    <style name="Theme.Ideario" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ideario_dark</item>
+        <item name="android:statusBarColor">@color/ideario_dark</item>
+        <item name="android:navigationBarColor">@color/ideario_dark</item>
+        <item name="android:colorAccent">@color/ideario_accent</item>
+    </style>
+    <!-- Chip de los avisos (tipo, prioridad, marca). -->
+    <style name="IdearioChip">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginEnd">6dp</item>
+        <item name="android:paddingStart">9dp</item>
+        <item name="android:paddingEnd">9dp</item>
+        <item name="android:paddingTop">3dp</item>
+        <item name="android:paddingBottom">3dp</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+</resources>

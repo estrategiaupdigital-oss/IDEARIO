@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Aviso con forma de tarjeta: igual que en el panel de Avisos de la app. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:paddingTop="4dp" android:paddingBottom="6dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+        <TextView android:id="@+id/chip_kind" style="@style/IdearioChip" android:background="@drawable/chip_kind"
+            android:textAppearance="@style/TextAppearance.Compat.Notification.Info" />
+        <TextView android:id="@+id/chip_priority" style="@style/IdearioChip" android:background="@drawable/chip_mid" android:textColor="#2563EB" />
+        <TextView android:id="@+id/chip_brand" style="@style/IdearioChip" android:background="@drawable/chip_brand" android:textColor="#16A34A" />
+    </LinearLayout>
+    <TextView android:id="@+id/card_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
+        android:textStyle="bold" android:textSize="15sp" android:maxLines="2" android:ellipsize="end" />
+    <TextView android:id="@+id/card_sub" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" android:textAppearance="@style/TextAppearance.Compat.Notification"
+        android:textSize="13sp" android:maxLines="3" android:ellipsize="end" />
+    <FrameLayout android:id="@+id/card_line" android:layout_width="match_parent" android:layout_height="1dp"
+        android:layout_marginTop="10dp" android:background="#22888888" />
+    <LinearLayout android:id="@+id/card_foot" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/card_people" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:textAppearance="@style/TextAppearance.Compat.Notification.Info" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/card_due" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginStart="10dp" android:textAppearance="@style/TextAppearance.Compat.Notification.Info" android:textStyle="bold" />
+        <TextView android:id="@+id/card_status" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginStart="12dp" android:textAppearance="@style/TextAppearance.Compat.Notification.Info" android:textStyle="bold" />
+    </LinearLayout>
+</LinearLayout>

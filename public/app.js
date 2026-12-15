@@ -998,6 +998,7 @@ const iconShapes = {
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   progress:'<path d="M12 3a9 9 0 1 0 9 9h-9Z"/><path d="M16 3.9a9 9 0 0 1 4.1 4.1"/>',
   review:'<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/>',
+  flag:'<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
   check:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="m8 12 2.5 2.5L16 9"/>',
   alert:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v5m0 3h.1"/>',
   chevron:'<path d="m10 6 6 6-6 6"/>',
@@ -5662,13 +5663,7 @@ async function loadInbox(live = false) {
     inbox = result
     const fresh = live ? result.items.filter(item => !item.read && !before.items.some(old => old.id === item.id)) : []
     if (fresh.length) {
-      const first = fresh[0]
-      const single = fresh.length === 1
-      notify(single ? first.title : `Tienes ${fresh.length} avisos nuevos`,'info',{
-        ...(single ? inboxDetails(first) : { category:'Equipo de Ideario',body:first.title }),
-        key:'inbox-' + first.id,at:first.at,status:single ? 'Nuevo aviso' : 'Nuevos avisos',
-        action:{ label:'Ver avisos',run:showInbox }
-      })
+      showInboxPop(fresh[0],fresh.length - 1)
     }
     if (before.unread !== result.unread || fresh.length) {
       if (modal.open && modal.querySelector('.inbox')) renderInboxList()
@@ -5676,15 +5671,64 @@ async function loadInbox(live = false) {
     }
   } catch {}
 }
-function inboxCard(item) {
-  const id = esc(item.id)
-  const open = item.tag?.startsWith('comment-') ? 'Ver mención' : item.tag?.startsWith('task-') ? 'Ver tarea' :
-    item.url === '/#calendar' ? 'Calendario' : item.url === '/#brands' ? 'Ver marcas' : 'Abrir'
-  return noticeCard({
-    ...inboxDetails(item),time:noticeTime(item.at),status:item.read ? 'Leído' : 'Sin leer',tone:item.read ? 'read' : 'info',
-    actions:`<button type="button" data-inbox-open="${id}">${menuIcon('external')}${open}</button>
-      ${item.read ? '' : `<button type="button" data-inbox-read="${id}">${menuIcon('check')}Ya lo leí</button>`}`
-  })
+// Tarjeta de aviso: tipo, prioridad y marca arriba; la tarea; el motivo (↳); y abajo responsables, fecha y estado.
+const inboxStages = { todo:0,doing:50,review:75,done:100 }
+const inboxTime = new Intl.DateTimeFormat('es',{ day:'numeric',month:'short',hour:'numeric',minute:'2-digit' })
+function inboxAge(at) {
+  const minutes = Math.round((Date.now() - at) / 60000)
+  if (minutes < 1) return 'Ahora'
+  if (minutes < 60) return `Hace ${minutes} min`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `Hace ${hours} h`
+  return inboxTime.format(new Date(at))
+}
+const inboxDayFormat = new Intl.DateTimeFormat('es',{ day:'numeric',month:'short',timeZone:'UTC' })
+function inboxDay(day) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day || '')) return ''
+  const today = localDay()
+  if (day === today) return 'Hoy'
+  if (day === calendarShift(today,1)) return 'Mañana'
+  if (day === calendarShift(today,-1)) return 'Ayer'
+  return inboxDayFormat.format(new Date(day + 'T12:00:00Z'))
+}
+function inboxCard(item, tag = 'li') {
+  const card = item.card || {}
+  const task = card.task ? nameBy(state?.tasks || [],card.task) : null
+  const priority = task?.priority || card.priority || ''
+  const brand = (task ? nameBy(state.projects,task.project)?.brand : '') || card.brand || ''
+  const people = task ? assignees(task) : []
+  const actor = !people.length && !card.people?.length && item.actorId ? nameBy(state?.people || [],item.actorId) : null
+  if (actor) people.push(actor)
+  const names = people.length ? [] : (card.people || [])
+  const due = task?.due || card.due || ''
+  const stage = task?.status || card.stage || ''
+  const status = task ? (nameBy(statusOptions(state),task.statusOption || task.status)?.name || statusLabel(task.status)) : card.status
+  const title = task?.title || item.title
+  const sub = card.sub || item.body
+  const kind = card.kind || inboxDetails(item).category
+  const priorityClass = { alta:'high',media:'mid',baja:'low' }[String(priority).toLowerCase()] || 'mid'
+  const chips = `<span class="ic-chip ic-kind">${menuIcon('check')}${esc(kind)}</span>
+    ${priority ? `<span class="ic-chip ic-priority ic-${priorityClass}">${menuIcon('flag')}${esc(priority)}</span>` : ''}
+    ${brand ? `<span class="ic-chip ic-brand">${menuIcon('brands')}<span>${esc(brand)}</span></span>` : ''}`
+  const avatars = people.length
+    ? `<span class="ic-people stack" aria-label="${esc(people.map(person => person.name).join(', '))}">${people.slice(0,3).map(person => avatar(person,true)).join('')}</span>`
+    : names.length ? `<span class="ic-people stack" aria-label="${esc(names.join(', '))}">${names.slice(0,3).map(name => `<span class="avatar small lavender" title="${esc(name)}">${esc(initials(name))}</span>`).join('')}</span>` : '<span></span>'
+  const day = inboxDay(due)
+  const foot = (people.length || names.length || day || status) ? `<span class="ic-foot">
+      ${avatars}
+      <span class="ic-meta">
+        ${day ? `<span class="ic-due${task && isOverdue(task,localDay()) ? ' late' : ''}">${menuIcon('calendar')}${esc(day)}</span>` : ''}
+        ${status ? `<span class="ic-status"><span class="ic-ring" style="--p:${inboxStages[stage] ?? 0}" aria-hidden="true"></span>${esc(status)}</span>` : ''}
+      </span>
+    </span>` : ''
+  const body = `<span class="ic-top"><span class="ic-chips">${chips}</span><time datetime="${new Date(item.at).toISOString()}">${esc(inboxAge(item.at))}</time></span>
+    <strong class="ic-title">${esc(title)}</strong>
+    ${sub && sub !== title ? `<span class="ic-sub"><span aria-hidden="true">↳</span><span>${esc(sub)}</span></span>` : ''}
+    ${foot}`
+  return tag === 'li'
+    ? `<li class="inbox-card${item.read ? '' : ' unread'}"><button type="button" data-inbox-open="${esc(item.id)}">${body}</button>
+      ${item.read ? '' : `<button type="button" class="ic-read" data-inbox-read="${esc(item.id)}">${menuIcon('check')}Ya lo leí</button>`}</li>`
+    : body
 }
 function renderInboxList() {
   const root = modal.querySelector('.inbox')
@@ -5693,8 +5737,26 @@ function renderInboxList() {
   const scroll = root.querySelector('ol')?.scrollTop || 0
   root.innerHTML = `<div class="inbox-head"><p>${inbox.unread ? `<strong>${inbox.unread}</strong> ${inbox.unread === 1 ? 'aviso sin leer' : 'avisos sin leer'}` : 'Estás al día'}</p>
       ${inbox.unread ? '<button class="btn" type="button" data-inbox-all>Marcar todo como leído</button>' : ''}</div>
-    <ol>${items.length ? items.map(item => `<li>${inboxCard(item)}</li>`).join('') : `<li class="inbox-empty">${menuIcon('bell')}<p>Aquí verás los avisos del equipo: menciones, tareas completadas, cambios en tus tareas, fechas importantes y actividad de clientes.</p></li>`}</ol>`
+    <ol>${items.length ? items.map(item => inboxCard(item)).join('') : `<li class="inbox-empty">${menuIcon('bell')}<p>Aquí verás los avisos del equipo: menciones, tareas completadas, cambios en tus tareas, fechas importantes y actividad de clientes.</p></li>`}</ol>`
   root.querySelector('ol').scrollTop = scroll
+}
+// Al llegar un aviso con la app abierta, aparece la misma tarjeta flotando unos segundos.
+let inboxPopTimer
+function showInboxPop(item, extra = 0) {
+  document.querySelector('.inbox-pop')?.remove()
+  clearTimeout(inboxPopTimer)
+  const pop = document.createElement('div')
+  pop.className = 'inbox-pop'
+  pop.setAttribute('role','status')
+  pop.innerHTML = `<button type="button" class="inbox-pop-card" data-inbox-pop>${inboxCard(item,'div')}${extra ? `<span class="ic-more">+${extra} ${extra === 1 ? 'aviso más' : 'avisos más'}</span>` : ''}</button>
+    <button type="button" class="icon-btn inbox-pop-close" aria-label="Cerrar aviso">${menuIcon('close')}</button>`
+  document.body.append(pop)
+  const close = () => { pop.classList.add('leaving'); setTimeout(() => pop.remove(),reducedMotion.matches ? 0 : 180) }
+  pop.querySelector('[data-inbox-pop]').onclick = () => { close(); showInbox() }
+  pop.querySelector('.inbox-pop-close').onclick = close
+  inboxPopTimer = setTimeout(close,7000)
+  pop.addEventListener('pointerenter',() => clearTimeout(inboxPopTimer))
+  pop.addEventListener('pointerleave',() => { inboxPopTimer = setTimeout(close,3000) })
 }
 function showInbox() {
   openDialog('Avisos','<div class="inbox"></div>','bell')

@@ -34,7 +34,7 @@ export function createFcm(env = process.env,request = fetch) {
   async function send(deviceToken,payload) {
     if (!ready) return 'failed'
     try {
-      const data = Object.fromEntries(Object.entries({ title:payload.title,body:payload.body,url:payload.url,tag:payload.tag })
+      const data = Object.fromEntries(Object.entries({ title:payload.title,body:payload.body,url:payload.url,tag:payload.tag,card:payload.card ? JSON.stringify(payload.card) : undefined })
         .filter(([,value]) => value !== undefined && value !== null).map(([key,value]) => [key,String(value)]))
       const response = await request(endpoint,{
         method:'POST',signal:AbortSignal.timeout(15000),
