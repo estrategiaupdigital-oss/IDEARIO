@@ -2767,7 +2767,7 @@ function renderTimelineTask(task,today,choices) {
       <span class="board-title">
         ${menuIcon(task.format ? 'page' : 'check')}
         <strong>${title}</strong>
-        ${priority ? `<span class="board-priority ${priority}" title="Prioridad ${esc(task.priority)}" aria-label="Prioridad ${esc(task.priority)}">${menuIcon('flag')}</span>` : ''}
+        ${priority ? `<span class="board-priority ${priority}" title="Prioridad ${esc(priorityName(task.priority))}" aria-label="Prioridad ${esc(priorityName(task.priority))}">${menuIcon('flag')}</span>` : ''}
       </span>
       ${summary ? `<span class="board-description">${esc(summary.slice(0,260))}</span>` : ''}
       <span class="board-tags">
@@ -3472,6 +3472,13 @@ const taskLabelFields = ['status','format','project','priority']
 const taskLinkFields = ['editLink','resourceLink']
 const taskTextFields = ['copy','notes','references','postType',...taskLinkFields]
 const priorities = [['Baja','Baja'],['Media','Media'],['Alta','Alta']]
+// Las prioridades guardan siempre Baja/Media/Alta; aquí solo cambia el nombre que se ve y el orden.
+const priorityName = (id,data = state) => data?.taskPriorityNames?.[id] || id
+function priorityPairs(data = state) {
+  const order = Array.isArray(data?.taskPriorityOrder) ? data.taskPriorityOrder : []
+  const rank = id => order.includes(id) ? order.indexOf(id) : order.length
+  return priorities.map(([id],index) => [id,priorityName(id,data),index]).sort((a,b) => rank(a[0]) - rank(b[0]) || a[2] - b[2]).map(([id,name]) => [id,name])
+}
 let inlineEdit
 
 function taskCell(task, key, content, extra = '', separate = '') {
@@ -3884,7 +3891,7 @@ const projectTag = task => {
   const project = nameBy(state.projects, task.project)
   return taskPill('project',project || { id:'',name:'Sin proyecto' })
 }
-const priorityTag = task => taskPill('priority',{ id:task.priority || '',name:task.priority || 'Sin prioridad' })
+const priorityTag = task => taskPill('priority',{ id:task.priority || '',name:task.priority ? priorityName(task.priority) : 'Sin prioridad' })
 // Listas largas: se dibujan las primeras filas al instante y el resto justo después, en pequeños bloques.
 const deferredRows = new Map()
 let deferredSeq = 0
@@ -4237,7 +4244,7 @@ function taskChoices(key, task, initialStatus, inline = false, projects = entiti
   const statusList = statusOptions(state)
   const selected = isStatus ? (nameBy(statusList,task?.statusOption)?.id || stage)
     : (task?.[key] || (key === 'priority' ? 'Media' : ''))
-  const choicePairs = key === 'project' ? projects : key === 'priority' ? priorities
+  const choicePairs = key === 'project' ? projects : key === 'priority' ? priorityPairs()
     : [['','Sin formato'],...[...new Set(taskFormats().concat(selected || []))].map(name => [name,name])]
   const choices = isStatus ? statusList : choicePairs.map(([id,name]) => ({ id,name }))
   if (!choices.length) choices.push({ id:'',name:'Sin proyecto' })
@@ -4300,7 +4307,7 @@ function editTaskColors() {
     <fieldset><legend>Estados</legend>${rows('status',statusOptions(state))}</fieldset>
     <fieldset><legend>Formatos</legend>${formats.size ? rows('format',[...formats.values()]) : '<p>No hay formatos guardados.</p>'}</fieldset>
     <fieldset><legend>Proyectos</legend>${state.projects.length ? rows('project',state.projects) : '<p>No hay proyectos guardados.</p>'}</fieldset>
-    <fieldset><legend>Prioridades</legend>${rows('priority',priorities.map(([id,name]) => ({ id,name })))}</fieldset>
+    <fieldset><legend>Prioridades</legend>${rows('priority',priorityPairs().map(([id,name]) => ({ id,name })))}</fieldset>
   </div>`, () => !pending.size || change(data => {
     const colors = data.taskLabelColors ??= {}
     for (const [key,color] of pending) {
@@ -4400,6 +4407,7 @@ function editLabels() {
     </li>`
   const statusRows = statusOptions(state).map(option => row('status',option,Object.hasOwn(baseStatusNames,option.id))).join('')
   const formatRows = [...formats.values()].map(name => row('format',{ id:name,name },false)).join('')
+  const priorityRows = priorityPairs().map(([id,name]) => row('priority',{ id,name },true)).join('')
   const form = editForm('Editar etiquetas',`<div class="label-edit">
     <fieldset><legend>Estados</legend>
       <p class="label-edit-hint">Los 4 estados principales se pueden renombrar y mover, pero no eliminar: cuentan en el avance.</p>
@@ -4412,10 +4420,14 @@ function editLabels() {
         <button type="button" class="btn" data-label-add>${menuIcon('plus')}Añadir</button>
       </div>
     </fieldset>
+    <fieldset><legend>Prioridades</legend>
+      <p class="label-edit-hint">Se pueden renombrar y mover. Solo cambia el nombre: la importancia de cada una sigue igual.</p>
+      <ol class="label-edit-list" data-list="priority">${priorityRows}</ol>
+    </fieldset>
   </div>`,() => {
     const read = kind => [...form.querySelectorAll(`.label-edit-row[data-kind="${kind}"]`)].map(item => ({ id:item.dataset.id,name:item.querySelector('input').value.trim(),input:item.querySelector('input') }))
-    const statusList = read('status'), formatList = read('format')
-    for (const list of [statusList,formatList]) {
+    const statusList = read('status'), formatList = read('format'), priorityList = read('priority')
+    for (const list of [statusList,formatList,priorityList]) {
       const empty = list.find(item => !item.name)
       if (empty) { empty.input.focus(); notify('Escribe un nombre para cada etiqueta.','warning'); return false }
       const seen = new Set()
@@ -4466,6 +4478,12 @@ function editLabels() {
           colors[labelColorKey('format',name)] = color
         }
       }
+      // Prioridades: solo el nombre que se ve y el orden.
+      const priorityNames = {}
+      for (const { id,name } of priorityList) if (name !== id) priorityNames[id] = name
+      if (Object.keys(priorityNames).length) data.taskPriorityNames = priorityNames
+      else delete data.taskPriorityNames
+      data.taskPriorityOrder = priorityList.map(item => item.id)
       const known = new Set([...formatList.map(item => item.id).filter(Boolean),...removed.format,...formatList.map(item => item.name)].map(norm))
       data.taskFormats = [...formatList.map(item => item.name),...(data.taskFormats ?? defaultFormats).filter(name => !known.has(norm(name)))]
     })
@@ -6677,7 +6695,7 @@ function inboxTaskDetails(card) {
   const brand = (task && nameBy(state.projects,task.project)?.brand) || card.brand
   const names = task ? assignees(task).map(person => person.name) : card.people
   const status = task ? nameBy(statusOptions(state),task.statusOption || task.status)?.name || statusLabel(task.status) : card.status
-  const priority = task?.priority || card.priority
+  const priority = priorityName(task?.priority || card.priority)
   const day = inboxDay(task?.due || card.due)
   const fields = [brand,priority && 'Prioridad ' + priority,day,status,names?.join(', ')].filter(Boolean)
   return fields.length ? `<span class="inbox-details">${fields.map(esc).join(' · ')}</span>` : ''
