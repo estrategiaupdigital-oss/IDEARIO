@@ -100,3 +100,67 @@ test('El resumen de varios cierres llega a ambas aunque no sean responsables',as
     assert.match(items[0].body,/2 tareas completadas por Mariana · ✅ Cartel, ✅ Video/)
   }
 })
+
+test('Las menciones de comentarios y tareas llegan solo al perfil indicado, sin avisos de ajuste a terceros',async t => {
+  const author = { id:'1',name:'Jorge',email:'jorge@example.org' }
+  const target = { id:'2',name:'Ana María López',...ana }
+  const designer = { id:'3',name:'Ana Ruiz',role:'Diseñadora',...sol }
+  const people = [author,target,designer]
+  const task = { id:'t',title:'Pieza',people:[designer.id],status:'todo' }
+  const state = { people,tasks:[task] }
+  const push = t.mock.method(webpush,'sendNotification',async () => {})
+  const subscriptions = people.map(({ email }) => ({ email,subscription:{ endpoint:'https://example.org/' + email } }))
+  const team = createTeam(null,() => state,{},memoryStore({ 'push-subscriptions':subscriptions }))
+  const inbox = user => team.handle({ method:'GET' },null,'/api/inbox',user,json)
+  const comment = text => team.commentAdded(task,{ author:author.name,email:author.email,text },state)
+  comment('Hola @Ana, revisa esto')
+  comment('Correo de prueba usuario@ana.com, @Anabel y @Jorge')
+  assert.equal(push.mock.callCount(),0)
+  comment('Hola @ANA MARIA, revisa esto @Ana María López')
+  const updated = { people,tasks:[{ ...task,copy:'Revisar con @Ana María López' }] }
+  team.workspaceChanged(state,updated,author)
+  team.workspaceChanged(updated,updated,author)
+  team.workspaceChanged({ people,tasks:[] },{ people,tasks:[{ ...task,people:[],description:'@Ana María' }] },author)
+  assert.equal((await inbox(target)).unread,3)
+  assert.equal((await inbox(designer)).unread,0)
+  assert.equal((await inbox(author)).unread,0)
+  assert.deepEqual(push.mock.calls.map(call => call.arguments[0]),Array(3).fill(subscriptions[1].subscription))
+  comment('@Ana Ruiz y @Ana María López')
+  assert.equal((await inbox(target)).unread,4)
+  assert.equal((await inbox(designer)).unread,1)
+  team.workspaceChanged(state,{ people,tasks:[{ ...task,copy:'Texto sin mención' }] },author)
+  assert.equal((await inbox(designer)).unread,2)
+})
+
+test('Los avisos de clientes con mención se filtran por cuenta en ambas bandejas',async () => {
+  const people = [{ id:'a',name:'Ana',...ana },{ id:'s',name:'Sol',...sol }]
+  const state = { people,projects:[{ id:'p',brand:'Marca' }],tasks:[{ id:'t',project:'p',planningMonth:'2026-12' }] }
+  const token = 'a'.repeat(43)
+  const share = { token,enabled:true,brand:'marca',month:'2026-12',comments:true,permissions:{ copy:true } }
+  const store = memoryStore({ 'client-shares':{ shares:[share] } })
+  const team = createTeam(null,() => state,{},store)
+  const inbox = user => team.handle({ method:'GET' },null,'/api/inbox',user,json)
+  const shares = createShares({
+    store,getState:() => state,isTeam:req => !!req.user,userFor:req => req.user,
+    readBody:async req => req.body,json,events:() => {},comments:{ list:() => [],add:() => {} },
+    onActivity:team.clientActivity,updateWorkspace:(update,actor) => {
+      const before = structuredClone(state)
+      update(state)
+      team.workspaceChanged(before,state,actor)
+    }
+  })
+  const request = (path,user,body) => shares.handle({ method:body ? 'POST' : 'GET',user,body },{ setHeader:() => {} },new URL('https://example.org/api/' + path))
+  const list = user => request('client-activity',user)
+  const post = (action,body) => request('shared/' + token + '/' + action,null,{ ...body,task:'t' })
+  assert.equal((await post('comment',{ text:'@Sol por favor revisar' })).status,200)
+  assert.equal((await post('field',{ field:'copy',value:'Propuesta para @Sol' })).status,200)
+  assert.equal((await inbox(ana)).unread,0)
+  assert.equal((await list(ana)).pending,0)
+  assert.equal((await inbox(sol)).unread,2)
+  await request('client-activity',ana,{ all:true })
+  assert.equal((await list(sol)).pending,2)
+  await post('comment',{ text:'Comentario general' })
+  assert.equal((await list(ana)).pending,1)
+  assert.equal((await inbox(ana)).unread,1)
+  assert.equal((await list(sol)).pending,3)
+})

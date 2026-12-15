@@ -1,6 +1,7 @@
 // Cronogramas compartidos: un enlace seguro por cliente (marca) y por mes, sin registro ni inicio de sesión.
 // El cliente trabaja sobre las mismas tareas del espacio (no hay copias) y solo en los campos autorizados.
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto'
+import { mentionAudience } from './team.mjs'
 
 const brandKey = value => typeof value === 'string' ? value.trim().replace(/\s+/g,' ').normalize('NFC').toLocaleLowerCase('es') : ''
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/
@@ -50,7 +51,9 @@ export function createShares({ store,origin,getState,updateWorkspace,comments,is
     permissions:share.permissions,comments:share.comments,createdAt:share.createdAt
   }
   function record(entry) {
+    const recipients = mentionAudience(entry.value,getState().people)
     const item = { id:randomBytes(9).toString('base64url'),at:new Date().toISOString(),reviewed:false,...entry }
+    if (recipients) item.mentionIds = recipients.map(person => person.id)
     commit(draft => {
       draft.activity.push(item)
       if (draft.activity.length > 500) {
@@ -66,9 +69,9 @@ export function createShares({ store,origin,getState,updateWorkspace,comments,is
   }
   // Cada cuenta puede vaciar su vista sin modificar el historial ni la revisión del equipo.
   const pending = (items = data.activity) => items.filter(entry => !entry.reviewed).length
-  function activityFor(after) {
+  function activityFor(after,visible) {
     const start = after ? data.activity.findIndex(entry => entry.id === after) + 1 : 0
-    const items = data.activity.slice(start)
+    const items = data.activity.slice(start).filter(visible)
     return { pending:pending(items),activity:items.slice(-80).reverse() }
   }
   // Límite sencillo de escrituras por enlace para evitar abusos.
@@ -164,8 +167,10 @@ export function createShares({ store,origin,getState,updateWorkspace,comments,is
     if (req.method !== 'GET' && origin && req.headers.origin !== origin) return json(res,403,{ error:'Origen no autorizado.' })
     if (path === '/api/client-activity') {
       const email = userFor(req)?.email?.trim().toLowerCase()
+      const idsForAccount = new Set((getState?.().people || []).filter(person => email && person.email?.trim().toLowerCase() === email).map(person => person.id))
+      const visible = entry => !entry.mentionIds || entry.mentionIds.some(id => idsForAccount.has(id))
       const after = () => email ? data.clearedThrough?.[email] : url.searchParams.get('after')
-      if (req.method === 'GET') return json(res,200,activityFor(after()))
+      if (req.method === 'GET') return json(res,200,activityFor(after(),visible))
       if (req.method !== 'POST') return json(res,405,{})
       let body
       try { body = await readBody(req) } catch { return json(res,400,{}) }
@@ -180,16 +185,17 @@ export function createShares({ store,origin,getState,updateWorkspace,comments,is
           })
           events('activity')
         }
-        return json(res,200,activityFor(after()))
+        return json(res,200,activityFor(after(),visible))
       }
       const ids = Array.isArray(body.ids) ? new Set(body.ids) : null
       commit(draft => {
         for (const entry of draft.activity) {
+          if (!visible(entry)) continue
           if (body.all === true || ids?.has(entry.id) || (body.task && entry.task === body.task)) entry.reviewed = true
         }
       })
       events('activity')
-      return json(res,200,{ pending:activityFor(after()).pending })
+      return json(res,200,{ pending:activityFor(after(),visible).pending })
     }
     if (req.method === 'GET') {
       const brand = brandKey(url.searchParams.get('brand'))

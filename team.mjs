@@ -82,20 +82,36 @@ function colombianDates(year) {
   return [...fixed,...moved,...religious,...observances].map(([day,title]) => ({ day,title }))
 }
 
-// Menciones: @Nombre o @Nombre Apellido (sin importar mayúsculas ni tildes).
+// null indica un mensaje general. Una mención ambigua no debe avisar a nadie.
+export function mentionAudience(text,people) {
+  if (typeof text !== 'string' || !text.includes('@')) return null
+  const source = plain(text).replace(/[^\S\n]+/g,' ')
+  const recipients = new Set()
+  let directed = false
+  for (const match of source.matchAll(/(?<![\p{L}\p{N}._%+@-])@(?=[\p{L}\p{N}])/gu)) {
+    const rest = source.slice(match.index + 1)
+    let longest = 0
+    const candidates = []
+    for (const person of people) {
+      const words = plain(person.name).split(/\s+/)
+      let name = ''
+      for (const word of words) {
+        name = name ? name + ' ' + word : word
+        if (!name || !rest.startsWith(name)) break
+        if (name.length < longest || /^(?:[\p{L}\p{N}_-]|\.[\p{L}\p{N}])/u.test(rest.slice(name.length))) continue
+        if (name.length > longest) candidates.length = 0
+        longest = name.length
+        candidates.push(person)
+      }
+    }
+    if (candidates.length) directed = true
+    if (candidates.length === 1) recipients.add(candidates[0])
+  }
+  return directed ? [...recipients] : null
+}
+
 export function mentionedPeople(text,people) {
-  const source = plain(text)
-  if (!source.includes('@')) return []
-  return people.filter(person => {
-    const full = plain(person.name)
-    const first = full.split(/\s+/)[0]
-    return [full,first].filter(Boolean).some(name => {
-      const at = source.indexOf('@' + name)
-      if (at < 0) return false
-      const next = source[at + name.length + 1]
-      return !next || !/[a-z0-9]/.test(next)
-    })
-  })
+  return mentionAudience(text,people) ?? []
 }
 
 export function createTeam(storage,getState,env = process.env,store = fileStore(storage)) {
@@ -226,19 +242,28 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
       for (const person of current) {
         if (!previousIds.has(person.id)) add(person,task,`${actorName} te puso como responsable`)
       }
-      // Tarea nueva: avisa a todo el equipo (a los responsables ya les llegó el aviso de arriba).
+      const directedFields = new Set()
+      for (const key of ['title','description','copy','notes','postType']) {
+        if (task[key] === old?.[key]) continue
+        const recipients = mentionAudience(task[key],people)
+        if (!recipients) continue
+        directedFields.add(key)
+        // Los cambios de clientes ya generan su propio aviso en clientActivity.
+        if (actorUser?.client) continue
+        const previous = new Set(mentionedPeople(old?.[key],people))
+        for (const person of recipients) {
+          if (previous.has(person)) continue
+          add(person,task,`${actorName} te mencionó`)
+        }
+      }
       if (!old) {
-        const brand = next.projects?.find(project => project.id === task.project)?.brand?.trim()
-        for (const person of people) if (!current.includes(person)) add(person,task,`📌 Nueva tarea de ${actorName}${brand ? ' en ' + brand : ''}`)
+        if (!directedFields.size) {
+          const brand = next.projects?.find(project => project.id === task.project)?.brand?.trim()
+          for (const person of people) if (!current.includes(person)) add(person,task,`📌 Nueva tarea de ${actorName}${brand ? ' en ' + brand : ''}`)
+        }
+        continue
       }
-      // Menciones nuevas en la descripción o el copy.
-      const mentionText = task => `${task?.description ?? ''}\n${task?.copy ?? ''}`
-      const mentionedBefore = new Set(old ? mentionedPeople(mentionText(old),people).map(person => person.id) : [])
-      for (const person of mentionedPeople(mentionText(task),people)) {
-        if (!mentionedBefore.has(person.id)) add(person,task,`${actorName} te mencionó`)
-      }
-      if (!old) continue
-      const changes = Object.keys(fieldLabels).filter(key => JSON.stringify(old[key] ?? '') !== JSON.stringify(task[key] ?? ''))
+      const changes = Object.keys(fieldLabels).filter(key => !directedFields.has(key) && JSON.stringify(old[key] ?? '') !== JSON.stringify(task[key] ?? ''))
       const statusChanged = old.status !== task.status || (old.statusOption ?? '') !== (task.statusOption ?? '')
       for (const person of current) {
         if (!isDesigner(person) || !previousIds.has(person.id)) continue
@@ -277,7 +302,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
   // Comentarios con @menciones.
   function commentAdded(task,comment,state) {
     const authorPerson = personByEmail(state,comment.email)
-    const mentioned = mentionedPeople(comment.text,state.people).filter(person => person.id !== authorPerson?.id)
+    const mentioned = mentionedPeople(comment.text,state.people).filter(person => plain(person.email) !== plain(comment.email))
     if (!mentioned.length) return
     notifyPeople(state,mentioned,{
       title:`${comment.author} te mencionó`,
@@ -428,7 +453,8 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
     const what = entry.type === 'comment' ? `${entry.kindLabel}: ${entry.value.slice(0,120)}` : `Cambió ${entry.fieldLabel.toLowerCase()}: ${entry.value.slice(0,100)}`
     const task = state.tasks.find(item => item.id === entry.task)
     const card = task ? { ...taskCard(state,task,'Cliente',`${entry.author} — ${what}`),brand:entry.brandName || taskCard(state,task,'').brand } : plainCard('Cliente',`${entry.author} — ${what}`,{ brand:entry.brandName || '' })
-    notifyPeople(state,state.people,{ title:`${entry.brandName} · ${entry.taskTitle || 'Publicación'}`,body:`${entry.author} — ${what}`,url:'/#brands',tag:'client-' + entry.task,card }).catch(() => {})
+    const recipients = entry.mentionIds ? state.people.filter(person => entry.mentionIds.includes(person.id)) : state.people
+    notifyPeople(state,recipients,{ title:`${entry.brandName} · ${entry.taskTitle || 'Publicación'}`,body:`${entry.author} — ${what}`,url:'/#brands',tag:'client-' + entry.task,card }).catch(() => {})
   }
 
   // Datos para el panel de estado: pantallas conectadas en vivo y dispositivos con avisos por correo.
