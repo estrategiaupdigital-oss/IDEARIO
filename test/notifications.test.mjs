@@ -164,3 +164,84 @@ test('Los avisos de clientes con mención se filtran por cuenta en ambas bandeja
   assert.equal((await inbox(ana)).unread,1)
   assert.equal((await list(sol)).pending,3)
 })
+
+test('Al reasignar, solo los responsables actuales reciben cambios y avisos de clientes',async t => {
+  const author = { id:'d',name:'Diseñador',role:'Diseñador',email:'diseno@example.org' }
+  const a = { ...ana,id:'a',name:'Ana' }
+  const b = { ...sol,id:'b',name:'Sol' }
+  const observer = { id:'c',name:'Laura',email:'laura@example.org' }
+  const people = [a,b,observer,author]
+  const subscriptions = people.map(({ email }) => ({ email,subscription:{ endpoint:'https://example.org/' + email } }))
+  const push = t.mock.method(webpush,'sendNotification',async () => {})
+  let state = { people,tasks:[] }
+  const store = memoryStore({ 'push-subscriptions':subscriptions })
+  const team = createTeam(null,() => state,{},store)
+  const inbox = user => team.handle({ method:'GET' },null,'/api/inbox',user,json)
+  const change = task => {
+    const previous = state
+    state = { people,tasks:[task] }
+    team.workspaceChanged(previous,state,author)
+  }
+  const task = { id:'t',title:'Portada',status:'todo',person:'a' }
+  change(task)
+  assert.equal((await inbox(a)).unread,1)
+  const assigned = { ...task,people:['b'] }
+  change(assigned)
+  assert.equal((await inbox(a)).unread,0)
+  assert.equal((await inbox(b)).unread,1)
+  change({ ...assigned,status:'doing' })
+  team.clientActivity({ task:'t',type:'comment',brandName:'Acme',kindLabel:'Comentario',author:'Cliente',value:'Revisar' })
+  change({ ...assigned,status:'done' })
+  assert.equal((await inbox(a)).unread,0)
+  assert.equal((await inbox(b)).unread,4)
+  assert.equal((await inbox(observer)).unread,0)
+  assert.deepEqual(push.mock.calls.map(c => c.arguments[0]),[0,1,1,1,1].map(i => subscriptions[i].subscription))
+  team.commentAdded(assigned,{ author:author.name,email:author.email,text:'@Ana revisa esto' },state)
+  assert.equal((await inbox(a)).unread,1)
+  assert.equal((await inbox(b)).unread,4)
+})
+
+test('Los recordatorios y el resumen semanal separan tareas individuales y compartidas por cuenta',async () => {
+  const people = [{ id:'a',...ana },{ id:'b',...sol },{ id:'c',email:'libre@example.org' }]
+  const day = new Date().toISOString().slice(0,10)
+  const state = { people,tasks:[
+    { id:'1',title:'Vencida A',person:'a',due:'2020-01-01' },
+    { id:'2',title:'Entrega B',people:['b'],due:day },
+    { id:'3',title:'Compartida',people:['a','b'],publishOn:day },
+    { id:'4',title:'Privada A',people:['a'],publishOn:day },
+    { id:'5',title:'Sin asignar',people:[],due:day },
+    { id:'6',title:'Finalizada B',people:['b'],status:'done' }
+  ] }
+  const store = memoryStore({ 'notification-log':{ completed:{ '6':Date.now() } } })
+  const team = createTeam(null,() => state,{ IDEARIO_TZ:'UTC',IDEARIO_NOTIFY_HOUR:'25' },store)
+  const inbox = async user => (await team.handle({ method:'GET' },null,'/api/inbox',user,json)).items
+  await team.scheduled({ morning:true,weekly:true })
+  const [a,b,c] = await Promise.all(people.map(inbox))
+  assert.match(a.find(item => item.tag === 'overdue').body,/Vencida A/)
+  assert.ok(!b.some(item => item.tag === 'overdue'))
+  assert.match(a.find(item => item.tag === 'weekly').body,/0 completadas.*3 pendientes.*1 vencidas/)
+  assert.match(b.find(item => item.tag === 'weekly').body,/1 completadas.*2 pendientes.*0 vencidas/)
+  assert.match(a.find(item => item.tag === 'dates-' + day).body,/Compartida, Privada A/)
+  assert.match(b.find(item => item.tag === 'dates-' + day).body,/Entrega B.*\n.*Compartida/)
+  assert.doesNotMatch(JSON.stringify(a),/Entrega B|Sin asignar/)
+  assert.doesNotMatch(JSON.stringify(b),/Vencida A|Privada A|Sin asignar/)
+  assert.doesNotMatch(JSON.stringify(c),/weekly|overdue|Entregas de hoy|Publicaciones de hoy/)
+})
+
+test('La actividad de clientes respeta al responsable y la mención tiene prioridad',async () => {
+  const people = [{ id:'a',...ana },{ id:'b',...sol }]
+  const task = { id:'t',people:['b'] }
+  const activity = [{ id:'comentario',task:'t' },{ id:'mencion',task:'t',mentionIds:['a'] }]
+  const shares = createShares({
+    store:memoryStore({ 'client-shares':{ activity } }),getState:() => ({ people,tasks:[task] }),
+    isTeam:() => true,userFor:req => req.user,readBody:async req => req.body,json,events:() => {}
+  })
+  const list = (user,body) => shares.handle({ method:body ? 'POST' : 'GET',user,body },null,new URL('https://example.org/api/client-activity'))
+  assert.deepEqual((await list(ana)).activity.map(entry => entry.id),['mencion'])
+  assert.deepEqual((await list(sol)).activity.map(entry => entry.id),['comentario'])
+  await list(ana,{ all:true })
+  assert.equal((await list(sol)).pending,1)
+  task.people = ['a']
+  assert.equal((await list(sol)).pending,0)
+  assert.equal((await list(ana)).pending,1)
+})

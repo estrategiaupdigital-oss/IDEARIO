@@ -9,6 +9,13 @@ const isDesigner = person => /disen|design/.test(plain(person?.role))
 // Estos perfiles reciben también la confirmación de sus propias tareas.
 const completionRecipient = person => /^(?:maria|mari|veronica)(?:\s|$)/.test(plain(person?.name))
 const assigneeIds = task => Array.isArray(task?.people) ? task.people : task?.person ? [task.person] : []
+// Los comentarios generales de una tarea sin asignar siguen en la bandeja del equipo.
+export function clientRecipientIds(entry,task) {
+  if (entry.mentionIds) return entry.mentionIds
+  if (entry.task && !task) return []
+  const ids = assigneeIds(task)
+  return ids.length ? ids : null
+}
 const statusName = (state,task) => state.taskStatuses?.find(option => option.id === task.statusOption)?.name ?? statusLabels[task.status] ?? 'Sin estado'
 const fieldLabels = {
   title:'nombre', description:'descripción', copy:'copy', references:'referentes', due:'fecha de entrega',
@@ -148,14 +155,28 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
     for (const email of emails) {
       const items = Array.isArray(inbox[email]) ? inbox[email] : []
       items.unshift({ id:at.toString(36) + Math.random().toString(36).slice(2,8),title:String(payload.title || 'Ideario App').slice(0,200),
-        body:String(payload.body || '').slice(0,600),url:String(payload.url || '/'),tag:payload.tag,actorId,at,read:false,card:cleanCard(payload.card) })
+        body:String(payload.body || '').slice(0,600),url:String(payload.url || '/'),tag:payload.tag,direct:payload.direct,actorId,at,read:false,card:cleanCard(payload.card) })
       inbox[email] = items.slice(0,60)
     }
     writeJson(inboxFile,inbox)
     emit('inbox')
   }
   const inboxFor = email => {
-    const items = Array.isArray(inbox[email]) ? inbox[email] : []
+    const state = getState()
+    const profiles = state.people.filter(person => plain(person.email) === email)
+    const ids = new Set(profiles.map(person => person.id))
+    const tasks = new Map(state.tasks.map(task => [task.id,task]))
+    const items = (Array.isArray(inbox[email]) ? inbox[email] : []).filter(item => {
+      const task = tasks.get(item.card?.task)
+      if (!task || item.direct || item.tag?.startsWith('comment-') || (item.tag?.startsWith('task-') && /te mencionó/i.test(item.body))) return true
+      if (item.tag?.startsWith('client-')) {
+        const mentioned = mentionAudience(item.body,state.people)
+        if (mentioned) return mentioned.some(person => ids.has(person.id))
+        if (!assigneeIds(task).length) return true
+      }
+      if (item.card.kind === 'Completada' && profiles.some(completionRecipient)) return true
+      return assigneeIds(task).some(id => ids.has(id))
+    })
     return { items,unread:items.filter(item => !item.read).length }
   }
 
@@ -220,6 +241,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
     const people = next.people
     const byId = new Map(people.map(person => [person.id,person]))
     const before = new Map(previous.tasks.map(task => [task.id,task]))
+    let reassigned = false
     const outbox = new Map() // Un único aviso por cuenta, aunque haya varias tarjetas del mismo perfil.
     const actorEmail = plain(actorUser?.email)
     const add = (person,task,line,completion = false) => {
@@ -239,6 +261,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
       const old = before.get(task.id)
       const current = assigneeIds(task).map(id => byId.get(id)).filter(Boolean)
       const previousIds = new Set(old ? assigneeIds(old) : [])
+      if (old && (previousIds.size !== current.length || current.some(person => !previousIds.has(person.id)))) reassigned = true
       for (const person of current) {
         if (!previousIds.has(person.id)) add(person,task,`${actorName} te puso como responsable`)
       }
@@ -256,29 +279,28 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
           add(person,task,`${actorName} te mencionó`)
         }
       }
-      if (!old) {
-        if (!directedFields.size) {
-          const brand = next.projects?.find(project => project.id === task.project)?.brand?.trim()
-          for (const person of people) if (!current.includes(person)) add(person,task,`📌 Nueva tarea de ${actorName}${brand ? ' en ' + brand : ''}`)
-        }
-        continue
-      }
+      if (!old) continue
       const changes = Object.keys(fieldLabels).filter(key => !directedFields.has(key) && JSON.stringify(old[key] ?? '') !== JSON.stringify(task[key] ?? ''))
       const statusChanged = old.status !== task.status || (old.statusOption ?? '') !== (task.statusOption ?? '')
       for (const person of current) {
-        if (!isDesigner(person) || !previousIds.has(person.id)) continue
-        if (changes.length) add(person,task,`Ajuste de ${actorName}: ${list(changes.map(key => fieldLabels[key]))}`)
-        if (statusChanged && task.status !== 'done') add(person,task,`${actorName} cambió el estado a ${statusName(next,task)}`)
+        if (!previousIds.has(person.id)) continue
+        if (changes.length && isDesigner(person) && !actorUser?.client) add(person,task,`Ajuste de ${actorName}: ${list(changes.map(key => fieldLabels[key]))}`)
+        if (statusChanged && task.status !== 'done' && (isDesigner(person) || designerActor)) add(person,task,`${actorName} cambió el estado a ${statusName(next,task)}`)
       }
       if (statusChanged && task.status === 'done' && old.status !== 'done') {
         log.completed[task.id] = Date.now()
-        for (const person of people) add(person,task,`✅ Completada por ${actorName}`,true)
+        for (const person of people) {
+          if (current.includes(person) || completionRecipient(person)) add(person,task,`✅ Completada por ${actorName}`,true)
+        }
       } else if (statusChanged && task.status !== 'done') {
         delete log.completed[task.id]
-        if (designerActor) for (const person of people.filter(person => !isDesigner(person))) add(person,task,`${actorName} cambió el estado a ${statusName(next,task)}`)
       }
     }
     saveLog()
+    if (reassigned) {
+      emit('activity')
+      if (!outbox.size) emit('inbox')
+    }
     for (const { person,items } of outbox.values()) {
       const entries = [...items.values()]
       let payload
@@ -318,53 +340,84 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
     const parts = Object.fromEntries(zoned.formatToParts(date).map(part => [part.type,part.value]))
     return { day:`${parts.year}-${parts.month}-${parts.day}`,hour:Number(parts.hour),weekday:parts.weekday }
   }
-  const everyone = state => state.people
   async function scheduled(force = {}) {
     const state = getState()
     const { day,hour,weekday } = localNow()
     const morningHour = Number(env.IDEARIO_NOTIFY_HOUR ?? 8)
-    if ((hour >= morningHour && log.morning !== day) || force.morning) {
+    const morning = force.morning || (hour >= morningHour && log.morning !== day)
+    const weekly = force.weekly || (weekday === 'Mon' && hour >= morningHour && log.weekly !== day)
+    if (!morning && !weekly) return
+
+    // Agrupar antes de formar el texto para que un resumen no mezcle cuentas.
+    const byEmail = new Map()
+    const byId = new Map()
+    for (const person of state.people) {
+      const email = plain(person.email)
+      if (!email) continue
+      if (!byEmail.has(email)) byEmail.set(email,new Set())
+      byId.set(person.id,byEmail.get(email))
+    }
+    const newOverdue = new Set()
+    const calendar = []
+    if (morning) {
       log.morning = day
-      const open = state.tasks.filter(task => task.status !== 'done')
-      const overdue = open.filter(task => task.due && task.due < day && log.overdue[task.id] !== task.due)
-      for (const task of overdue) log.overdue[task.id] = task.due
-      for (const id of Object.keys(log.overdue)) if (!state.tasks.some(task => task.id === id && task.status !== 'done')) delete log.overdue[id]
-      saveLog()
-      if (overdue.length) await notifyPeople(state,everyone(state),{
-        title:overdue.length === 1 ? '⚠️ Tarea vencida' : `⚠️ ${overdue.length} tareas vencidas`,
-        body:list(overdue.map(task => task.title || 'Tarea')),url:'/#calendar',tag:'overdue',
-        card:overdue.length === 1 ? taskCard(state,overdue[0],'Vencida','La fecha de entrega ya pasó') : plainCard('Vencidas',list(overdue.map(task => task.title || 'Tarea')),{ priority:'Alta' })
-      })
       const year = Number(day.slice(0,4))
       const tomorrow = calendarShift(day,1)
       const special = [...colombianDates(year),...colombianDates(year + 1)]
-      const lines = [
-        ...special.filter(entry => entry.day === day).map(entry => `Hoy: ${entry.title}`),
-        ...special.filter(entry => entry.day === tomorrow).map(entry => `Mañana: ${entry.title}`)
-      ]
-      const deliveries = open.filter(task => task.due === day)
-      const publications = state.tasks.filter(task => task.publishOn === day)
-      if (deliveries.length) lines.push(`Entregas de hoy: ${list(deliveries.map(task => task.title || 'Tarea'))}`)
-      if (publications.length) lines.push(`Publicaciones de hoy: ${list(publications.map(task => task.title || 'Tarea'))}`)
-      if (lines.length) await notifyPeople(state,everyone(state),{ title:'📅 Fechas importantes',body:lines.join('\n'),url:'/#calendar',tag:'dates-' + day,card:plainCard('Fechas',lines.join(' · '),{ due:day }) })
+      calendar.push(...special.filter(entry => entry.day === day).map(entry => `Hoy: ${entry.title}`),
+        ...special.filter(entry => entry.day === tomorrow).map(entry => `Mañana: ${entry.title}`))
     }
-    if ((weekday === 'Mon' && hour >= morningHour && log.weekly !== day) || force.weekly) {
+    const weekAgo = Date.now() - 7 * 86_400_000
+    const weekEnd = calendarShift(day,6)
+    if (weekly) {
       log.weekly = day
-      const weekAgo = Date.now() - 7 * 86_400_000
-      const completed = Object.values(log.completed).filter(at => at >= weekAgo).length
       for (const [id,at] of Object.entries(log.completed)) if (at < Date.now() - 60 * 86_400_000) delete log.completed[id]
-      saveLog()
-      const open = state.tasks.filter(task => task.status !== 'done')
-      const overdue = open.filter(task => task.due && task.due < day).length
-      const weekEnd = calendarShift(day,6)
-      const dueThisWeek = open.filter(task => task.due && task.due >= day && task.due <= weekEnd).length
-      const publishing = state.tasks.filter(task => task.publishOn && task.publishOn >= day && task.publishOn <= weekEnd).length
-      await notifyPeople(state,everyone(state),{
-        title:'🗓️ Resumen semanal',
-        body:`${completed} completadas la semana pasada · ${open.length} pendientes · ${overdue} vencidas\nEsta semana: ${dueThisWeek} entregas y ${publishing} publicaciones`,
-        url:'/#home',tag:'weekly',card:plainCard('Resumen',`${completed} completadas · ${open.length} pendientes · ${overdue} vencidas`,{ due:day })
-      })
     }
+    const overdueLog = {}
+    for (const task of state.tasks) {
+      const assigned = assigneeIds(task).map(id => byId.get(id)).filter(Boolean)
+      if (!assigned.length) continue
+      for (const tasks of assigned) tasks.add(task)
+      if (morning && task.status !== 'done' && task.due && task.due < day) {
+        if (log.overdue[task.id] !== task.due) newOverdue.add(task)
+        overdueLog[task.id] = task.due
+      }
+    }
+    if (morning) log.overdue = overdueLog
+    saveLog()
+    const deliveries = []
+    for (const [email,assigned] of byEmail) {
+      const tasks = [...assigned]
+      const open = tasks.filter(task => task.status !== 'done')
+      const send = payload => deliveries.push(sendTo([email],payload))
+      if (morning) {
+        const overdue = open.filter(task => newOverdue.has(task))
+        if (overdue.length) send({
+          title:overdue.length === 1 ? '⚠️ Tarea vencida' : `⚠️ ${overdue.length} tareas vencidas`,
+          body:list(overdue.map(task => task.title || 'Tarea')),url:'/#calendar',tag:'overdue',
+          card:overdue.length === 1 ? taskCard(state,overdue[0],'Vencida','La fecha de entrega ya pasó') : plainCard('Vencidas',list(overdue.map(task => task.title || 'Tarea')),{ priority:'Alta' })
+        })
+        const lines = [...calendar]
+        const due = open.filter(task => task.due === day)
+        const publications = tasks.filter(task => task.publishOn === day)
+        if (due.length) lines.push(`Entregas de hoy: ${list(due.map(task => task.title || 'Tarea'))}`)
+        if (publications.length) lines.push(`Publicaciones de hoy: ${list(publications.map(task => task.title || 'Tarea'))}`)
+        if (lines.length) send({ title:'📅 Fechas importantes',body:lines.join('\n'),url:'/#calendar',tag:'dates-' + day,card:plainCard('Fechas',lines.join(' · '),{ due:day }) })
+      }
+      if (weekly) {
+        const completed = tasks.filter(task => log.completed[task.id] >= weekAgo).length
+        const overdue = open.filter(task => task.due && task.due < day).length
+        const dueThisWeek = open.filter(task => task.due && task.due >= day && task.due <= weekEnd).length
+        const publishing = tasks.filter(task => task.publishOn && task.publishOn >= day && task.publishOn <= weekEnd).length
+        if (!completed && !open.length && !publishing) continue
+        send({
+          title:'🗓️ Resumen semanal',
+          body:`${completed} completadas la semana pasada · ${open.length} pendientes · ${overdue} vencidas\nEsta semana: ${dueThisWeek} entregas y ${publishing} publicaciones`,
+          url:'/#home',tag:'weekly',card:plainCard('Resumen',`${completed} completadas · ${open.length} pendientes · ${overdue} vencidas`,{ due:day })
+        })
+      }
+    }
+    await Promise.all(deliveries)
   }
   setInterval(() => scheduled().catch(() => {}),10 * 60_000).unref()
   setTimeout(() => scheduled().catch(() => {}),15_000).unref()
@@ -386,7 +439,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
           if (!Array.isArray(body.clearIds) || !body.clearIds.length || body.clearIds.length > 60 ||
               !body.clearIds.every(id => typeof id === 'string')) return json(res,400,{ error:'Selecciona los avisos que quieres vaciar.' })
           const ids = new Set(body.clearIds)
-          const { items } = inboxFor(email)
+          const items = inbox[email] || []
           const remaining = items.filter(item => !ids.has(item.id))
           if (remaining.length !== items.length) {
             const next = { ...inbox,[email]:remaining }
@@ -453,8 +506,9 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
     const what = entry.type === 'comment' ? `${entry.kindLabel}: ${entry.value.slice(0,120)}` : `Cambió ${entry.fieldLabel.toLowerCase()}: ${entry.value.slice(0,100)}`
     const task = state.tasks.find(item => item.id === entry.task)
     const card = task ? { ...taskCard(state,task,'Cliente',`${entry.author} — ${what}`),brand:entry.brandName || taskCard(state,task,'').brand } : plainCard('Cliente',`${entry.author} — ${what}`,{ brand:entry.brandName || '' })
-    const recipients = entry.mentionIds ? state.people.filter(person => entry.mentionIds.includes(person.id)) : state.people
-    notifyPeople(state,recipients,{ title:`${entry.brandName} · ${entry.taskTitle || 'Publicación'}`,body:`${entry.author} — ${what}`,url:'/#brands',tag:'client-' + entry.task,card }).catch(() => {})
+    const ids = clientRecipientIds(entry,task)
+    const recipients = ids ? state.people.filter(person => ids.includes(person.id)) : state.people
+    notifyPeople(state,recipients,{ title:`${entry.brandName} · ${entry.taskTitle || 'Publicación'}`,body:`${entry.author} — ${what}`,url:'/#brands',tag:'client-' + entry.task,direct:Boolean(entry.mentionIds),card }).catch(() => {})
   }
 
   // Datos para el panel de estado: pantallas conectadas en vivo y dispositivos con avisos por correo.

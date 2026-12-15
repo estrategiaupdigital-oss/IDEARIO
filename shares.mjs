@@ -1,7 +1,7 @@
 // Cronogramas compartidos: un enlace seguro por cliente (marca) y por mes, sin registro ni inicio de sesión.
 // El cliente trabaja sobre las mismas tareas del espacio (no hay copias) y solo en los campos autorizados.
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto'
-import { mentionAudience } from './team.mjs'
+import { clientRecipientIds,mentionAudience } from './team.mjs'
 
 const brandKey = value => typeof value === 'string' ? value.trim().replace(/\s+/g,' ').normalize('NFC').toLocaleLowerCase('es') : ''
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/
@@ -167,8 +167,13 @@ export function createShares({ store,origin,getState,updateWorkspace,comments,is
     if (req.method !== 'GET' && origin && req.headers.origin !== origin) return json(res,403,{ error:'Origen no autorizado.' })
     if (path === '/api/client-activity') {
       const email = userFor(req)?.email?.trim().toLowerCase()
-      const idsForAccount = new Set((getState?.().people || []).filter(person => email && person.email?.trim().toLowerCase() === email).map(person => person.id))
-      const visible = entry => !entry.mentionIds || entry.mentionIds.some(id => idsForAccount.has(id))
+      const state = getState?.()
+      const idsForAccount = new Set((state?.people || []).filter(person => email && person.email?.trim().toLowerCase() === email).map(person => person.id))
+      const tasks = new Map((state?.tasks || []).map(task => [task.id,task]))
+      const visible = entry => {
+        const ids = clientRecipientIds(entry,tasks.get(entry.task))
+        return !ids || ids.some(id => idsForAccount.has(id))
+      }
       const after = () => email ? data.clearedThrough?.[email] : url.searchParams.get('after')
       if (req.method === 'GET') return json(res,200,activityFor(after(),visible))
       if (req.method !== 'POST') return json(res,405,{})

@@ -5253,7 +5253,8 @@ let assistantAvailable = null
 let assistantProvider = 'local'
 let assistantConnectionState
 let assistantPage = 'chat'
-let assistantPerson = ''
+let assistantPerson = null
+const personalAlertsId = () => workspaceSession?.user?.email ? myPerson()?.id ?? null : ''
 let assistantBusy = false
 let assistantLastLauncher
 let assistantAlertsKey
@@ -5474,15 +5475,16 @@ document.addEventListener('click',event => {
   }
 })
 
-function assistantSnapshot() {
+function assistantSnapshot(person = assistantPerson ?? personalAlertsId()) {
   const today = calendarToday()
   const tomorrow = calendarShift(today,1)
   const time = Date.now()
-  const matches = task => !assistantPerson || assigneeIds(task).includes(assistantPerson)
+  const matches = task => person === '' || (person != null && assigneeIds(task).includes(person))
   const tasks = state.tasks.filter(task => task.status !== 'done' && matches(task))
   const reminders = (state.reminders ?? []).filter(reminder => !reminder.done &&
-    (!assistantPerson || !reminder.person || reminder.person === assistantPerson)).sort((a,b) => a.at.localeCompare(b.at))
+    (person === '' || !reminder.person || reminder.person === person)).sort((a,b) => a.at.localeCompare(b.at))
   return {
+    person,
     today:tasks.filter(task => task.due === today),
     tomorrow:tasks.filter(task => task.due === tomorrow),
     overdue:tasks.filter(task => isOverdue(task,today)).sort((a,b) => a.due.localeCompare(b.due)),
@@ -5492,7 +5494,7 @@ function assistantSnapshot() {
 }
 
 function renderAssistantHome({ date,today,total,percent = 0 }) {
-  const alerts = assistantSnapshot()
+  const alerts = assistantSnapshot('')
   return `<section class="assistant-home fx-card fx-robot" aria-labelledby="dashboard-title">
     <div class="fx-head"><h2 id="dashboard-title">Avance del equipo</h2><time class="dashboard-date" datetime="${today}">${esc(date)}</time></div>
     <strong class="fx-big">${percent}%</strong>
@@ -5575,13 +5577,15 @@ function assistantReminderRows(reminders, ready) {
 }
 
 function renderAssistantAlerts(snapshot) {
-  const key = JSON.stringify([state.revision,calendarToday(),assistantPerson,snapshot.ready.map(reminder => reminder.id)])
+  const key = JSON.stringify([state.revision,calendarToday(),snapshot.person,snapshot.ready.map(reminder => reminder.id)])
   if (key === assistantAlertsKey) return
   const focused = document.activeElement
   const scroll = assistantAlerts.scrollTop
   assistantAlertsKey = key
+  const choices = entities(state.people,'Todo el equipo')
+  const unlinked = snapshot.person === null ? '<option disabled selected>Sin perfil vinculado</option>' : ''
   assistantAlerts.innerHTML = `<div class="assistant-alert-tools">
-    <select aria-label="Filtrar avisos por integrante" id="assistant-person">${options(entities(state.people,'Todo el equipo'),assistantPerson)}</select>
+    <select aria-label="Filtrar avisos por integrante" id="assistant-person">${unlinked}${options(choices,snapshot.person)}</select>
     <button class="btn primary" type="button" data-assistant="new-reminder">＋ Recordatorio</button>
   </div>
   ${snapshot.ready.length ? '<h3>Recordatorios activos</h3>' + assistantReminderRows(snapshot.ready,true) : ''}
@@ -5596,7 +5600,9 @@ function renderAssistantAlerts(snapshot) {
 function renderAssistantShell(announce = false) {
   if (!state) return
   const snapshot = assistantSnapshot()
-  const count = snapshot.overdue.length + snapshot.today.length + snapshot.ready.length
+  const mine = personalAlertsId()
+  const personal = snapshot.person === mine ? snapshot : assistantSnapshot(mine)
+  const count = personal.overdue.length + personal.today.length + personal.ready.length
   if (!assistantPanel.hidden) updateChatTools(snapshot)
   assistantPanel.dataset.connection = assistantConnectionState || 'local'
   const badge = assistantBubble.querySelector('#assistant-badge')
@@ -5614,7 +5620,7 @@ function renderAssistantShell(announce = false) {
     renderAssistantAlerts(snapshot)
   }
   if (announce) {
-    const pending = snapshot.ready.filter(reminder => !announcedReminders.has(reminder.id))
+    const pending = personal.ready.filter(reminder => !announcedReminders.has(reminder.id))
     if (pending.length) {
       pending.forEach(reminder => announcedReminders.add(reminder.id))
       reactAssistant('alert')
@@ -5799,7 +5805,7 @@ function newAssistantReminder() {
   const idValue = id()
   editForm('Programar recordatorio',
     field('Mensaje del recordatorio','title','','required maxlength="150"') +
-    select('Para','person',entities(state.people,'Todo el equipo'),assistantPerson) +
+    select('Para','person',entities(state.people,'Todo el equipo'),assistantPerson ?? personalAlertsId()) +
     field('Fecha y hora de Colombia','at','','type="datetime-local" required'),
     async values => {
       const at = new Date(values.at + '-05:00')
@@ -6751,7 +6757,7 @@ async function startWorkspace() {
         renderAssistantShell(true)
         if (state && route === 'home') {
           const homeSummary = app.querySelector('.assistant-home-body p')
-          const snapshot = assistantSnapshot()
+          const snapshot = assistantSnapshot('')
           if (homeSummary) homeSummary.textContent = `${snapshot.overdue.length} vencidas · ${snapshot.today.length} ${snapshot.today.length === 1 ? 'entrega' : 'entregas'} hoy · ${snapshot.ready.length} recordatorios activos`
         }
       })

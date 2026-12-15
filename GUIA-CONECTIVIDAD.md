@@ -23,15 +23,16 @@ Esta guía publica Ideario App en internet para que el equipo:
 | Aviso | Quién lo recibe |
 |---|---|
 | Mención con `@Nombre` en un comentario, una descripción o un copy | La persona mencionada |
-| Tarea completada | Todo el equipo salvo quien la completa. María y Verónica reciben el aviso incluso cuando una de ellas la completa. |
-| Tareas vencidas (cada mañana) | Todo el equipo |
-| Fechas importantes del día: entregas, publicaciones, festivos y fechas especiales; los festivos también se avisan el día anterior | Todo el equipo |
-| Resumen semanal (lunes por la mañana) | Todo el equipo |
-| Te ponen como responsable de una tarea | Integrantes cuyo **cargo** dice "Diseñador" o "Diseñadora" |
-| Ajustes o cambios en una tarea donde eres responsable (fechas, textos, estado…) | Integrantes con cargo de diseño |
-| Un diseñador o una diseñadora cambia el estado de una tarea | Las demás personas (las que no tienen cargo de diseño) |
+| Asignación | Quien recibe la tarea |
+| Tarea completada | Responsables, María y Verónica. Ellas reciben la confirmación incluso si completan la tarea. |
+| Tareas vencidas, entregas y publicaciones del día | Cada persona recibe solo las suyas |
+| Festivos y fechas especiales | Todo el equipo |
+| Resumen semanal de los lunes | Cada persona recibe el resumen de sus tareas |
+| Ajustes en una tarea | Responsables con cargo de diseño |
+| Cambios de estado | Responsables con cargo de diseño o, si quien hace el cambio tiene ese cargo, los demás responsables |
+| Actividad de clientes | La persona mencionada o, si no hay menciones, los responsables de la tarea. Los avisos generales de clientes en tareas sin asignar llegan al equipo. |
 
-Para esta confirmación se reconoce el primer nombre del perfil (María, Mari o Verónica), con o sin tildes. Los demás cambios propios no generan avisos. Los avisos de la mañana salen a las 8:00, hora de Colombia. La hora y la zona horaria se cambian con las variables `IDEARIO_NOTIFY_HOUR` e `IDEARIO_TZ`.
+Para las confirmaciones de tareas completadas se reconoce el primer nombre del perfil (María, Mari o Verónica), con o sin tildes. Los demás cambios propios no generan avisos. Los avisos de la mañana salen a las 8:00, hora de Colombia. La hora y la zona horaria se cambian con las variables `IDEARIO_NOTIFY_HOUR` e `IDEARIO_TZ`.
 
 > **Importante:** cada integrante debe tener en su tarjeta del **Equipo** el correo de Google con el que entra (campo **Correo de Google**). Ese correo dice a quién le llega cada notificación. Si la persona ya inició sesión con Google, el correo se llena solo.
 
