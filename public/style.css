@@ -3856,6 +3856,12 @@ dialog.color-sheet::backdrop{background:#0008}
 .inbox-time{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:3px 10px;color:var(--muted);font-size:14.5px;font-weight:500}
 .inbox-time time::first-letter,.inbox-time span::first-letter{text-transform:uppercase}
 .inbox-row:has(.inbox-cta) .inbox-entry{padding-bottom:10px}
+/* «Ver» y «Link» uno al lado del otro. */
+.inbox-ctas{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px 96px}
+.inbox-ctas .inbox-cta{margin:0}
+.inbox-cta.inbox-link{display:inline-flex;align-items:center;gap:6px;background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);text-decoration:none}
+.inbox-cta.inbox-link:is(:hover,:focus-visible){background:var(--raised)}
+.inbox-cta.inbox-link .menu-icon{width:15px;height:15px;color:inherit}
 .inbox-cta{margin:0 0 16px 96px;padding:10px 20px;min-height:40px;border:0;border-radius:9px;background:var(--accent);color:var(--on-accent);font-size:14px;font-weight:700;cursor:pointer}
 .inbox-row [data-inbox-read]{
   position:absolute;top:8px;right:5px;display:grid;place-items:center;width:42px;height:42px;
@@ -3900,6 +3906,10 @@ dialog.color-sheet::backdrop{background:#0008}
   border-radius:9px;background:var(--surface);color:var(--ink);padding:6px 12px;font-size:13px;font-weight:650;cursor:pointer
 }
 .notice-actions .menu-icon{width:15px;height:15px;color:inherit}
+.notice-actions .toast-link{
+  display:flex;align-items:center;justify-content:center;gap:5px;min-height:38px;border:1px solid var(--line);
+  border-radius:9px;background:var(--surface);color:var(--ink);padding:6px 12px;font-size:13px;font-weight:650;text-decoration:none
+}
 .notice-actions :is(.toast-action,[data-activity-open],[data-assistant="complete-reminder"]){background:var(--accent);color:var(--on-accent);border-color:transparent}
 .notice-card button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
 .notice-card button:hover{filter:brightness(.93)}
@@ -3945,6 +3955,7 @@ dialog.color-sheet::backdrop{background:#0008}
   .inbox ol{padding:2px 6px;gap:2px}
   .inbox-entry{padding:15px 9px;gap:10px}
   .inbox-cta{margin:0 0 12px 61px;min-height:44px}
+  .inbox-ctas{margin:0 0 12px 61px}
   .inbox-text{font-size:14px;gap:7px}
   .inbox-time{font-size:11.5px;gap:2px 5px}
   .inbox-row [data-inbox-read]{right:-3px;top:3px}
@@ -3953,7 +3964,7 @@ dialog.color-sheet::backdrop{background:#0008}
   .inbox-quote{padding:9px 11px;margin-top:1px}
   .notice-picture{width:42px;height:42px;font-size:15px}
   .notice-picture>:not(:first-child).menu-icon{width:17px;height:17px;padding:3px}
-  .notice-actions button{padding:6px 9px}
+  .notice-actions :is(button,.toast-link){padding:6px 9px}
   .toast-item .notice-card{padding:14px 12px;gap:9px}
 }
 @media(max-height:520px){

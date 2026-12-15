@@ -54,6 +54,15 @@ public class PushService extends FirebaseMessagingService {
         }
         // Con datos de tarjeta, el aviso se ve igual que en el panel de Avisos de la app.
         JSONObject card = parse(data.get("card"));
+        // «Link» abre directamente el enlace de la tarea (edición o recursos) en el navegador.
+        String link = card == null ? "" : card.optString("link", "");
+        if (link.startsWith("https://") || link.startsWith("http://")) {
+            Intent web = new Intent(Intent.ACTION_VIEW, Uri.parse(link))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            PendingIntent openLink = PendingIntent.getActivity(this, (tag + "#link").hashCode(), web,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            notification.addAction(R.drawable.ic_notify, "Link", openLink);
+        }
         if (card != null) {
             notification
                 .setStyle(new NotificationCompat.DecoratedCustomViewStyle())

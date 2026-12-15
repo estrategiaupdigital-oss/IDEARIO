@@ -67,6 +67,15 @@ function cardText(data) {
   return [sub && '↳ ' + sub,chips,foot].filter(Boolean).join('\n')
 }
 
+// Enlace de la tarea (edición o recursos) para el botón «Link».
+function cardLink(data) {
+  try {
+    const url = new URL(data.card?.link || '')
+    if (url.protocol === 'https:' || url.protocol === 'http:') return url.href
+  } catch {}
+  return ''
+}
+
 // Notificaciones push del equipo.
 self.addEventListener('push', event => {
   let data = {}
@@ -78,13 +87,21 @@ self.addEventListener('push', event => {
     tag:data.tag,
     renotify:Boolean(data.tag),
     lang:'es',
-    ...(data.url?.startsWith('/#brands') ? { actions:[{ action:'view',title:'Ver' }] } : {}),
-    data:{ url:data.url || '/' }
+    actions:[
+      ...(data.url?.startsWith('/#brands') ? [{ action:'view',title:'Ver' }] : []),
+      ...(cardLink(data) ? [{ action:'link',title:'Link' }] : [])
+    ],
+    data:{ url:data.url || '/',link:cardLink(data) }
   }))
 })
 
 self.addEventListener('notificationclick', event => {
   event.notification.close()
+  // «Link» abre el enlace de la tarea directamente.
+  if (event.action === 'link' && event.notification.data?.link) {
+    event.waitUntil(self.clients.openWindow(event.notification.data.link))
+    return
+  }
   const url = new URL(event.notification.data?.url || '/', self.location.origin)
   if (url.origin !== self.location.origin) return
   const target = url.href

@@ -16,6 +16,16 @@ function reviewLink(task) {
   } catch {}
   return ''
 }
+// Enlace que abre el botón «Link» del aviso: primero el de edición (revisión), si no, el de recursos.
+function taskLinkOf(task) {
+  if (reviewLink(task)) return reviewLink(task)
+  if (typeof task?.resourceLink !== 'string' || !task.resourceLink.trim()) return ''
+  try {
+    const url = new URL(task.resourceLink)
+    if (url.protocol === 'https:' || url.protocol === 'http:') return url.href
+  } catch {}
+  return ''
+}
 const assigneeIds = task => Array.isArray(task?.people) ? task.people : task?.person ? [task.person] : []
 // Los comentarios generales de una tarea sin asignar siguen en la bandeja del equipo.
 export function clientRecipientIds(entry,task) {
@@ -35,14 +45,15 @@ function taskCard(state,task,kind,sub) {
   const project = state.projects?.find(item => item.id === task?.project)
   const names = assigneeIds(task).map(id => state.people.find(person => person.id === id)?.name).filter(Boolean)
   return { kind,task:task?.id || '',priority:task?.priority || '',brand:String(project?.brand || '').trim(),sub:String(sub || '').slice(0,300),
-    people:names.slice(0,4),due:task?.due || '',status:task ? statusName(state,task) : '',stage:task?.status || '' }
+    people:names.slice(0,4),due:task?.due || '',status:task ? statusName(state,task) : '',stage:task?.status || '',link:taskLinkOf(task) }
 }
 const plainCard = (kind,sub,extra = {}) => ({ kind,task:'',priority:'',brand:'',sub:String(sub || '').slice(0,300),people:[],due:'',status:'',stage:'',...extra })
 function cleanCard(card) {
   if (!card || typeof card !== 'object') return undefined
   const text = (value,max) => String(value ?? '').slice(0,max)
   return { kind:text(card.kind,30),task:text(card.task,80),priority:text(card.priority,20),brand:text(card.brand,80),sub:text(card.sub,300),
-    people:(Array.isArray(card.people) ? card.people : []).slice(0,4).map(name => text(name,60)),due:text(card.due,10),status:text(card.status,40),stage:text(card.stage,10) }
+    people:(Array.isArray(card.people) ? card.people : []).slice(0,4).map(name => text(name,60)),due:text(card.due,10),status:text(card.status,40),stage:text(card.stage,10),
+    link:/^https?:\/\//i.test(String(card.link || '')) && String(card.link).length <= 1000 ? String(card.link) : '' }
 }
 const list = (items,limit = 3) => items.slice(0,limit).join(', ') + (items.length > limit ? ` y ${items.length - limit} más` : '')
 

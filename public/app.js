@@ -731,6 +731,7 @@ function notify(message, type = toastType(String(message)), options = {}) {
   item.dataset.duration = options.duration ?? (options.action ? 9000 : type === 'error' || type === 'warning' ? 6000 : 4000)
   item.setAttribute('role',type === 'error' ? 'alert' : 'status')
   const actions = options.action ? `<button class="toast-action" type="button">${menuIcon('external')}${esc(options.action.label)}</button>
+    ${options.link ? `<a class="toast-link" href="${esc(options.link)}" target="_blank" rel="noopener noreferrer">${menuIcon('link')}Link</a>` : ''}
     <button class="toast-close" type="button">${menuIcon('close')}Cerrar</button>` : ''
   item.innerHTML = noticeCard({
     category:options.category || 'Ideario App',title:message,body:options.body,person:options.person,details:options.details,
@@ -740,6 +741,7 @@ function notify(message, type = toastType(String(message)), options = {}) {
     item.querySelector('.notice-card').insertAdjacentHTML('beforeend',`<button class="toast-close" type="button" aria-label="Cerrar aviso">${menuIcon('close')}</button>`)
   } else {
     item.querySelector('.toast-action').addEventListener('click',() => { dismissToast(item); options.action.run() })
+    item.querySelector('.toast-link')?.addEventListener('click',() => dismissToast(item))
   }
   item.addEventListener('animationend',event => { if (event.target === item && !item.classList.contains('leaving')) item.classList.add('shown') })
   toast.append(item)
@@ -6566,6 +6568,12 @@ function inboxDetails(item) {
     group === 'tasks' ? 'Tareas' : item.tag === 'weekly' ? 'Resumen semanal' : item.url === '/#calendar' ? 'Calendario' : 'Equipo de Ideario'
   return { category:item.card?.kind || category,person:item.actorId && nameBy(state.people,item.actorId),title:item.title,body:item.body,details:inboxTaskDetails(item.card) }
 }
+// Enlace de la tarea del aviso (edición o recursos), para el botón «Link».
+function inboxLink(item) {
+  const id = item.card?.task || /^(?:task|comment|client)-(.+)$/.exec(item.tag || '')?.[1]
+  const task = id && state?.tasks ? nameBy(state.tasks,id) : null
+  return safeHttpUrl(task?.editLink || '') || safeHttpUrl(task?.resourceLink || '') || safeHttpUrl(item.card?.link || '')
+}
 function hasBrandTarget(item) {
   return item.card?.task || item.card?.brand || item.url?.startsWith('/#brands')
 }
@@ -6594,7 +6602,7 @@ function showInboxAlerts() {
   if (!item) return pendingAlerts.clear()
   pendingAlerts.delete(item.id)
   notify(item.title,'info',{
-    ...inboxDetails(item),key:'inbox-' + item.id,at:item.at,status:'Nuevo aviso',duration:12000,
+    ...inboxDetails(item),key:'inbox-' + item.id,at:item.at,status:'Nuevo aviso',duration:12000,link:inboxLink(item),
     action:hasBrandTarget(item) ? { label:'Ver',run:() => viewInboxBrand(item) } : { label:'Ver avisos',run:showInbox }
   })
 }
@@ -6634,6 +6642,7 @@ function inboxRow(item,now) {
   const mention = /^(.*?) (te mencionó.*)$/i.exec(title)
   const heading = mention ? `<strong>${esc(mention[1])}</strong> ${esc(mention[2])}` : `<strong>${esc(title)}</strong>`
   const comment = group === 'mentions' || group === 'clients'
+  const link = inboxLink(item)
   return `<li class="inbox-row">
     <button type="button" class="inbox-entry" data-inbox-open="${id}">
       ${noticeAvatar(person,icon)}
@@ -6646,7 +6655,10 @@ function inboxRow(item,now) {
         ${details}
       </span>
     </button>
-    ${hasBrandTarget(item) ? `<button type="button" class="inbox-cta" data-inbox-brand="${id}" aria-label="Ver marca de ${esc(title)}">Ver</button>` : ''}
+    ${hasBrandTarget(item) || link ? `<span class="inbox-ctas">
+      ${hasBrandTarget(item) ? `<button type="button" class="inbox-cta" data-inbox-brand="${id}" aria-label="Ver marca de ${esc(title)}">Ver</button>` : ''}
+      ${link ? `<a class="inbox-cta inbox-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer" data-inbox-link="${id}" aria-label="Abrir el link de ${esc(title)}">${menuIcon('link')}Link</a>` : ''}
+    </span>` : ''}
     ${item.read ? '' : `<button type="button" data-inbox-read="${id}" title="Marcar como leída" aria-label="Marcar como leída: ${esc(title)}">${menuIcon('check')}</button>`}
   </li>`
 }
@@ -6728,6 +6740,12 @@ function showInbox() {
     }
     const open = event.target.closest('[data-inbox-open]')
     const read = event.target.closest('[data-inbox-read]')
+    const opened = event.target.closest('[data-inbox-link]')
+    if (opened) {
+      const item = inbox.items.find(entry => entry.id === opened.dataset.inboxLink)
+      if (item && !item.read) markInboxRead(item)
+      return
+    }
     const view = event.target.closest('[data-inbox-brand]')
     if (!open && !read && !view) return
     const item = inbox.items.find(entry => entry.id === (open?.dataset.inboxOpen ?? read?.dataset.inboxRead ?? view.dataset.inboxBrand))
