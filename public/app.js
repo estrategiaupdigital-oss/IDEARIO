@@ -973,6 +973,8 @@ const initials = name => name.trim().split(/\s+/).slice(0, 2).map(word => word[0
 const avatar = (person, small = false) => person
   ? `<span class="avatar ${esc(person.color)} ${small ? 'small' : ''} ${workspaceImage(person.photo) ? 'has-photo' : ''}" title="${esc(person.name)}">${workspaceImage(person.photo) ? `<img decoding="async" src="${esc(workspaceImage(person.photo))}" alt="">` : esc(initials(person.name))}</span>` : ''
 const iconShapes = {
+  camera:'<path d="M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/>',
+  undo:'<path d="m8 4-5 5 5 5M3 9h12a6 6 0 0 1 0 12h-4"/>',
   flag:'<path d="M5 21V4"/><path d="M5 4h14l-3 5 3 5H5Z"/>',
   clip:'<path d="m9 12 6-6a2 2 0 0 1 3 3l-8 8a4 4 0 0 1-6-6l9-9a6 6 0 0 1 8 9L11 21"/>',
   signout:'<path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/>',
@@ -1087,66 +1089,62 @@ function menuProfileCard(image,letters,name,role,photoFrame,account = false) {
 }
 
 function editProfile() {
-  const person = myPerson()
+  const stats = myStats()
+  const person = stats.person
   const { name,role,photo,photoFrame } = myProfile()
   const startFrame = personImageFrame(photoFrame)
-  queueMicrotask(() => {
-    const input = modal.querySelector('[data-profile-photo]')
-    const adjust = modal.querySelector('.profile-photo-adjust')
-    const sliders = () => modal.querySelectorAll('.profile-photo-adjust [data-frame-axis]')
-    const paint = () => {
-      if (!adjust) return
-      const style = personFrameStyle(readPersonImageFrame(adjust))
-      modal.querySelectorAll('.profile-photo-preview img,.profile-adjust-wide img').forEach(img => { img.style.cssText = style })
-    }
-    const setFrame = frame => { sliders().forEach(slider => { slider.value = frame[slider.dataset.frameAxis] }); paint() }
-    adjust?.addEventListener('input',paint)
-    adjust?.querySelector('[data-frame-reset]')?.addEventListener('click',() => setFrame(personImageFrame()))
-    if (input) input.onchange = () => {
-      const file = input.files[0]
-      const box = modal.querySelector('.profile-photo-preview')
-      if (file && box) {
-        const url = URL.createObjectURL(file)
-        box.innerHTML = `<img decoding="async" class="person-framed-image" src="${url}" alt="">`
-        const wide = modal.querySelector('.profile-adjust-wide')
-        if (wide) wide.innerHTML = `<img decoding="async" class="person-framed-image" src="${url}" alt="">`
-        if (adjust) adjust.hidden = false
-        setFrame(personImageFrame())
-      }
-    }
-  })
-  const stats = myStats()
+  let draftPhoto = photo
+  let removed = false
+  let loading = false
   const form = editForm('Editar perfil',
-    `<div class="profile-head">
-      <label class="profile-photo-pick" title="Cambiar foto de perfil">
-        <span class="profile-photo-preview">${workspaceImage(photo) ? framedPhoto(workspaceImage(photo),startFrame) : `<span>${esc(initials(name || 'Mi perfil'))}</span>`}</span>
-        <span class="profile-photo-badge" aria-hidden="true">${menuIcon('edit')}</span>
-        <input type="file" accept="image/*" data-profile-photo aria-label="Foto de perfil">
-      </label>
-      <div class="profile-head-text"><strong>${esc(name || 'Mi perfil')}</strong><small>${esc(role || 'Toca la foto para cambiarla')}</small>
-        ${stats.person ? `<span class="profile-head-stats"><b>${stats.open}</b> abiertas · <b>${stats.done}</b> completadas · <b>${stats.percent}%</b></span>` : ''}</div>
-    </div>` +
-    `<div class="profile-fields">${field('Nombre','name',name,'required maxlength="80"')}${field('Cargo','role',role,'maxlength="80"')}</div>` +
-    `<div class="profile-photo-adjust" ${workspaceImage(photo) ? '' : 'hidden'}>
-      <p class="profile-photo-adjust-title">Ajustar foto <button type="button" class="btn" data-frame-reset>Centrar</button></p>
-      <span class="profile-adjust-wide" aria-hidden="true">${workspaceImage(photo) ? framedPhoto(workspaceImage(photo),startFrame) : ''}</span>
-      ${Object.entries(personFrameControls).map(([axis,{ label,min,max }]) =>
-        `<label>${label}<input type="range" data-frame-axis="${axis}" min="${min}" max="${max}" value="${startFrame[axis]}"></label>`).join('')}
-    </div>` +
-    (photo ? '<label class="check profile-remove-photo"><input name="removePhoto" type="checkbox" value="yes"> Quitar foto actual</label>' : '') +
-    pushSettings() +
-    '<p class="profile-message" role="status"></p>',
+    `<div class="profile-editor">
+      <section class="profile-identity" aria-label="Vista previa del perfil">
+        <div class="profile-head">
+          <button class="profile-photo-pick" type="button" aria-label="Cambiar foto de perfil">
+            <span class="profile-photo-preview"></span>
+            <span class="profile-photo-badge">${menuIcon('camera')}</span>
+          </button>
+          <div class="profile-head-text">
+            <strong data-profile-name></strong>
+            <span data-profile-role></span>
+            ${person ? `<div class="profile-progress">
+              <span>${stats.open} abiertas · ${stats.done} completadas</span><b>${stats.percent}%</b>
+              <progress max="100" value="${stats.percent}" aria-label="Tareas completadas"></progress>
+            </div>` : ''}
+          </div>
+        </div>
+        <div class="profile-photo-actions">
+          <input type="file" accept="image/*" data-profile-photo hidden>
+          <button type="button" data-pick-photo>${menuIcon('image')}<span></span></button>
+          <button type="button" data-adjust-photo aria-expanded="false" aria-controls="profile-frame">${menuIcon('appearance')}Ajustar</button>
+          <button type="button" data-remove-photo></button>
+        </div>
+        <div id="profile-frame" class="profile-photo-adjust" hidden>
+          <div class="profile-frame-title"><strong>Encuadre</strong><button type="button" data-frame-reset>Restablecer</button></div>
+          <div class="profile-frame-grid">
+            <div class="profile-crop" aria-hidden="true"></div>
+            <div class="profile-sliders">
+              ${['zoom','x','y'].map(axis => {
+                const { label,min,max } = personFrameControls[axis]
+                return `<label><span>${label}</span><input type="range" data-frame-axis="${axis}" min="${min}" max="${max}" value="${startFrame[axis]}" aria-label="${label}"><span data-frame-value aria-hidden="true"></span></label>`
+              }).join('')}
+            </div>
+          </div>
+          <p>Acerca la foto y arrástrala para encuadrarla.</p>
+        </div>
+        <p class="profile-message" role="status"></p>
+      </section>
+      <div class="profile-fields">
+        ${field('Nombre','name',name,'required maxlength="80" autocomplete="name" placeholder="Tu nombre"')}
+        ${field('Cargo','role',role,'maxlength="80" autocomplete="organization-title" placeholder="Tu cargo en el equipo"')}
+      </div>
+      ${pushSettings()}
+    </div>`,
     async (values,form) => {
       const message = form.querySelector('.profile-message')
-      const photoFile = form.querySelector('[data-profile-photo]').files[0]
-      let nextPhoto = values.removePhoto ? '' : photo
-      const nextFrame = nextPhoto || photoFile ? readPersonImageFrame(form.querySelector('.profile-photo-adjust')) : null
-      try {
-        if (photoFile) nextPhoto = await cropWorkspaceImage(photoFile,person ? null : .8,person ? 480 : 320)
-      } catch {
-        message.textContent = 'Elige una imagen compatible de hasta 20 MB.'
-        return false
-      }
+      if (loading) return false
+      const nextPhoto = removed ? '' : draftPhoto
+      const nextFrame = nextPhoto ? readPersonImageFrame(form.querySelector('.profile-photo-adjust')) : null
       if (person) {
         // Con sesión iniciada, el perfil es la tarjeta del Equipo: el cambio se ve en todos los dispositivos.
         const saved = await change(data => {
@@ -1174,11 +1172,109 @@ function editProfile() {
       notify('Perfil actualizado.')
       return true
     }, null,'Guardar perfil')
-  const photoInput = form.querySelector('[data-profile-photo]')
-  photoInput.addEventListener('change', () => {
-    if (photoInput.files.length && form.elements.removePhoto) form.elements.removePhoto.checked = false
-  })
+  const input = form.querySelector('[data-profile-photo]')
+  const pick = form.querySelector('[data-pick-photo]')
+  const remove = form.querySelector('[data-remove-photo]')
+  const adjust = form.querySelector('[data-adjust-photo]')
+  const panel = form.querySelector('.profile-photo-adjust')
+  const avatar = form.querySelector('.profile-photo-preview')
+  const crop = form.querySelector('.profile-crop')
+  const message = form.querySelector('.profile-message')
+  const nameField = form.elements.namedItem('name')
+  const roleField = form.elements.namedItem('role')
+  const sliders = [...panel.querySelectorAll('[data-frame-axis]')]
+  function updateIdentity() {
+    const displayName = nameField.value.trim() || 'Mi perfil'
+    form.querySelector('[data-profile-name]').textContent = displayName
+    form.querySelector('[data-profile-role]').textContent = roleField.value.trim()
+    if (!avatar.querySelector('img')) avatar.textContent = initials(displayName)
+  }
+  function setFrame(frame = readPersonImageFrame(panel)) {
+    const style = personFrameStyle(frame)
+    for (const slider of sliders) {
+      slider.value = frame[slider.dataset.frameAxis]
+      slider.nextElementSibling.textContent = slider.value + '%'
+      slider.setAttribute('aria-valuetext',slider.value + '%')
+    }
+    for (const img of form.querySelectorAll('.person-framed-image')) img.style.cssText = style
+  }
+  function showFrame(open) {
+    panel.hidden = !open
+    adjust.setAttribute('aria-expanded',String(open))
+  }
+  function updatePhoto(open) {
+    const url = removed ? '' : workspaceImage(draftPhoto)
+    const image = url ? framedPhoto(url,readPersonImageFrame(panel)) : ''
+    avatar.innerHTML = crop.innerHTML = image
+    pick.querySelector('span:last-child').textContent = url ? 'Cambiar foto' : 'Subir foto'
+    adjust.hidden = !url
+    remove.hidden = !draftPhoto
+    remove.innerHTML = removed ? `${menuIcon('undo')}Deshacer` : `${menuIcon('trash')}Quitar`
+    remove.setAttribute('aria-label',removed ? 'Restaurar foto' : 'Quitar foto')
+    showFrame(open && !!url)
+    updateIdentity()
+  }
+  nameField.oninput = roleField.oninput = updateIdentity
+  form.querySelector('.profile-photo-pick').onclick = pick.onclick = () => input.click()
+  adjust.onclick = () => showFrame(panel.hidden)
+  remove.onclick = () => {
+    removed = !removed
+    message.textContent = ''
+    updatePhoto(false)
+  }
+  panel.oninput = () => setFrame()
+  panel.querySelector('[data-frame-reset]').onclick = () => setFrame(personImageFrame())
+  input.onchange = async () => {
+    const file = input.files[0]
+    if (!file || loading) return
+    input.value = ''
+    loading = true
+    const buttons = form.querySelectorAll('[data-pick-photo],.profile-photo-pick,[data-remove-photo],button[type=submit]')
+    buttons.forEach(button => { button.disabled = true })
+    message.textContent = 'Preparando la foto…'
+    try {
+      // Usar la misma imagen en la vista previa y en el perfil guardado.
+      draftPhoto = await cropWorkspaceImage(file,person ? null : .8,person ? 480 : 320)
+      removed = false
+      setFrame(personImageFrame())
+      updatePhoto(true)
+      message.textContent = ''
+    } catch {
+      message.textContent = 'Elige una imagen compatible de hasta 20 MB.'
+    } finally {
+      loading = false
+      buttons.forEach(button => { button.disabled = false })
+    }
+  }
+  setupProfileDrag(crop,panel,setFrame)
+  updatePhoto(false)
+  setFrame(startFrame)
   setupPushSettings(form)
+}
+
+function setupProfileDrag(crop,panel,setFrame) {
+  let drag
+  crop.onpointerdown = event => {
+    const image = crop.querySelector('img')
+    if (!event.isPrimary || event.button !== 0 || !image?.naturalWidth) return
+    const frame = readPersonImageFrame(panel)
+    // Desplazar solo la parte de la imagen que queda fuera del círculo tras aplicar el zoom.
+    const size = crop.clientWidth
+    const scale = size / Math.min(image.naturalWidth,image.naturalHeight) * frame.zoom / 100
+    drag = { id:event.pointerId,frame,x:event.clientX,y:event.clientY,
+      width:image.naturalWidth * scale - size,height:image.naturalHeight * scale - size }
+    crop.setPointerCapture(event.pointerId)
+  }
+  crop.onpointermove = event => {
+    if (drag?.id !== event.pointerId) return
+    const { frame,x,y,width,height } = drag
+    setFrame(personImageFrame({
+      x:width > 0.5 ? Math.round(frame.x - (event.clientX - x) * 100 / width) : frame.x,
+      y:height > 0.5 ? Math.round(frame.y - (event.clientY - y) * 100 / height) : frame.y,
+      zoom:frame.zoom
+    }))
+  }
+  crop.onlostpointercapture = () => { drag = null }
 }
 
 // Notificaciones push (app instalada desde Chrome/Safari/Edge).
@@ -1275,8 +1371,10 @@ async function installApp() {
 function pushSettings() {
   if (!workspaceSession.user?.email) return ''
   return `<section class="profile-notifications" data-push-settings>
-    <strong>Notificaciones</strong>
-    <p data-push-status>Revisando este dispositivo…</p>
+    <span class="profile-bell">${menuIcon('bell')}</span>
+    <div><strong>Notificaciones</strong>
+      <p data-push-status role="status">Revisando este dispositivo…</p>
+    </div>
     <div class="profile-notification-actions">
       <button class="btn" type="button" data-push-enable hidden>Activar en este dispositivo</button>
       <button class="btn" type="button" data-push-test hidden>Enviar prueba</button>
@@ -1327,7 +1425,7 @@ function setupPushSettings(form) {
         try {
           const result = await registerNativePush()
           if (result.state === 'granted' && result.token) {
-            status.textContent = 'Activas en este teléfono: te avisaremos de menciones, tareas y fechas importantes.'
+            status.textContent = 'Activas en este teléfono para menciones, tareas y fechas importantes.'
             test.hidden = false
           } else {
             status.textContent = 'Este teléfono no pudo conectarse a los avisos de Firebase' + (result.error ? ': ' + result.error : '.')
@@ -1362,7 +1460,7 @@ function setupPushSettings(form) {
     const registration = await navigator.serviceWorker.ready
     const active = Notification.permission === 'granted' && await registration.pushManager.getSubscription()
     status.textContent = active
-      ? 'Activas en este dispositivo: te avisaremos de menciones, tareas y fechas importantes.'
+      ? 'Activas en este dispositivo para menciones, tareas y fechas importantes.'
       : 'Recibe avisos de menciones, tareas completadas o vencidas, cambios y el resumen semanal.'
     enable.hidden = Boolean(active)
     test.hidden = !active
