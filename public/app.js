@@ -1309,6 +1309,41 @@ async function dropBrowserPush() {
 const appleDevice = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const installedApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
 
+function chromeDestination(url) {
+  const agent = navigator.userAgent
+  if (nativeApp || /Android/i.test(agent)) {
+    const inChrome = navigator.userAgentData?.brands?.some(({ brand }) => brand === 'Google Chrome')
+      ?? (/Chrome\//.test(agent) && !/; wv\)|SamsungBrowser|EdgA|OPR\//.test(agent))
+    if (!nativeApp && inChrome) return ''
+    // Chrome para Android lee la URL completa a partir del prefijo, incluidos parámetros y fragmento.
+    return 'googlechrome://navigate?url=' + url
+  }
+  if (appleDevice() && !/CriOS\//.test(agent)) return url.replace(/^http/, 'googlechrome')
+  return ''
+}
+
+let chromeFallbackTimer
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) clearTimeout(chromeFallbackTimer)
+})
+document.addEventListener('click', event => {
+  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+  const link = event.target.closest('a[target="_blank"][href]:not([download])')
+  if (!link || link.origin === location.origin) return
+  const url = safeHttpUrl(link.href)
+  const destination = url && chromeDestination(url)
+  if (!destination) return
+  event.preventDefault()
+  clearTimeout(chromeFallbackTimer)
+  chromeFallbackTimer = setTimeout(() => {
+    if (!document.hidden) notify('¿No se abrió Chrome?', 'info', {
+      key:'chrome:' + url, body:link.hostname,
+      action:{ label:'Abrir normalmente',run:() => window.open(url,'_blank','noopener,noreferrer') }
+    })
+  }, 2000)
+  location.assign(destination)
+})
+
 // Instalar la app en el dispositivo (Android, iPhone/iPad, Windows y Mac) conectada al servidor del equipo.
 let installPrompt = null
 const devicePlatform = () => appleDevice() ? 'ios' : /Android/i.test(navigator.userAgent) ? 'android'
