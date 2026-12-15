@@ -973,6 +973,9 @@ const initials = name => name.trim().split(/\s+/).slice(0, 2).map(word => word[0
 const avatar = (person, small = false) => person
   ? `<span class="avatar ${esc(person.color)} ${small ? 'small' : ''} ${workspaceImage(person.photo) ? 'has-photo' : ''}" title="${esc(person.name)}">${workspaceImage(person.photo) ? `<img decoding="async" src="${esc(workspaceImage(person.photo))}" alt="">` : esc(initials(person.name))}</span>` : ''
 const iconShapes = {
+  flag:'<path d="M5 21V4"/><path d="M5 4h14l-3 5 3 5H5Z"/>',
+  clip:'<path d="m9 12 6-6a2 2 0 0 1 3 3l-8 8a4 4 0 0 1-6-6l9-9a6 6 0 0 1 8 9L11 21"/>',
+  signout:'<path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/>',
   sort:'<path d="m8 9 4-4 4 4m-8 6 4 4 4-4"/>',
   spark:'<path d="M10 3c0 6-2 9-8 10 6 1 8 4 8 9 1-5 3-8 9-9-6-1-8-4-9-10ZM19 2v6m-3-3h6"/>',
   readAll:'<path d="m1 12 5 5L17 6M9 13l4 4L23 7"/>',
@@ -1061,22 +1064,24 @@ function profileCard() {
   ${menuProfileCard(image,letters,name,role,photoFrame)}`
 }
 
-function menuProfileCard(image,letters,name,role,photoFrame) {
+function menuProfileCard(image,letters,name,role,photoFrame,account = false) {
   const stats = myStats()
   return `<section class="menu-profile-card" aria-label="Mi perfil">
-    <div class="mpc-top">
+    <div class="mpc-identity">
       <span class="mpc-photo">${image ? framedPhoto(image,photoFrame) : letters}</span>
-      ${stats.person ? `<dl class="mpc-stats">
+      <div><strong class="mpc-name">${esc(name || 'Mi perfil')}</strong>${role ? `<small class="mpc-role">${esc(role)}</small>` : ''}</div>
+    </div>
+    ${stats.person ? `<dl class="mpc-stats">
         <div><dt>Abiertas</dt><dd>${stats.open}</dd></div>
         <div><dt>Hechas</dt><dd>${stats.done}</dd></div>
         <div><dt>Vencidas</dt><dd>${stats.late}</dd></div>
-      </dl>` : ''}
-    </div>
-    <strong class="mpc-name">${esc(name || 'Mi perfil')}</strong>${role ? `<small class="mpc-role">${esc(role)}</small>` : ''}
-    ${stats.person ? `<div class="mpc-progress"><span>Cómo vas</span><b>${stats.percent}%</b><i style="--p:${stats.percent}%"></i></div>` : ''}
+        ${account ? `<div><dt>Semana</dt><dd>${stats.week}</dd></div>` : ''}
+    </dl>
+    <div class="mpc-progress"><span>Progreso</span><b>${stats.percent}%</b><i style="--p:${stats.percent}%"></i></div>` :
+    account ? '<p class="account-nocard">Vincula tu correo en Equipo para ver tus estadísticas.</p>' : ''}
     <div class="mpc-actions">
-      <button class="btn menu-profile-edit" data-action="edit-profile" type="button">${menuIcon('edit')} Editar perfil</button>
-      ${stats.person && stats.open ? `<button class="btn primary" type="button" data-action="person-tasks" data-id="${esc(stats.person.id)}">Mis tareas</button>` : ''}
+      <button class="btn menu-profile-edit" data-action="edit-profile" type="button" ${account ? 'role="menuitem"' : ''}>${menuIcon('edit')}Editar perfil</button>
+      ${stats.person ? `<button class="btn primary" type="button" data-action="person-tasks" data-id="${esc(stats.person.id)}" ${account ? 'role="menuitem"' : ''}>${menuIcon('check')}Mis tareas</button>` : ''}
     </div>
   </section>`
 }
@@ -1110,9 +1115,8 @@ function editProfile() {
       }
     }
   })
+  const stats = myStats()
   const form = editForm('Editar perfil',
-    field('Nombre','name',name,'required maxlength="80"') +
-    field('Cargo','role',role,'maxlength="80"') +
     `<div class="profile-head">
       <label class="profile-photo-pick" title="Cambiar foto de perfil">
         <span class="profile-photo-preview">${workspaceImage(photo) ? framedPhoto(workspaceImage(photo),startFrame) : `<span>${esc(initials(name || 'Mi perfil'))}</span>`}</span>
@@ -1120,8 +1124,9 @@ function editProfile() {
         <input type="file" accept="image/*" data-profile-photo aria-label="Foto de perfil">
       </label>
       <div class="profile-head-text"><strong>${esc(name || 'Mi perfil')}</strong><small>${esc(role || 'Toca la foto para cambiarla')}</small>
-        ${myStats().person ? `<span class="profile-head-stats"><b>${myStats().open}</b> abiertas · <b>${myStats().done}</b> completadas · <b>${myStats().percent}%</b></span>` : ''}</div>
+        ${stats.person ? `<span class="profile-head-stats"><b>${stats.open}</b> abiertas · <b>${stats.done}</b> completadas · <b>${stats.percent}%</b></span>` : ''}</div>
     </div>` +
+    `<div class="profile-fields">${field('Nombre','name',name,'required maxlength="80"')}${field('Cargo','role',role,'maxlength="80"')}</div>` +
     `<div class="profile-photo-adjust" ${workspaceImage(photo) ? '' : 'hidden'}>
       <p class="profile-photo-adjust-title">Ajustar foto <button type="button" class="btn" data-frame-reset>Centrar</button></p>
       <span class="profile-adjust-wide" aria-hidden="true">${workspaceImage(photo) ? framedPhoto(workspaceImage(photo),startFrame) : ''}</span>
@@ -1522,7 +1527,6 @@ function myStats() {
 function topAvatar() {
   const { name,role,photo,photoFrame } = myProfile()
   const image = workspaceImage(photo)
-  const stats = myStats()
   const item = (action,icon,label) => `<button type="button" role="menuitem" data-action="${action}">${menuIcon(icon)}<span>${label}</span></button>`
   const picture = image ? framedPhoto(image,photoFrame) : `<span>${esc(initials(name || 'Mi perfil'))}</span>`
   return `<button type="button" class="top-avatar top-account" popovertarget="account-menu" aria-haspopup="menu" aria-label="Mi cuenta: ${esc(name || 'Mi perfil')}" title="Mi cuenta">
@@ -1530,27 +1534,12 @@ function topAvatar() {
     <span class="top-account-text"><small>${esc(role || 'Mi cuenta')}</small><strong>${esc(name || 'Mi perfil')}</strong></span>
   </button>
   <div class="account-menu" id="account-menu" popover role="menu" aria-label="Mi cuenta">
-    <section class="profile-pro" aria-label="Mi perfil">
-      <span class="profile-pro-photo">${picture}</span>
-      ${stats.person ? `<span class="profile-pro-badge">${stats.percent}% al día</span>` : ''}
-      <strong class="profile-pro-name">${esc(name || 'Mi perfil')}</strong>
-      ${role ? `<span class="profile-pro-role">${esc(role)}</span>` : ''}
-      ${stats.person ? `<dl class="profile-pro-stats">
-        <div><dt>Abiertas</dt><dd>${stats.open}</dd></div>
-        <div><dt>Hechas</dt><dd>${stats.done}</dd></div>
-        <div class="${stats.late ? 'is-late' : ''}"><dt>Vencidas</dt><dd>${stats.late}</dd></div>
-        <div><dt>Semana</dt><dd>${stats.week}</dd></div>
-      </dl>` : '<p class="account-nocard">Tu correo aún no está en una tarjeta del Equipo, por eso no hay cifras tuyas.</p>'}
-      <div class="profile-pro-actions">
-        <button type="button" class="profile-pro-btn" role="menuitem" data-action="edit-profile">Mi perfil</button>
-        ${stats.person ? `<button type="button" class="profile-pro-btn is-main" role="menuitem" data-action="person-tasks" data-id="${esc(stats.person.id)}">Mis tareas</button>` : ''}
-      </div>
-    </section>
+    ${menuProfileCard(image,esc(initials(name || 'Mi perfil')),name,role,photoFrame,true)}
     <div class="account-items">
-      ${item('edit-profile','bell','Perfil y avisos')}
+      ${workspaceSession.user?.email && !window.IDEARIO_PREVIEW ? item('inbox','bell','Notificaciones') : ''}
       ${item('appearance','appearance','Apariencia')}
       ${installOffered() ? item('install-app','down','Instalar app') : ''}
-      ${workspaceSession?.user ? item('logout','people','Cerrar sesión') : ''}
+      ${workspaceSession?.user ? item('logout','signout','Cerrar sesión') : ''}
     </div>
   </div>`
 }
@@ -1660,7 +1649,7 @@ function renderWorkspace() {
       <div class="section-label sheet-only">AJUSTES</div>
       <button class="nav sheet-only" type="button" data-action="appearance" aria-label="Apariencia" title="Apariencia">${menuIcon('appearance')}<span>Apariencia</span></button>
       ${installOffered() ? `<button class="nav sheet-only" type="button" data-action="install-app" aria-label="Instalar app" title="Instalar app">${menuIcon('down')}<span>Instalar app</span></button>` : ''}
-      ${workspaceSession.user ? `<button class="nav" type="button" data-action="logout" aria-label="Cerrar sesión" title="Cerrar sesión">${menuIcon('people')}<span>Cerrar sesión</span></button>` : ''}
+      ${workspaceSession.user ? `<button class="nav" type="button" data-action="logout" aria-label="Cerrar sesión" title="Cerrar sesión">${menuIcon('signout')}<span>Cerrar sesión</span></button>` : ''}
       </div>
       <div class="sidebar-foot"><span class="workspace-mark" aria-hidden="true"><svg viewBox="195 619 142 305" focusable="false"><use href="#ideario-i-cap"/></svg></span><div><strong>Mi espacio</strong><small>${state.people.length} integrantes</small></div></div>
     </aside>
@@ -2482,42 +2471,65 @@ function renderTimelineUpcoming(tasks,today) {
 }
 
 function renderTimelineBoard(tasks,today,key) {
-  const stages = Object.fromEntries(statuses.map(([key]) => [key,[]]))
+  const stages = Object.fromEntries(statuses.map(([stage]) => [stage,[]]))
   for (const task of tasks) (stages[task.status] ?? stages.todo).push(task)
+  const choices = statusOptions(state)
   return `<div class="timeline-board-scroll" data-brand="${esc(key)}" role="region" aria-label="Tablero por estado" tabindex="0">
-      <div class="timeline-board">
-        ${statuses.map(([key,label]) => `<section class="timeline-lane ${key}" data-timeline-stage="${key}" aria-label="${label}">
-          <header class="timeline-lane-header"><h3><span class="dot ${key}" aria-hidden="true"></span>${label}</h3><span class="count">${stages[key].length}</span></header>
-          <div class="timeline-lane-cards">${stages[key].map(task => renderTimelineTask(task,today)).join('')}</div>
-          <button type="button" class="timeline-add" data-action="timeline-add" data-id="${key}" aria-label="Añadir tarea en ${label}">＋ Añadir tarea</button>
-        </section>`).join('')}
-      </div>
-    </div>`
+    <div class="timeline-board">
+      ${statuses.map(([stage,label]) => `<section class="timeline-lane ${stage}" data-timeline-stage="${stage}" aria-label="${label}">
+        <header class="timeline-lane-header">
+          <h3><span class="lane-symbol" aria-hidden="true"></span>${label}<span class="count">${stages[stage].length}</span></h3>
+          <button type="button" class="lane-create" data-action="timeline-add" data-id="${stage}" aria-label="Añadir tarea en ${label}" title="Añadir tarea">${menuIcon('plus')}</button>
+        </header>
+        <div class="timeline-lane-cards">${stages[stage].map(task => renderTimelineTask(task,today,choices)).join('')}</div>
+        <button type="button" class="timeline-add" data-action="timeline-add" data-id="${stage}">${menuIcon('plus')} Añadir tarea</button>
+      </section>`).join('')}
+    </div>
+  </div>`
 }
 
-function renderTimelineTask(task,today) {
+function renderTimelineTask(task,today,choices) {
   const people = assignees(task)
+  const project = nameBy(state.projects,task.project)
   const late = isOverdue(task,today)
-  const choices = statusOptions(state)
   const current = nameBy(choices,task.statusOption) || nameBy(choices,task.status) || choices[0]
-  return `<article class="timeline-card" draggable="true" data-timeline-task="${esc(task.id)}">
-    <button type="button" class="timeline-card-main" data-action="edit-task" data-id="${esc(task.id)}">
-      <span class="timeline-card-meta">${task.format ? taskFormat(task) : ''}<span class="timeline-card-edit">${menuIcon('edit')}</span></span>
-      <strong>${esc(task.title)}</strong>
-      ${task.due || task.publishOn ? `<span class="timeline-card-dates">
-        ${task.due ? `<span class="${late ? 'timeline-late' : 'timeline-delivery'}">${late ? 'Vencida' : 'Entrega'} · ${dateLabel(task.due)}</span>` : ''}
-        ${task.publishOn ? `<span class="timeline-publication">Publicación · ${dateLabel(task.publishOn)}</span>` : ''}
-      </span>` : '<small>Sin fechas</small>'}
+  const summary = (task.description || task.copy || task.notes || '').trim()
+  const resources = (task.references || '').split('\n').filter(line => line.trim()).length
+  const priority = { Alta:'high', Media:'medium', Baja:'low' }[task.priority]
+  const names = esc(assigneeNames(task) || 'Sin asignar')
+  const id = esc(task.id)
+  const title = esc(task.title)
+  return `<article class="timeline-card" draggable="true" data-timeline-task="${id}">
+    <button type="button" class="timeline-card-main" data-action="edit-task" data-id="${id}" aria-label="Editar tarea: ${title}">
+      <span class="board-title">
+        ${menuIcon(task.format ? 'page' : 'check')}
+        <strong>${title}</strong>
+        ${priority ? `<span class="board-priority ${priority}" title="Prioridad ${esc(task.priority)}" aria-label="Prioridad ${esc(task.priority)}">${menuIcon('flag')}</span>` : ''}
+      </span>
+      ${summary ? `<span class="board-description">${esc(summary.slice(0,260))}</span>` : ''}
+      <span class="board-tags">
+        <span class="board-date${late ? ' is-late' : ''}" title="Fecha de entrega">${menuIcon('calendar')}${task.due ? (late ? 'Vencida · ' : '') + dateLabel(task.due) : 'Sin fecha'}</span>
+        ${task.publishOn ? `<span class="board-date" title="Publicación">${menuIcon('clock')}Publicación · ${dateLabel(task.publishOn)}</span>` : ''}
+        ${task.format ? taskFormat(task) : ''}
+        ${project ? taskPill('project',project) : ''}
+      </span>
     </button>
     <div class="timeline-card-footer">
-      <span class="timeline-card-people" title="${esc(assigneeNames(task))}">${people.slice(0,2).map(person => avatar(person,true)).join('')}<span>${esc(assigneeNames(task))}</span></span>
-      <select aria-label="Cambiar estado de ${esc(task.title)}" data-timeline-status="${esc(task.id)}" style="${taskPillStyle('status',current)}">
-        ${options(choices.map(option => [option.id,option.name]),current.id)}
-      </select>
-      ${loginEnabled() && brandKey(nameBy(state.projects,task.project)?.brand) ? `<button type="button" class="btn" data-action="task-comments" data-id="${esc(task.id)}">Comentarios</button>` : ''}
+      ${resources ? `<button class="board-tool" type="button" data-action="task-resources" data-id="${id}" title="Recursos" aria-label="Recursos de ${title} (${resources})">${menuIcon('clip')}${resources}</button>` : ''}
+      ${loginEnabled() && brandKey(project?.brand) ? `<button type="button" class="board-tool" data-action="task-comments" data-id="${id}" title="Comentarios" aria-label="Comentarios de ${title}">${menuIcon('chat')}</button>` : ''}
+      <span class="board-status" style="${taskPillStyle('status',current)}">
+        <select aria-label="Cambiar estado de ${title}" data-timeline-status="${id}" title="${esc(current.name)}">
+          ${options(choices.map(option => [option.id,option.name]),current.id)}
+        </select>${menuIcon('chevron')}
+      </span>
+      <span class="board-people" title="${names}" aria-label="${names}">
+        ${people.length ? people.slice(0,3).map(person => avatar(person,true)).join('') : menuIcon('people')}
+        ${people.length > 3 ? `<small>+${people.length-3}</small>` : ''}
+      </span>
     </div>
   </article>`
 }
+
 
 function renderTimelineWeek(brand,today,tasks,events) {
   const monday = timelineWeek || weekStart(today)
@@ -3814,6 +3826,8 @@ function taskChoices(key, task, initialStatus, inline = false, projects = entiti
     </button>`}
     <input type="hidden" name="${key}" value="${esc(chosen.id)}">
     <div class="task-picker-options ${inline ? '' : 'task-picker'}" ${inline ? '' : `id="${pickerId}" popover`} role="group" aria-label="${label}">
+      ${!inline && choices.length > 5 ? `<label class="picker-search">${menuIcon('search')}<input type="search" data-choice-search autocomplete="off" placeholder="Buscar…" aria-label="Buscar en ${label}"></label>
+        <p class="picker-empty" hidden>Sin coincidencias</p>` : ''}
       ${choices.map(option => `<button type="button" data-task-option="${esc(option.id)}" aria-pressed="${option.id === chosen.id}">${taskPill(key,option)}${menuIcon('check')}</button>`).join('')}
     </div>
     ${isStatus || key === 'format' ? `<button class="btn task-choice-add" type="button" data-reveal-choice="${noun}" aria-expanded="false">${menuIcon('plus')}<span>Añadir ${noun}</span></button>
@@ -3958,8 +3972,8 @@ function editTask(task, initialStatus, presetDue, taskBrand = currentBrand()) {
     : route === 'timeline' && monthPattern.test(timelineMonth) ? timelineMonth
     : localDay().slice(0,7)
   editForm(task ? 'Editar tarea' : 'Nueva tarea',`<div class="task-editor-body">
-    ${field('Nombre de la tarea','title',task?.title,'required maxlength="150"')}
-    <fieldset class="task-editor-section"><legend>Organización</legend>
+    ${field('Nombre de la tarea','title',task?.title,'required maxlength="150" placeholder="¿Qué hay que hacer?"')}
+    <fieldset class="task-editor-section"><legend>${menuIcon('projects')}Organización</legend>
       <div class="task-editor-grid">
         ${taskChoices('project',{ project:selectedProject },undefined,false,projectChoices)}
         ${taskChoices('priority',task)}
@@ -3967,20 +3981,20 @@ function editTask(task, initialStatus, presetDue, taskBrand = currentBrand()) {
         ${taskChoices('format',task)}
       </div>
     </fieldset>
-    <fieldset class="task-editor-section"><legend>Fechas</legend>
+    <fieldset class="task-editor-section"><legend>${menuIcon('calendar')}Fechas</legend>
       <div class="task-editor-grid task-editor-dates">
         ${dateField('Fecha de entrega','due',task?.due || presetDue)}
         ${dateField('Fecha de publicación','publishOn',task?.publishOn)}
         ${field('Mes del tablero','planningMonth',planningMonth,'type="month" pattern="[0-9]{4}-(0[1-9]|1[0-2])"')}
       </div>
     </fieldset>
-    <fieldset class="task-editor-section"><legend>Responsables</legend>
+    <fieldset class="task-editor-section"><legend>${menuIcon('people')}Responsables</legend>
       <div class="task-assignees">
         ${state.people.map(person => `<label class="assignee-pick"><input type="checkbox" name="people" value="${esc(person.id)}" ${selectedPeople.includes(person.id) ? 'checked' : ''}>${avatar(person,true)}<span>${esc(person.name)}</span></label>`).join('') || '<small>Añade integrantes en Equipo.</small>'}
       </div>
     </fieldset>
     <details class="task-editor-details" ${task?.description || task?.copy || task?.references ? 'open' : ''}>
-      <summary>Descripción y recursos${menuIcon('chevron')}</summary>
+      <summary>${menuIcon('page')}Descripción y recursos${menuIcon('chevron')}</summary>
       <div class="task-editor-detail-fields">
         ${area('Descripción','description',task?.description)}
         ${field('Tipo de publicación','postType',task?.postType,'maxlength="60" placeholder="Ej.: Orgánica, Pauta, Campaña"')}
@@ -4423,6 +4437,15 @@ const actions = {
       .then(ok => { if (ok !== false) notify(allow ? `${person.name} ya puede compartir el código y QR con clientes.` : `${person.name} ya no puede compartir el QR.`,"success") })
       .catch(() => {})
   },
+  'task-resources': key => {
+    const task = nameBy(state.tasks,key)
+    if (!task) return
+    editTask(task)
+    modal.querySelector('.task-editor-details').open = true
+    const field = modal.querySelector('[name="references"]')
+    field.focus({ preventScroll:true })
+    field.scrollIntoView({ block:'center' })
+  },
   'task-comments': key => showTaskComments(nameBy(state.tasks,key)),
   'share-month': key => { const [brand,month] = JSON.parse(key); shareMonth(brand,month) },
   'client-activity': showClientActivity,
@@ -4579,9 +4602,29 @@ function toggleTaskPicker(button) {
   picker.onbeforetoggle = event => {
     button.setAttribute('aria-expanded',String(event.newState === 'open'))
   }
+  const search = picker.querySelector('[data-choice-search]')
+  if (search) {
+    const choices = [...picker.querySelectorAll('[data-task-option]')]
+    search.value = ''
+    search.oninput = () => {
+      const text = searchKey(search.value.trim())
+      for (const option of choices) option.hidden = !searchKey(option.textContent).includes(text)
+      picker.querySelector('.picker-empty').hidden = choices.some(option => !option.hidden)
+      picker.scrollTop = 0
+    }
+    search.onkeydown = event => {
+      if (event.key !== 'Enter' || event.isComposing) return
+      event.preventDefault()
+      choices.find(option => !option.hidden)?.click()
+    }
+    search.oninput()
+  }
   picker.showPopover({ source:button })
   positionTaskPicker(picker,button)
-  picker.querySelector('[aria-pressed="true"]')?.focus({ preventScroll:true })
+  const selected = picker.querySelector('[aria-pressed="true"]')
+  if (search && !touchScreen.matches) search.focus({ preventScroll:true })
+  else selected?.focus({ preventScroll:true })
+  if (selected) picker.scrollTop = Math.max(0,selected.offsetTop - picker.clientHeight / 2)
 }
 
 // Ventana de texto: junto a la celda en pantallas grandes; arriba y a lo ancho en celulares (el teclado ocupa la parte de abajo).
