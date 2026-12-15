@@ -1834,17 +1834,31 @@ function monthDays(anchor) {
   return days
 }
 
-function calendarCard(event, compact = false) {
+const calendarOrder = ['holiday','observance','late','delivery','publication']
+const calendarTone = event => event.late ? 'late' : event.kind
+
+function calendarCard(event, compact = false, showPeople = !compact) {
   const { task, kind, title, late } = event
   const label = { delivery:late ? 'Entrega vencida' : 'Entrega', publication:'Publicación', holiday:'Festivo nacional', observance:'Fecha importante' }[kind]
-  const meta = task && (nameBy(state.projects,task.project)?.brand || nameBy(state.projects,task.project)?.name)
-  const people = task ? assignees(task) : []
+  const project = !compact && task && nameBy(state.projects,task.project)
+  const meta = project?.brand || project?.name
+  const people = showPeople && task ? assignees(task) : []
   const content = `<span class="cal-event-type">${label}</span><strong>${esc(title)}</strong>
     ${!compact && meta ? `<small>${esc(meta)}</small>` : ''}
-    ${!compact && people.length ? `<span class="cal-avatars">${people.slice(0,3).map(person => avatar(person,true)).join('')}${people.length > 3 ? `<small>+${people.length-3}</small>` : ''}</span>` : ''}`
+    ${people.length ? `<span class="cal-avatars" aria-label="${esc(people.map(person => person.name).join(', '))}">${people.slice(0,3).map(person => avatar(person,true)).join('')}${people.length > 3 ? `<small>+${people.length-3}</small>` : ''}</span>` : ''}`
   return task
-    ? `<button class="cal-event cal-${kind} ${late ? 'cal-late' : ''}" data-action="edit-task" data-id="${esc(task.id)}">${content}</button>`
-    : `<div class="cal-event cal-${kind}">${content}</div>`
+    ? `<button title="${esc(title)}" data-cal-tone="${calendarTone(event)}" class="cal-event cal-${kind} ${late ? 'cal-late' : ''}" data-action="edit-task" data-id="${esc(task.id)}">${content}</button>`
+    : `<div data-cal-tone="${calendarTone(event)}" class="cal-event cal-${kind}">${content}</div>`
+}
+
+function calendarDayEvents(day,items,compact) {
+  if (!items.length) return calendarView === 'day' ? '<p class="cal-day-empty">No hay entregas ni fechas este día. Usa <strong>+</strong> para añadir una.</p>' : ''
+  if (!compact) return items.map(item => calendarCard(item)).join('')
+  const first = calendarCard(items[0],true,true)
+  if (items.length === 1) return first
+  const extra = items.length - 1
+  const label = extra === 1 ? { delivery:'entrega',publication:'publicación',holiday:'festivo',observance:'fecha' }[items[1].kind] : 'eventos'
+  return first + `<button type="button" data-action="cal-day" data-id="${day}" class="cal-more" title="+${extra} ${label}" data-cal-tone="${calendarTone(items[1])}" aria-label="Ver los ${items.length} eventos del ${dateLabel(day)}">+${extra} <span>${label}</span></button>`
 }
 
 function renderCalendar() {
@@ -1870,6 +1884,13 @@ function renderCalendar() {
     if (!eventsByDay.has(event.day)) eventsByDay.set(event.day,[])
     eventsByDay.get(event.day).push(event)
   }
+  // El color del día depende solo de las categorías visibles, nunca del orden de las tareas.
+  const tonesByDay = new Map()
+  for (const [day,items] of eventsByDay) {
+    if (day < miniDays[0] || day > miniDays.at(-1)) continue
+    items.sort((a,b) => calendarOrder.indexOf(calendarTone(a)) - calendarOrder.indexOf(calendarTone(b)))
+    tonesByDay.set(day,[...new Set(items.map(calendarTone))])
+  }
   const nextDelivery = visible.filter(event => event.kind === 'delivery' && event.day >= today)
     .sort((a,b) => a.day.localeCompare(b.day))[0]
   const dayLabel = day => calendarFormat(day,{ day:'numeric', month:'long', weekday:'long', year:'numeric' })
@@ -1889,10 +1910,23 @@ function renderCalendar() {
       <div class="cal-scroll" tabindex="0" role="region" aria-label="Fechas y eventos del calendario">
         <div class="cal-grid cal-view-${calendarView}">
           ${calendarView === 'month' ? weekLabel.map(day => `<div class="cal-month-label">${day}</div>`).join('') : ''}
-          ${days.map(day => `<section class="cal-day ${day === today ? 'cal-current' : ''} ${calendarView === 'month' && day.slice(0,7) !== month ? 'cal-outside' : ''}" aria-label="${dayLabel(day)}">
-            <div class="cal-day-head"><button data-action="cal-day" data-id="${day}" aria-label="Abrir ${dayLabel(day)}">${calendarView === 'month' ? '' : `<small>${calendarFormat(day,{ weekday:'short' })}</small>`}<strong>${Number(day.slice(8))}</strong></button><button class="icon-btn" data-action="cal-new" data-id="${day}" aria-label="Añadir tarea para ${dayLabel(day)}">${menuIcon('add')}</button></div>
-            <div class="cal-day-events">${(eventsByDay.get(day) || []).map(event => calendarCard(event,calendarView === 'month')).join('') || (calendarView === 'day' ? '<p class="cal-day-empty">No hay entregas ni fechas este día. Usa <strong>+</strong> para añadir una.</p>' : '')}</div>
-          </section>`).join('')}
+          ${days.map(day => {
+            const items = eventsByDay.get(day) || []
+            const tones = tonesByDay.get(day) || []
+            const compact = calendarView === 'month'
+            const label = dayLabel(day)
+            const count = items.length ? `, ${items.length} ${items.length === 1 ? 'evento' : 'eventos'}` : ''
+            return `<section class="cal-day ${day === today ? 'cal-current' : ''} ${compact && day.slice(0,7) !== month ? 'cal-outside' : ''} ${tones.length > 1 ? 'cal-mixed' : ''}" ${tones.length ? `data-cal-tone="${tones[0]}"` : ''} aria-label="${label}">
+              <div class="cal-day-head">
+                <button data-action="cal-day" data-id="${day}" aria-label="Abrir ${label}${count}" ${day === today ? 'aria-current="date"' : ''}>
+                  ${compact ? '' : `<small>${calendarFormat(day,{ weekday:'short' })}</small>`}<strong>${Number(day.slice(8))}</strong>
+                </button>
+                <button class="icon-btn" data-action="cal-new" data-id="${day}" aria-label="Añadir tarea para ${label}">${menuIcon('add')}</button>
+              </div>
+              ${compact && items.length ? `<span class="cal-day-marks" aria-hidden="true">${tones.map(tone => `<i data-cal-tone="${tone}"></i>`).join('')}${items.length > 1 ? `<b>${items.length}</b>` : ''}</span>` : ''}
+              <div class="cal-day-events">${calendarDayEvents(day,items,compact)}</div>
+            </section>`
+          }).join('')}
         </div>
       </div>
     </section>
@@ -1903,7 +1937,7 @@ function renderCalendar() {
             <span><button class="icon-btn" data-action="cal-mini-step" data-id="-1" aria-label="Mes anterior">${menuIcon('left')}</button><button class="icon-btn" data-action="cal-mini-step" data-id="1" aria-label="Mes siguiente">${menuIcon('right')}</button></span>
           </div>
           <div class="cal-mini-grid">${weekLabel.map(day => `<span>${day}</span>`).join('')}
-            ${miniDays.map(day => `<button class="${day === anchor ? 'cal-picked' : ''} ${day === today ? 'cal-today' : ''} ${day.slice(0,7) !== month ? 'cal-outside' : ''}" data-action="cal-select" data-id="${day}" aria-label="${dayLabel(day)}" aria-pressed="${day === anchor}" ${day === today ? 'aria-current="date"' : ''}>${Number(day.slice(8))}${eventsByDay.has(day) ? '<i aria-hidden="true"></i>' : ''}</button>`).join('')}
+            ${miniDays.map(day => `<button ${tonesByDay.has(day) ? `data-cal-tone="${tonesByDay.get(day)[0]}"` : ''} class="${day === anchor ? 'cal-picked' : ''} ${day === today ? 'cal-today' : ''} ${day.slice(0,7) !== month ? 'cal-outside' : ''}" data-action="cal-select" data-id="${day}" aria-label="${dayLabel(day)}" aria-pressed="${day === anchor}" ${day === today ? 'aria-current="date"' : ''}>${Number(day.slice(8))}${eventsByDay.has(day) ? '<i aria-hidden="true"></i>' : ''}</button>`).join('')}
           </div>
         </div>
       </div>
