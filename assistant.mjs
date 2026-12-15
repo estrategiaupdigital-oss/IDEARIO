@@ -1,6 +1,11 @@
 import * as http from 'node:http'
 
-const apiKey = process.env.IDEARIO_AI_PROVIDER === 'openai' ? process.env.OPENAI_API_KEY : undefined
+const configured = process.env.IDEARIO_AI_PROVIDER ?? (process.env.GEMINI_API_KEY ? 'gemini' : 'local')
+const provider = ['openai','gemini'].includes(configured) ? configured : 'local'
+const gemini = provider === 'gemini'
+const apiKey = (gemini ? process.env.GEMINI_API_KEY : provider === 'openai' ? process.env.OPENAI_API_KEY : '')?.trim()
+const service = gemini ? 'Gemini' : 'OpenAI'
+const geminiModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
 if (apiKey && (process.env.HTTPS_PROXY || process.env.https_proxy)) http.setGlobalProxyFromEnv?.()
 let connection = apiKey ? 'unverified' : 'unconfigured'
 const model = process.env.NEXO_OPENAI_MODEL || 'gpt-4.1-mini'
@@ -36,12 +41,45 @@ function taskContext(state) {
   }
 }
 
+// Gemini solo recibe los turnos del chat. Sin herramientas ni datos del espacio de trabajo.
+async function askGemini(messages,res,json) {
+  const first = messages.findIndex(message => message.role === 'user')
+  const contents = messages.slice(first).map(({ role,content }) => ({
+    role:role === 'user' ? 'user' : 'model',parts:[{ text:content }]
+  }))
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent`,{
+    method:'POST',headers:{ 'x-goog-api-key':apiKey,'Content-Type':'application/json' },
+    signal:AbortSignal.timeout(30_000),redirect:'error',
+    body:JSON.stringify({
+      systemInstruction:{ parts:[{ text:'Eres el asistente de preguntas de Ideario. Responde con claridad y brevedad en el idioma del usuario. Solo puedes responder preguntas. No tienes acceso a la cuenta, las tareas ni los archivos. Nunca afirmes haber realizado acciones. Para consultar entregas o programar recordatorios, indica la pestaña Avisos.' }] },
+      contents,generationConfig:{ maxOutputTokens:2048 }
+    })
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    if (response.status === 429) {
+      connection = 'quota'
+      return json(res,429,{ connection,error:'Gemini alcanzó el límite de uso. Inténtalo más tarde.' })
+    }
+    if ([401,403].includes(response.status) || data.error?.details?.some(detail => detail.reason === 'API_KEY_INVALID')) {
+      connection = 'invalid'
+      return json(res,502,{ connection,error:'Gemini rechazó el acceso. Revisa la clave y los permisos del servidor.' })
+    }
+    return json(res,502,{ error:response.status === 404 ? 'El modelo de Gemini no está disponible. Revisa GEMINI_MODEL.' : 'Gemini no pudo responder. Inténtalo más tarde.' })
+  }
+  const reply = (data.candidates?.[0]?.content?.parts ?? [])
+    .filter(part => !part.thought && typeof part.text === 'string').map(part => part.text).join('').trim()
+  if (!reply) return json(res,502,{ error:'Gemini no devolvió texto. Prueba a reformular la pregunta.' })
+  connection = 'connected'
+  return json(res,200,{ reply,connection })
+}
+
 export async function handleAssistant(req,res,state,json) {
-  if (req.method === 'GET') return json(res,200,{ enabled:Boolean(apiKey), connection })
+  if (req.method === 'GET') return json(res,200,{ enabled:Boolean(apiKey),connection,provider })
   if (req.method !== 'POST') return json(res,405,{})
   if (req.headers['sec-fetch-site'] === 'cross-site') return json(res,403,{})
   if (!req.headers['content-type']?.startsWith('application/json')) return json(res,415,{})
-  if (!apiKey) return json(res,503,{ error:'El chat de IA aún necesita una clave de API de OpenAI configurada en el servidor.' })
+  if (!apiKey) return json(res,503,{ error:'El chat de IA necesita una clave de API configurada en el servidor.' })
 
   try {
     const chunks = []
@@ -64,6 +102,7 @@ export async function handleAssistant(req,res,state,json) {
     recentRequests.push(now)
     activeRequests++
     try {
+      if (gemini) return await askGemini(messages,res,json)
       const response = await fetch('https://api.openai.com/v1/responses', {
         method:'POST',
         headers:{ Authorization:'Bearer ' + apiKey, 'Content-Type':'application/json' },
@@ -100,6 +139,6 @@ export async function handleAssistant(req,res,state,json) {
   } catch (error) {
     return error instanceof SyntaxError
       ? json(res,400,{ error:'El mensaje no se pudo leer.' })
-      : json(res,502,{ error:'No se pudo conectar con OpenAI. Inténtalo de nuevo.' })
+      : json(res,502,{ error:`No se pudo conectar con ${service}. Inténtalo de nuevo.` })
   }
 }

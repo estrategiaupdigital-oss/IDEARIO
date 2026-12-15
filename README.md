@@ -36,6 +36,16 @@ Para iniciar sesión con Google, ver los cambios al instante y recibir notificac
 
 ## Asistente y Android
 
-Los avisos y recordatorios funcionan con los datos locales del espacio. La conexión externa a OpenAI solo se activa si se configura `IDEARIO_AI_PROVIDER=openai` junto con `OPENAI_API_KEY`. El enlace a Dot también es opcional y solo aparece al configurar `IDEARIO_DOT_URL`.
+Los avisos, recordatorios y gestos funcionan localmente. El enlace a Dot es opcional y solo aparece al configurar `IDEARIO_DOT_URL`.
+
+### Preguntas con Gemini
+
+1. Crea una clave en [Google AI Studio](https://aistudio.google.com/apikey) y limita su uso a la API de Gemini. Revisa la cuota y los posibles costes del proyecto.
+2. En las variables privadas del servicio que ejecuta `server.mjs`, configura `IDEARIO_AI_PROVIDER=gemini` y guarda la clave en `GEMINI_API_KEY`. Nunca la incluyas en GitHub ni en los archivos públicos. El modelo predeterminado es `gemini-3.5-flash-lite`. Puedes elegir otro modelo compatible con generateContent mediante `GEMINI_MODEL`.
+3. Reinicia el servicio. Abre el chat del robot y haz una pregunta general. Tras una respuesta válida aparecerá «Chat conectado a Gemini».
+
+El servidor comparte con Google hasta 11 mensajes recientes de la conversación de preguntas. No adjunta el espacio de trabajo ni habilita acciones. Los botones de entregas y los gestos se procesan en el dispositivo. No escribas información confidencial en el chat.
+
+Para desactivar la IA externa configura `IDEARIO_AI_PROVIDER=local`. Si no defines el proveedor y existe `GEMINI_API_KEY`, se usa Gemini. El modo anterior de OpenAI requiere `IDEARIO_AI_PROVIDER=openai` y `OPENAI_API_KEY` y sigue incluyendo el contexto de tareas.
 
 Puedes instalar `android/Ideario-App.apk` desde el ZIP o descargarlo añadiendo `?descargar=android` a la dirección de la app. En el primer uso, escribe la dirección HTTPS del servidor en el APK. El espacio se abre en Chrome.

@@ -127,6 +127,11 @@ const referenceSpectrum = {
   timelineIndexes:[6,1,5,2,3]
 }
 const appearancePalettes = {
+  graphiteLime:{
+    label:'Lima',group:'brand',baseIndex:0,
+    colors:['#ACF43D','#7FC6FF','#42DCA0','#FF7967','#49E2DA','#FD80B4','#BCA0FF','#FFB052','#F8ECAE'],
+    names:['Lima','Azul','Menta','Coral','Turquesa','Rosa','Lavanda','Naranja','Crema']
+  },
   nexo: {
     label:'Ideario',
     group:'brand',
@@ -164,7 +169,7 @@ const normalizedAccent = () => {
   return index < 0 ? appearance.accent : paletteSlots[index % appearancePalettes[appearance.palette].colors.length]
 }
 const appearanceModes = { light:'Claro', dark:'Oscuro negro', system:'Sistema' }
-const appearance = { mode:'dark', palette:'nexo', accent:'section', customColor:'#7C5CFC', neon:true, backdrop:'graphite' }
+const appearance = { mode:'dark', palette:'nexo', accent:'section', customColor:'#7C5CFC', neon:true, unified:true, backdrop:'graphite' }
 const hexColor = value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)
 const idearioLetters = [
   ['i-cap','gold'],['d','purple'],['e','sky'],['a','orchid'],['r','red'],['i','green'],['o','cyan']
@@ -201,6 +206,7 @@ try {
   if (Object.hasOwn(appearancePalettes,palette)) appearance.palette = palette
   if (paletteSlots.includes(saved?.accent) || saved?.accent === 'custom') appearance.accent = saved.accent
   if (hexColor(saved?.customColor)) appearance.customColor = saved.customColor
+  if (saved?.unified === false) appearance.unified = false
   if (saved?.neon === false) appearance.neon = false
   if (['neon','white'].includes(saved?.backdrop)) appearance.backdrop = saved.backdrop
   appearance.accent = normalizedAccent()
@@ -257,13 +263,16 @@ function applyAppearance(view = location.hash.slice(1)) {
   const accentIndex = appearance.accent === 'section' ? defaultIndex : paletteSlots.indexOf(appearance.accent)
   const glow = color => appearance.neon ? neonColor(color) : color
   const accent = appearance.accent === 'custom' ? rgb(appearance.customColor) : glow(rgb(paletteColor(palette,accentIndex)))
+  root.classList.toggle('unified',appearance.unified)
   root.classList.toggle('neon',appearance.neon)
   root.classList.toggle('bg-neon',appearance.backdrop === 'neon')
   root.classList.toggle('bg-white',appearance.backdrop === 'white')
   root.dataset.theme = dark ? 'dark' : 'light'
   root.style.setProperty('--accent',`rgb(${accent.join(' ')})`)
   root.style.setProperty('--on-accent',onColor(accent))
-  root.style.setProperty('--accent-ink',readableAccent(accent,dark))
+  const ink = readableAccent(accent,dark)
+  root.style.setProperty('--accent-ink',ink)
+  root.style.setProperty('--chart-accent',contrast(accent,dark ? [32,32,32] : [255,255,255]) >= 3 ? 'var(--accent)' : ink)
   const paletteKey = `${appearance.palette}/${dark}/${appearance.neon}`
   if (lastPalette !== paletteKey) {
     for (const [i,name] of paletteSlots.entries()) {
@@ -296,9 +305,17 @@ function editAppearance() {
     `<button type="button" class="btn" data-theme-${key}="${value}" aria-pressed="${appearance[key] === value}">${label}</button>`
   ).join('')
   const previewSide = mode => `<span class="appearance-preview-side" data-preview-mode="${mode}">
-    <span class="appearance-preview-window"><i></i><i></i><i></i></span>
+    <span class="appearance-preview-window">
+      <span class="sample-tile"></span>
+      <span class="sample-graph">${[36,63,42,92,68,51].map(h => `<i style="height:${h}%"></i>`).join('')}</span>
+    </span>
   </span>`
   openDialog('Apariencia', `<div class="appearance-panel">
+    <button type="button" class="lime-preset" data-lime-preset>
+      <span class="lime-sample" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <span>Grafito y lima<small>Modo oscuro con acento verde</small></span>
+      <span class="lime-apply">Aplicar</span>
+    </button>
     <fieldset class="appearance-display"><legend>Modo de pantalla</legend>
       <div class="appearance-modes">
         ${['system','light','dark'].map(mode => `<button type="button" class="appearance-mode" data-theme-mode="${mode}" aria-pressed="${appearance.mode === mode}">
@@ -341,6 +358,9 @@ function editAppearance() {
             </div>
           </div>
         </details>
+        <button type="button" class="appearance-setting-link appearance-neon" data-unified-toggle aria-pressed="${appearance.unified}">
+          ${menuIcon('progress')}<span>Unificar el acento del panel</span><span class="appearance-switch" aria-hidden="true"><i></i></span>
+        </button>
         <button type="button" class="appearance-setting-link appearance-neon" data-neon-toggle aria-pressed="${appearance.neon}">
           ${menuIcon('palette')}<span>Tonos neón</span><span class="appearance-switch" aria-hidden="true"><i></i></span>
         </button>
@@ -350,11 +370,19 @@ function editAppearance() {
       </div>
     </section>
   </div><footer><button type="button" class="btn primary" data-appearance-done>Listo</button></footer>`,'appearance')
+  const preset = modal.querySelector('[data-lime-preset]')
+  const lime = { palette:'graphiteLime',accent:'section',mode:'dark',backdrop:'graphite',neon:false,unified:true }
+  const updatePreset = () => {
+    const active = Object.entries(lime).every(([key,value]) => appearance[key] === value)
+    preset.setAttribute('aria-pressed',String(active))
+    preset.querySelector('.lime-apply').textContent = active ? 'Activo' : 'Aplicar'
+  }
   const swatches = modal.querySelector('.appearance-swatches')
   const currentPalette = modal.querySelector('[data-current-palette]')
   const currentAccent = modal.querySelector('[data-current-accent]')
   const automaticAccent = scheme => scheme.baseIndex !== undefined || scheme.group === 'scales' ? 'Color base' : 'Por sección'
   const updateAccentButtons = () => {
+    updatePreset()
     const scheme = appearancePalettes[appearance.palette]
     const { accent,customColor } = appearance
     currentPalette.textContent = scheme.label
@@ -419,16 +447,36 @@ function editAppearance() {
   }
   swatches.onclick = selectAccent
   modal.querySelector('.appearance-custom').onclick = selectAccent
+  const syncSettings = () => {
+    for (const key of ['mode','palette','backdrop']) {
+      modal.querySelectorAll(`[data-theme-${key}]`).forEach(option => {
+        option.setAttribute('aria-pressed',String(appearance[key] === option.getAttribute(`data-theme-${key}`)))
+      })
+    }
+    for (const key of ['neon','unified']) {
+      modal.querySelector(`[data-${key}-toggle]`).setAttribute('aria-pressed',String(appearance[key]))
+    }
+    updatePreset()
+  }
+  preset.onclick = () => {
+    rememberLogo()
+    Object.assign(appearance,lime)
+    saveAppearance()
+    modal.querySelector('[data-palette-group="brand"]').click()
+    syncSettings()
+    updateSwatches()
+  }
   for (const key of ['mode','palette','backdrop']) {
-    const buttons = modal.querySelectorAll(`[data-theme-${key}]`)
-    buttons.forEach(button => {
+    modal.querySelectorAll(`[data-theme-${key}]`).forEach(button => {
       button.onclick = () => {
         if (key === 'palette') rememberLogo()
         appearance[key] = button.getAttribute(`data-theme-${key}`)
-        if (key === 'palette') appearance.accent = normalizedAccent()
+        if (key === 'palette') appearance.accent = 'section'
+        if (key === 'mode' && appearance.backdrop === 'white') appearance.backdrop = 'graphite'
+        if (key === 'backdrop' && appearance.backdrop === 'white') appearance.mode = 'light'
         saveAppearance()
+        syncSettings()
         if (key === 'palette') updateSwatches()
-        buttons.forEach(option => option.setAttribute('aria-pressed',String(option === button)))
       }
     })
   }
@@ -436,10 +484,12 @@ function editAppearance() {
     if (palette !== appearance.palette) animateIdearioLogo(previousColors || [])
   }, { once:true })
   modal.querySelector('[data-appearance-done]').onclick = () => modal.close()
-  modal.querySelector('[data-neon-toggle]').onclick = event => {
-    appearance.neon = !appearance.neon
-    event.currentTarget.setAttribute('aria-pressed',String(appearance.neon))
-    saveAppearance()
+  for (const key of ['neon','unified']) {
+    modal.querySelector(`[data-${key}-toggle]`).onclick = () => {
+      appearance[key] = !appearance[key]
+      saveAppearance()
+      syncSettings()
+    }
   }
 }
 
@@ -4783,6 +4833,7 @@ const assistantComposer = document.querySelector('#assistant-composer')
 const assistantInput = document.querySelector('#assistant-input')
 const assistantConnection = document.querySelector('#assistant-connection')
 let assistantAvailable = null
+let assistantProvider = 'local'
 let assistantConnectionState
 let assistantPage = 'chat'
 let assistantPerson = ''
@@ -5132,11 +5183,12 @@ function renderAssistantShell(announce = false) {
   badge.hidden = count === 0
   assistantBubble.hidden = route === 'home'
   assistantBubble.setAttribute('aria-expanded',String(!assistantPanel.hidden))
+  const service = assistantProvider === 'gemini' ? 'Gemini' : 'OpenAI'
   assistantConnection.textContent = assistantAvailable === null ? 'Comprobando conexión…'
-    : assistantConnectionState === 'invalid' ? 'OpenAI rechazó la clave'
-    : assistantConnectionState === 'quota' ? 'API de OpenAI sin saldo disponible'
-    : assistantConnectionState === 'connected' ? 'Chat conectado a OpenAI'
-    : assistantAvailable ? 'Clave vinculada · conexión pendiente de prueba' : 'Avisos y recordatorios disponibles'
+    : assistantConnectionState === 'invalid' ? `${service} rechazó el acceso`
+    : assistantConnectionState === 'quota' ? `${service} alcanzó el límite de uso`
+    : assistantConnectionState === 'connected' ? `Chat conectado a ${service}`
+    : assistantAvailable ? `${service} · Conexión por verificar` : 'Avisos y recordatorios disponibles'
   if (!assistantPanel.hidden && assistantPage === 'alerts') {
     renderAssistantAlerts(snapshot)
   }
@@ -5181,6 +5233,9 @@ function renderAssistantConversation() {
       today.length ? 'Tenemos entregas para hoy. ¿Las vemos?' : '¿Quieres revisar las entregas de mañana?'
     assistantWelcome = `¡Hola! ${focus} También puedes pedirme «saluda», «baila» o «guiña un ojo».`
   }
+  if (assistantProvider === 'gemini' && assistantAvailable) {
+    assistantWelcome = '¡Hola! Puedes hacerme preguntas con Gemini. Solo se envía la conversación. Para ver tus tareas usa los botones de entregas o la pestaña Avisos.'
+  }
   assistantMessages.innerHTML = `<p class="assistant-message assistant-reply">${esc(assistantWelcome)}</p>` +
     assistantHistory.map(message => `<p class="assistant-message ${message.role === 'user' ? 'assistant-user' : 'assistant-reply'}">${esc(message.content)}</p>`).join('') +
     (assistantBusy ? '<p class="assistant-message assistant-reply">Pensando…</p>' : '')
@@ -5218,10 +5273,13 @@ async function sendAssistantMessage(content, shortcut) {
     return
   }
   const kind = shortcut || (/vencid|atrasad/.test(normalized) ? 'overdue' : /\bhoy\b/.test(normalized) ? 'today' : /manana/.test(normalized) ? 'tomorrow' : '')
-  assistantHistory.push({ role:'user',content })
+  const agenda = kind && /tareas?|entregas?|pendientes?|vencid|atrasad|que (?:tengo|tenemos|toca) (?:para )?(?:hoy|manana)/.test(normalized)
+  const local = !assistantAvailable || Boolean(shortcut) || (assistantProvider === 'gemini' && Boolean(agenda))
+  const question = { role:'user',content,local }
+  assistantHistory.push(question)
   let reply
   let failed = false
-  if (shortcut || (kind && !assistantAvailable)) reply = assistantLocalReply(kind)
+  if (kind && local) reply = assistantLocalReply(kind)
   else if (!assistantAvailable) reply = 'Puedes preguntarme por las entregas de hoy, las de mañana o las vencidas. También puedes programar recordatorios en Avisos.'
   else {
     assistantBusy = true
@@ -5229,7 +5287,7 @@ async function sendAssistantMessage(content, shortcut) {
     assistantComposer.querySelector('button').disabled = true
     renderAssistantConversation()
     try {
-      const messages = assistantHistory.filter(message => !message.local).slice(-12).map(message => ({ ...message, content:message.content.slice(0,2400) }))
+      const messages = assistantHistory.filter(message => !message.local).slice(-11).map(({ role,content }) => ({ role,content:content.slice(0,2400) }))
       const response = await fetch('/api/assistant', {
         method:'POST',headers:{ 'Content-Type':'application/json' },body:JSON.stringify({ messages })
       })
@@ -5248,7 +5306,8 @@ async function sendAssistantMessage(content, shortcut) {
       assistantComposer.querySelector('button').disabled = false
     }
   }
-  assistantHistory.push({ role:'assistant',content:reply || 'No recibí una respuesta del chat.' })
+  if (failed) question.local = true
+  assistantHistory.push({ role:'assistant',local:question.local,content:reply || 'No recibí una respuesta del chat.' })
   if (assistantHistory.length > 24) assistantHistory.splice(0,assistantHistory.length - 24)
   renderAssistantConversation()
   reactAssistant(failed ? 'alert' : 'reply')
@@ -5983,9 +6042,13 @@ async function startWorkspace() {
     return
   }
   fetch('/api/assistant').then(response => response.json()).then(data => {
+    assistantProvider = data.provider || 'openai'
     assistantAvailable = data.enabled === true
     assistantConnectionState = data.connection
-  }).catch(() => { assistantAvailable = false }).finally(() => renderAssistantShell())
+  }).catch(() => { assistantAvailable = false }).finally(() => {
+    renderAssistantShell()
+    if (!assistantHistory.length) renderAssistantConversation()
+  })
   try { await refresh() }
   catch (error) {
     if (!cachedShown) throw error
