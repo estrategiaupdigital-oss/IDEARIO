@@ -258,7 +258,8 @@ function applyAppearance(view = location.hash.slice(1)) {
   // El fondo blanco usa siempre los colores claros.
   const dark = appearance.backdrop !== 'white' && (appearance.mode === 'dark' || (appearance.mode === 'system' && systemTheme.matches))
   const palette = appearancePalettes[appearance.palette]
-  const slot = sectionColors[appearanceSection(view)] || 'gold'
+  // El acento automático se mantiene al navegar cuando el tema está unificado.
+  const slot = appearance.unified ? sectionColors.home : sectionColors[appearanceSection(view)] || 'gold'
   const defaultIndex = palette.baseIndex ?? (palette.group === 'scales' ? palette.colors.length - 1 : paletteSlots.indexOf(slot))
   const accentIndex = appearance.accent === 'section' ? defaultIndex : paletteSlots.indexOf(appearance.accent)
   const glow = color => appearance.neon ? neonColor(color) : color
@@ -359,7 +360,7 @@ function editAppearance() {
           </div>
         </details>
         <button type="button" class="appearance-setting-link appearance-neon" data-unified-toggle aria-pressed="${appearance.unified}">
-          ${menuIcon('progress')}<span>Unificar el acento del panel</span><span class="appearance-switch" aria-hidden="true"><i></i></span>
+          ${menuIcon('progress')}<span>Unificar el acento en toda la app</span><span class="appearance-switch" aria-hidden="true"><i></i></span>
         </button>
         <button type="button" class="appearance-setting-link appearance-neon" data-neon-toggle aria-pressed="${appearance.neon}">
           ${menuIcon('palette')}<span>Tonos neón</span><span class="appearance-switch" aria-hidden="true"><i></i></span>
@@ -380,7 +381,7 @@ function editAppearance() {
   const swatches = modal.querySelector('.appearance-swatches')
   const currentPalette = modal.querySelector('[data-current-palette]')
   const currentAccent = modal.querySelector('[data-current-accent]')
-  const automaticAccent = scheme => scheme.baseIndex !== undefined || scheme.group === 'scales' ? 'Color base' : 'Por sección'
+  const automaticAccent = scheme => appearance.unified || scheme.baseIndex !== undefined || scheme.group === 'scales' ? 'Color base' : 'Por sección'
   const updateAccentButtons = () => {
     updatePreset()
     const scheme = appearancePalettes[appearance.palette]
@@ -489,6 +490,7 @@ function editAppearance() {
       appearance[key] = !appearance[key]
       saveAppearance()
       syncSettings()
+      if (key === 'unified') updateSwatches()
     }
   }
 }

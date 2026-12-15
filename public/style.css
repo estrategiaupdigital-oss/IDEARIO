@@ -3874,7 +3874,7 @@ dialog.color-sheet::backdrop{background:#0008}
   --ink:var(--on-accent);--muted:var(--on-accent);background:var(--accent);color:var(--ink);border-color:transparent;
   overflow:hidden;isolation:isolate;justify-content:space-between
 }
-.unified .fx-open::before{
+.unified .fx-open::before,.unified #contenido :is(.section-kpis,.timeline-board-stats,.projects-stats)>div:first-child::before{
   content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
   background:repeating-radial-gradient(ellipse at 115% 122%,transparent 0 9px,currentColor 10px,transparent 11px);
   opacity:.14;mask-image:linear-gradient(120deg,transparent 35%,#000)
@@ -3930,3 +3930,87 @@ dialog.color-sheet::backdrop{background:#0008}
 @media(prefers-reduced-motion:no-preference){
   .sample-tile,.sample-graph i,.appearance-preview-window,.unified .fx-bar-total,.unified .fx-bar-done,.unified .fx-go{transition:background-color .18s ease}
 }
+
+/* El mismo acento en las vistas del espacio de trabajo. Los colores de estado
+   de las tareas, las etiquetas y las advertencias se mantienen independientes. */
+:root.unified #app #contenido :is(.section-kpis,.timeline-board-stats,.projects-stats)>div:first-child{
+  --ink:var(--on-accent);--muted:var(--on-accent);
+  position:relative;isolation:isolate;overflow:hidden;background:var(--accent);border-color:transparent;
+  color:var(--on-accent);box-shadow:none
+}
+:root.unified #app #contenido :is(.section-kpis,.timeline-board-stats,.projects-stats)>div:first-child :is(strong,dd){
+  font-weight:650;letter-spacing:-.045em
+}
+:root.unified #app #contenido :is(.section-kpis,.timeline-board-stats,.projects-stats)>div[class]::after{
+  background:var(--chart-accent);box-shadow:none
+}
+:root.unified #app #contenido :is(.section-kpis,.timeline-board-stats,.projects-stats)>div:first-child::after{
+  background:var(--on-accent)
+}
+:root.unified #app #contenido :is(.section-kpis,.timeline-board-stats,.projects-stats)>div .menu-icon{
+  color:var(--accent-ink);background:var(--accent-soft)
+}
+:root.unified #app #contenido :is(.section-kpis,.timeline-board-stats,.projects-stats)>div:first-child .menu-icon{
+  color:var(--on-accent);background:color-mix(in srgb,var(--on-accent) 10%,transparent)
+}
+:root.unified #app #contenido :is(.toggle>button:is(.selected,[aria-pressed=true]),.timeline-brands button[aria-pressed=true],
+  .brand-mini-card .brand-overview-open,.profile-pro-btn.is-main,.timeline-mini-grid button[aria-pressed=true],
+  .calendar-aside .cal-mini-grid .cal-picked,.document .stat-icon){
+  color:var(--on-accent);background:var(--accent);border-color:transparent;box-shadow:none
+}
+.unified #app :is(.toggle .selected,.timeline-brands button[aria-pressed=true]) .menu-icon{color:inherit}
+.unified #app :is(.tab-menu-item[aria-current],.brand-filter-toggle[aria-expanded=true]){
+  color:var(--accent-ink);background:var(--accent-soft)
+}
+.unified #app .btn.primary,.unified #modal .btn.primary{box-shadow:none}
+.unified #app #contenido :is(.brand-mini-card .brand-overview-open .round-go,.timeline-brands [aria-pressed=true] .timeline-brand-icon){
+  color:var(--accent);background:var(--on-accent);box-shadow:none
+}
+.unified #app #contenido .brand-mini-card .brand-overview-open .round-go .menu-icon{color:inherit}
+.unified #app #contenido .brand-task-filters .brand-filter-toggle{--filter-fill:var(--chart-accent)}
+:root.unified #app #contenido :is(.brand-cover-card,.brand-mini-card):not(.with-cover) :is(.brand-cover-stats,.bmc-stats)>div:nth-child(n) dt .menu-icon{
+  color:var(--accent-ink)
+}
+:root.unified #app #contenido :is(.brand-cover-card,.brand-mini-card):not(.with-cover) :is(.brand-cover-stats,.bmc-stats)>div:nth-child(3) dd,
+.unified #app #contenido :is(.profile-pro-stats>div:last-child dd,.timeline-snapshot-head>strong,.projects-completion strong){
+  color:var(--accent-ink)
+}
+.unified #app .profile-pro-badge{background:var(--accent-soft);color:var(--accent-ink)}
+.unified #app #contenido .project-list-icon{background:var(--accent-soft);color:var(--accent-ink)}
+.unified #app .project-activity-count[data-count="2"]{background:var(--accent-soft);color:var(--accent-ink);box-shadow:inset 0 0 0 2px var(--chart-accent)}
+:root.unified #app #contenido :is(.timeline-snapshot,.projects-completion,.projects-list) progress{
+  appearance:none;accent-color:var(--chart-accent);background:var(--line);border:0;border-radius:9px;overflow:hidden
+}
+:root.unified #app #contenido :is(.timeline-snapshot,.projects-completion,.projects-list) progress::-webkit-progress-bar{background:var(--line)}
+:root.unified #app #contenido :is(.timeline-snapshot,.projects-completion,.projects-list) progress::-webkit-progress-value{background:var(--chart-accent);border-radius:9px;box-shadow:none}
+:root.unified #app #contenido :is(.timeline-snapshot,.projects-completion,.projects-list) progress::-moz-progress-bar{background:var(--chart-accent);border-radius:9px}
+:root.unified #app #contenido .timeline-chart-track{background:var(--raised)}
+.unified #app .timeline-chart-track>span{background:var(--chart-secondary)}
+.unified #app .timeline-chart-track>span::after{
+  content:"";display:block;margin:auto;width:56%;height:min(3px,100%);background:var(--chart-accent);border-radius:4px
+}
+.unified #app .timeline-chart-day:is(:hover,[aria-pressed=true]) .timeline-chart-track>span{background:var(--chart-accent)}
+.unified #app .timeline-mini-grid [aria-pressed=true] .timeline-date-dot{background:currentColor}
+.unified #app .timeline-delivery:not(.timeline-late){background:var(--accent-soft);color:var(--accent-ink)}
+.unified #app #contenido .cal-side-main{
+  --card-ink:var(--accent-ink);--card-on-accent:var(--ink);--card-detail:var(--accent-soft)
+}
+.unified #app #contenido .calendar-aside .cal-mini .cal-mini-grid>button:not(.cal-picked)>i{background:var(--accent-ink)}
+.unified #app #contenido .calendar-board .cal-delivery:not(.cal-late){--tone:var(--chart-accent)}
+.unified #app #contenido .cal-dot.cal-delivery{background:var(--chart-accent);border-color:var(--chart-accent)}
+.unified #app .calendar-aside .cal-delivery:not(.cal-late){--event-bg:var(--accent-soft);--event-ink:var(--accent-ink)}
+.unified #app #contenido .cal-next .cal-delivery:not(.cal-late){--event-bg:var(--accent);--event-ink:var(--on-accent)}
+.unified #app .document input[type=checkbox]{accent-color:var(--accent)}
+:root.unified #app #contenido .document .block:has(h2){border-color:var(--accent-line);border-left-color:var(--accent);background:var(--accent-soft)}
+.unified #app #contenido .document .block:has(h2) h2{color:var(--accent-ink)}
+:root.unified #app #contenido .brand-cover-card:not(.with-cover) .brand-cover-month,
+:root.unified #app .account-menu .profile-pro-btn.is-main{
+  color:var(--on-accent);background:var(--accent);border-color:transparent
+}
+.unified #app .client-schedule tbody th{color:var(--accent-ink)}
+.unified #app .client-schedule [data-client-task]{color:var(--accent-ink);background:var(--accent-soft)}
+.unified .notice-card:is(.notice-info,.notice-success){
+  --signal:var(--accent);--edge:color-mix(in srgb,var(--accent) 92%,#000)
+}
+.unified .notice-card:is(.notice-info,.notice-success) .notice-strip{color:var(--on-accent)}
+.unified .notice-card:is(.notice-info,.notice-success) .notice-copy>span::before{background:color-mix(in srgb,var(--accent) 75%,white)}
