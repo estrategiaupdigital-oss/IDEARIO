@@ -735,7 +735,7 @@ function notify(message, type = toastType(String(message)), options = {}) {
   item.dataset.duration = options.duration ?? (options.action ? 9000 : type === 'error' || type === 'warning' ? 6000 : 4000)
   item.setAttribute('role',type === 'error' ? 'alert' : 'status')
   const actions = options.action ? `<button class="toast-action" type="button">${menuIcon('external')}${esc(options.action.label)}</button>
-    ${options.link ? `<a class="toast-link" href="${esc(options.link)}" target="_blank" rel="noopener noreferrer">${menuIcon('link')}Link</a>` : ''}
+    ${options.link ? `<a class="toast-link" href="${esc(options.link)}" target="_blank" rel="noopener noreferrer" data-safari-link>${menuIcon('link')}Link</a>` : ''}
     <button class="toast-close" type="button">${menuIcon('close')}Cerrar</button>` : ''
   item.innerHTML = noticeCard({
     category:options.category || 'Ideario App',title:message,body:options.body,person:options.person,details:options.details,
@@ -777,7 +777,7 @@ toast.addEventListener('focusout',event => { if (!toast.contains(event.relatedTa
 // El gesto lateral cierra el aviso. El vertical táctil desplaza la página.
 toast.addEventListener('pointerdown',event => {
   const item = event.target.closest('.toast-item')
-  if (!item || event.target.closest('.toast-close,.toast-action') || event.button > 0) return
+  if (!item || event.target.closest('.toast-close,.toast-action,.toast-link') || event.button > 0) return
   const start = { x:event.clientX,y:event.clientY }
   let axis = ''
   item.setPointerCapture(event.pointerId)
@@ -1425,6 +1425,8 @@ document.addEventListener('click', event => {
   if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
   const link = event.target.closest('a[target="_blank"][href]:not([download])')
   if (!link || link.origin === location.origin) return
+  // En iPhone y iPad, el botón «Link» de los avisos abre el enlace en Safari, sin pasar por Chrome.
+  if (appleDevice() && link.hasAttribute('data-safari-link')) return
   const url = safeHttpUrl(link.href)
   const destination = url && chromeDestination(url)
   if (!destination) return
@@ -6808,7 +6810,7 @@ function inboxRow(item,now) {
     </button>
     ${hasBrandTarget(item) || link ? `<span class="inbox-ctas">
       ${hasBrandTarget(item) ? `<button type="button" class="inbox-cta" data-inbox-brand="${id}" aria-label="Ver marca de ${esc(title)}">Ver</button>` : ''}
-      ${link ? `<a class="inbox-cta inbox-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer" data-inbox-link="${id}" aria-label="Abrir el link de ${esc(title)}">${menuIcon('link')}Link</a>` : ''}
+      ${link ? `<a class="inbox-cta inbox-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer" data-safari-link data-inbox-link="${id}" aria-label="Abrir el link de ${esc(title)}">${menuIcon('link')}Link</a>` : ''}
     </span>` : ''}
     ${item.read ? '' : `<button type="button" data-inbox-read="${id}" title="Marcar como leída" aria-label="Marcar como leída: ${esc(title)}">${menuIcon('check')}</button>`}
   </li>`
