@@ -6,6 +6,8 @@ import { createFcm } from './fcm.mjs'
 const statusLabels = { todo:'Por hacer', doing:'En progreso', review:'En revisión', done:'Completada' }
 const plain = value => String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim()
 const isDesigner = person => /disen|design/.test(plain(person?.role))
+// Estos perfiles reciben también la confirmación de sus propias tareas.
+const completionRecipient = person => /^(?:maria|mari|veronica)(?:\s|$)/.test(plain(person?.name))
 const assigneeIds = task => Array.isArray(task?.people) ? task.people : task?.person ? [task.person] : []
 const statusName = (state,task) => state.taskStatuses?.find(option => option.id === task.statusOption)?.name ?? statusLabels[task.status] ?? 'Sin estado'
 const fieldLabels = {
@@ -202,14 +204,20 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
     const people = next.people
     const byId = new Map(people.map(person => [person.id,person]))
     const before = new Map(previous.tasks.map(task => [task.id,task]))
-    const outbox = new Map() // persona -> [{ task, line, priority }]
-    const add = (person,task,line) => {
-      if (!person?.email || person.id === actor?.id) return
-      if (!outbox.has(person.id)) outbox.set(person.id,{ person,items:new Map() })
-      const items = outbox.get(person.id).items
+    const outbox = new Map() // Un único aviso por cuenta, aunque haya varias tarjetas del mismo perfil.
+    const actorEmail = plain(actorUser?.email)
+    const add = (person,task,line,completion = false) => {
+      const email = plain(person?.email)
+      if (!email || (email === actorEmail && !(completion && completionRecipient(person)))) return
+      if (!outbox.has(email)) outbox.set(email,{ person,items:new Map() })
+      const items = outbox.get(email).items
       if (!items.has(task.id)) items.set(task.id,{ task,lines:[] })
-      const lines = items.get(task.id).lines
-      if (!lines.includes(line)) lines.push(line)
+      const entry = items.get(task.id)
+      if (entry.lines.includes(line)) return
+      if (completion) {
+        entry.completed = true
+        entry.lines.unshift(line)
+      } else entry.lines.push(line)
     }
     for (const task of next.tasks) {
       const old = before.get(task.id)
@@ -239,7 +247,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
       }
       if (statusChanged && task.status === 'done' && old.status !== 'done') {
         log.completed[task.id] = Date.now()
-        for (const person of people) add(person,task,`✅ Completada por ${actorName}`)
+        for (const person of people) add(person,task,`✅ Completada por ${actorName}`,true)
       } else if (statusChanged && task.status !== 'done') {
         delete log.completed[task.id]
         if (designerActor) for (const person of people.filter(person => !isDesigner(person))) add(person,task,`${actorName} cambió el estado a ${statusName(next,task)}`)
@@ -248,11 +256,20 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
     saveLog()
     for (const { person,items } of outbox.values()) {
       const entries = [...items.values()]
-      const payload = entries.length === 1
-        ? { title:entries[0].task.title || 'Tarea',body:entries[0].lines.join(' · '),url:'/#brands',tag:'task-' + entries[0].task.id,
-          card:taskCard(next,entries[0].task,'Tarea',entries[0].lines.join(' · ')) }
-        : { title:`${entries.length} tareas con novedades`,body:list(entries.map(entry => entry.task.title || 'Tarea')),url:'/#brands',tag:'tasks',
-          card:plainCard('Tareas',list(entries.map(entry => entry.task.title || 'Tarea')),{ people:[] }) }
+      let payload
+      if (entries.length === 1) {
+        const { task,lines,completed } = entries[0]
+        const body = lines.join(' · ')
+        payload = { title:task.title || 'Tarea',body,url:'/#brands',tag:'task-' + task.id,
+          card:taskCard(next,task,completed ? 'Completada' : 'Tarea',body) }
+      } else {
+        const completed = entries.filter(entry => entry.completed)
+        const names = entries.map(entry => (entry.completed ? '✅ ' : '') + (entry.task.title || 'Tarea'))
+        const count = completed.length === 1 ? '1 tarea completada' : completed.length + ' tareas completadas'
+        const body = completed.length ? `${count} por ${actorName} · ${list(names)}` : list(names)
+        payload = { title:`${entries.length} tareas con novedades`,body,url:'/#brands',tag:'tasks',
+          card:plainCard('Tareas',body) }
+      }
       notifyPeople(next,[person],{ ...payload,actorId:actor?.id }).catch(() => {})
     }
   }

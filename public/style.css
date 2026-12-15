@@ -1201,6 +1201,8 @@ button[aria-current=page]>.menu-icon::before::before{
 .brand-options :is(button,a):is(:hover,:focus-visible){background:var(--raised)}
 .brand-options .menu-icon{width:17px;height:17px}
 .brand-options .brand-option-danger{color:var(--danger)}
+#task-options button{min-height:44px}
+#task-options .brand-options-label{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .brand-options hr{margin:5px 4px;border:0;border-top:1px solid var(--line)}
 .brand-overview-actions{display:flex;flex-wrap:wrap;gap:7px}
 .brand-copy-field{padding:12px 18px 18px}

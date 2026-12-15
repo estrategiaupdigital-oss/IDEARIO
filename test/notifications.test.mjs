@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createShares } from '../shares.mjs'
+import webpush from 'web-push'
 import { createTeam } from '../team.mjs'
 
 const ana = { email:'ana@example.org' }
@@ -51,4 +52,51 @@ test('Vaciar clientes incluye el historial anterior al límite de pantalla sin m
   assert.deepEqual((await list(ana,'89')).activity,[])
   assert.equal((await list(sol)).pending,100)
   assert.deepEqual(data['client-shares'].activity,activity)
+})
+
+test('María y Verónica reciben un aviso por cierre, incluso al completar su propia tarea',async () => {
+  for (const name of ['María Gómez','MARIA','Mari','Verónica Ibarra','Veronica']) {
+    const actor = { id:'a',name,email:'persona@example.org' }
+    const other = { id:'b',name:name.startsWith('Ver') ? 'Mari' : 'Veronica Ibarra',email:'otra@example.org' }
+    const people = [actor,other,{ ...other,id:'duplicado',email:other.email.toUpperCase() }]
+    const open = { people,tasks:[{ id:'t',title:'Diseñar portada',status:'doing',people:[] }] }
+    const done = { people,tasks:[{ ...open.tasks[0],status:'done' }] }
+    const team = createTeam(null,() => done,{},memoryStore({}))
+    const inbox = user => team.handle({ method:'GET' },null,'/api/inbox',user,json)
+    team.workspaceChanged(open,done,actor)
+    team.workspaceChanged(done,done,actor)
+    for (const user of [actor,other]) {
+      const { items,unread } = await inbox(user)
+      assert.equal(unread,1)
+      assert.equal(items[0].body,'✅ Completada por ' + name)
+      assert.equal(items[0].card.task,'t')
+      assert.equal(items[0].card.kind,'Completada')
+      assert.equal(items[0].actorId,actor.id)
+    }
+    team.workspaceChanged(done,open,actor)
+    assert.equal((await inbox(actor)).unread,1)
+    team.workspaceChanged(open,done,actor)
+    assert.equal((await inbox(actor)).unread,2)
+  }
+})
+
+test('El resumen de varios cierres llega a ambas aunque no sean responsables',async t => {
+  const actor = { id:'a',name:'Mariana',email:'mariana@example.org' }
+  const people = [actor,{ ...ana,id:'b',name:'María' },{ ...sol,id:'c',name:'Verónica' }]
+  const open = { people,tasks:['Cartel','Video'].map(title => ({ id:title,title,status:'review' })) }
+  const done = { people,tasks:open.tasks.map(task => ({ ...task,status:'done' })) }
+  const push = t.mock.method(webpush,'sendNotification',async () => {})
+  const subscriptions = [ana,sol].map(({ email }) => ({ email,subscription:{ endpoint:'https://example.org/' + email } }))
+  const team = createTeam(null,() => done,{},memoryStore({ 'push-subscriptions':subscriptions }))
+  const inbox = user => team.handle({ method:'GET' },null,'/api/inbox',user,json)
+  team.workspaceChanged(open,done,actor)
+  team.workspaceChanged(done,{ people,tasks:[] },actor)
+  assert.equal((await inbox(actor)).unread,0)
+  assert.deepEqual(push.mock.calls.map(call => call.arguments[0]),subscriptions.map(item => item.subscription))
+  for (const call of push.mock.calls) assert.match(JSON.parse(call.arguments[1]).card.sub,/2 tareas completadas/)
+  for (const user of [ana,sol]) {
+    const { items,unread } = await inbox(user)
+    assert.equal(unread,1)
+    assert.match(items[0].body,/2 tareas completadas por Mariana · ✅ Cartel, ✅ Video/)
+  }
 })

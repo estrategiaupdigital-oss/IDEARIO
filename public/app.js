@@ -1782,6 +1782,7 @@ function renderWorkspace() {
       </header>
       <div class="content ${route === 'calendar' ? 'calendar-content' : ''}" id="contenido" tabindex="-1">${route === 'calendar' ? renderCalendar() : route === 'timeline' ? renderTimeline() : brand ? renderBrandTasks(brand) : page ? renderPage(page) : route === 'projects' ? renderProjects() : route === 'people' ? renderPeople() : route === 'home' ? renderSummary(openBrands) : route === 'brands' || route.startsWith('brands/') ? renderBrands() : '<h1>Página no disponible</h1>'}</div>
     </main>
+    <div id="task-options" class="brand-options" popover></div>
     <div id="brand-options" class="brand-options" popover></div>`
   syncAssistantPosition()
   syncSidebar()
@@ -3318,7 +3319,7 @@ function taskCell(task, key, content, extra = '', separate = '') {
   </div></td>`
 }
 
-const taskDetails = task => `<button class="icon-btn task-details" type="button" data-action="edit-task" data-id="${esc(task.id)}" aria-label="Más opciones de ${esc(task.title)}">${menuIcon('more')}</button>`
+const taskDetails = task => `<button class="icon-btn task-details" type="button" data-action="task-options" aria-controls="task-options" aria-expanded="false" data-id="${esc(task.id)}" aria-label="Más opciones de ${esc(task.title)}">${menuIcon('more')}</button>`
 const taskStatus = task => taskPill('status',nameBy(statusOptions(state),task.statusOption || task.status) ??
   { id:task.status,stage:task.status,name:statusLabel(task.status) })
 const taskFormat = task => taskPill('format',{ id:task.format || '',name:task.format || 'Sin formato' })
@@ -4121,6 +4122,34 @@ function editFormats() {
     }, null, 'Guardar formatos')
 }
 
+async function removeTask(task) {
+  const saved = await change(data => {
+    const current = nameBy(data.tasks,task.id)
+    if (!current || current.title !== task.title || current.project !== task.project || monthOf(current) !== monthOf(task)) {
+      throw Object.assign(Error('La tarea cambió o ya se eliminó. Cancela y revisa la lista.'),{ spanish:true })
+    }
+    data.tasks = data.tasks.filter(item => item.id !== task.id)
+    const month = monthOf(current)
+    const key = brandKey(nameBy(data.projects,current.project)?.brand)
+    if (monthPattern.test(month) && !tasksForBrand(data,key).some(item => monthOf(item) === month)) {
+      rememberBrandMonth(data,key,month)
+    }
+  })
+  if (saved) notify('Tarea eliminada.')
+  return saved
+}
+
+function confirmRemoveTask(task) {
+  const project = nameBy(state.projects,task.project)
+  const month = monthOf(task)
+  const context = [project?.brand,project?.name,monthPattern.test(month) ? monthLabel(month) : 'Sin mes'].filter(Boolean)
+  editForm('Eliminar tarea',`<div class="table-delete-confirm">
+    <strong>${esc(task.title)}</strong>
+    <span>${esc(context.join(' · '))}</span>
+    <p>Se eliminará solo esta tarea para todo el equipo. Esta acción no se puede deshacer.</p>
+  </div>`,() => removeTask(task),null,'Eliminar tarea',true)
+}
+
 function editTask(task, initialStatus, presetDue, taskBrand = currentBrand()) {
   const key = task?.id || id()
   const brand = task ? null : taskBrand
@@ -4135,7 +4164,7 @@ function editTask(task, initialStatus, presetDue, taskBrand = currentBrand()) {
     : presetDue ? presetDue.slice(0,7)
     : route === 'timeline' && monthPattern.test(timelineMonth) ? timelineMonth
     : localDay().slice(0,7)
-  editForm(task ? 'Editar tarea' : 'Nueva tarea',`<div class="task-editor-body">
+  const form = editForm(task ? 'Editar tarea' : 'Nueva tarea',`<div class="task-editor-body">
     ${field('Nombre de la tarea','title',task?.title,'required maxlength="150" placeholder="¿Qué hay que hacer?"')}
     <fieldset class="task-editor-section"><legend>${menuIcon('projects')}Organización</legend>
       <div class="task-editor-grid">
@@ -4180,7 +4209,8 @@ function editTask(task, initialStatus, presetDue, taskBrand = currentBrand()) {
         upsert(data.tasks,next,Boolean(task))
       })
     },
-    task && (() => change(data => { data.tasks = data.tasks.filter(t => t.id !== key) })))
+    task && (() => removeTask(task)))
+  if (task) form.dataset.removeConfirm = `¿Eliminar la tarea «${task.title}» para todo el equipo? Esta acción no se puede deshacer.`
 }
 
 function personImageField(key,label,removeLabel,person) {
@@ -4497,16 +4527,23 @@ function moveBlock(pageId, blockId, target) {
   })
 }
 
+function openTaskOptions(key,button) {
+  const task = nameBy(state.tasks,key)
+  if (!task) return
+  const popover = app.querySelector('#task-options')
+  popover.setAttribute('aria-label','Opciones de ' + task.title)
+  popover.innerHTML = `<p class="brand-options-label">${esc(task.title)}</p>
+    <button type="button" data-action="edit-task" data-id="${esc(key)}">${menuIcon('edit')}Editar tarea</button>
+    <hr>
+    <button type="button" class="brand-option-danger" data-action="remove-task" data-id="${esc(key)}">${menuIcon('trash')}Eliminar tarea</button>`
+  showRowOptions(popover,button)
+}
+
 function openBrandOptions(entry,button) {
   const [key,month] = JSON.parse(entry)
   const brand = brandForKey(key)
   if (!brand) return
   const popover = app.querySelector('#brand-options')
-  if (popover.matches(':popover-open')) {
-    const same = button.getAttribute('aria-expanded') === 'true'
-    popover.hidePopover()
-    if (same) return
-  }
   const label = month ? (month === 'undated' ? 'Sin mes' : monthLabel(month)) : brand.name
   const item = (icon,action,text,danger = false) => `<button type="button" data-action="${action}" data-id="${esc(entry)}"${danger ? ' class="brand-option-danger"' : ''}>${menuIcon(icon)}${text}</button>`
   const address = new URL(location.href)
@@ -4520,6 +4557,15 @@ function openBrandOptions(entry,button) {
       : item('page','open-sidebar-brand','Abrir tablero') + item('plus','add-brand-month-option','Añadir mes') +
         (key ? item('duplicate','duplicate-sidebar-brand','Duplicar marca') + item('edit','rename-sidebar-brand','Renombrar marca') : '')}
     ${item('trash','remove-sidebar-brand-entry',month ? 'Eliminar mes' : key ? 'Eliminar marca' : 'Eliminar Sin marca y sus tareas',true)}`
+  showRowOptions(popover,button)
+}
+
+function showRowOptions(popover,button) {
+  if (popover.matches(':popover-open')) {
+    const same = button.getAttribute('aria-expanded') === 'true'
+    popover.hidePopover()
+    if (same) return
+  }
   button.setAttribute('aria-expanded','true')
   popover.onbeforetoggle = event => {
     if (event.newState === 'closed') button.setAttribute('aria-expanded','false')
@@ -4723,6 +4769,8 @@ const actions = {
   'brand-cover-upload': () => app.querySelector('#brandCover').click(),
   'brand-cover-remove': removeBrandCover,
   'brand-cover-adjust': adjustBrandCover,
+  'task-options': openTaskOptions,
+  'remove-task': key => { const task = nameBy(state.tasks,key); if (task) confirmRemoveTask(task) },
   'edit-task': key => { const task = nameBy(state.tasks,key); if (task) editTask(task) },
   'new-project': () => editEntity('projects'),
   'edit-project': key => editEntity('projects',nameBy(state.projects,key)),
@@ -4994,6 +5042,7 @@ document.addEventListener('click', event => {
   }
   if (button) {
     const { action,id } = button.dataset
+    button.closest('#task-options')?.hidePopover()
     actions[action]?.(id,button)
     if (button.querySelector('.menu-icon') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const selector = `button[data-action="${CSS.escape(action)}"]${id ? `[data-id="${CSS.escape(id)}"]` : ''}`
