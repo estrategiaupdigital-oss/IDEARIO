@@ -347,7 +347,7 @@ export function createAccess(storage,env = process.env,googleFetch = fetch,hooks
           id:task.id,title:task.title,due:task.due,publishOn:task.publishOn,format:task.format,
           postType:task.postType || '',copy:task.copy || '',notes:task.notes || '',references:task.references || '',
           observations:access.comments.filter(comment => comment.task === task.id && comment.brand === selected.key && !comment.team && comment.kind === 'observation').map(({ text,author,at }) => ({ text,author,at })),
-          status:state.taskStatuses?.find(option => option.id === task.statusOption)?.name ?? (Object.hasOwn(statusLabels,task.status) ? statusLabels[task.status] : 'Sin estado')
+          status:state.taskStatuses?.find(option => option.id === task.statusOption)?.name ?? (Object.hasOwn(statusLabels,task.status) ? state.taskStatusNames?.[task.status] || statusLabels[task.status] : 'Sin estado')
         }))
         return json(res,200,{ brands,selected,tasks })
       }

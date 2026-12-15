@@ -30,7 +30,7 @@ function taskContext(state) {
       return {
         title:task.title,
         brand:project?.brand || project?.name || '',
-        status:customStates.get(task.statusOption) || statuses[task.status],
+        status:customStates.get(task.statusOption) || state.taskStatusNames?.[task.status] || statuses[task.status],
         completed:task.status === 'done',
         due:task.due,
         publication:task.publishOn,

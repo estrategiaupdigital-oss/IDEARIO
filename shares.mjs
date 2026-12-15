@@ -35,7 +35,7 @@ export function createShares({ store,origin,getState,updateWorkspace,comments,is
     const projects = new Set(state.projects.filter(project => brandKey(project.brand) === share.brand).map(project => project.id))
     return state.tasks.filter(task => projects.has(task.project) && monthOf(task) === share.month)
   }
-  const statusName = (state,task) => state.taskStatuses?.find(option => option.id === task.statusOption)?.name ?? statusLabels[task.status] ?? 'Sin estado'
+  const statusName = (state,task) => state.taskStatuses?.find(option => option.id === task.statusOption)?.name ?? state.taskStatusNames?.[task.status] ?? statusLabels[task.status] ?? 'Sin estado'
   // Busca el enlace comparando el token en tiempo constante; un enlace desactivado, revocado o vencido no da acceso.
   function shareFor(token) {
     if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) return

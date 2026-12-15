@@ -593,6 +593,10 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;
 const id = () => crypto.randomUUID()
 const nameBy = (items, key) => items.find(item => item.id === key)
 let state
+// Los cuatro estados base se pueden renombrar desde «Editar etiquetas»; su id (etapa) no cambia.
+const baseStatusNames = Object.fromEntries(statuses)
+const baseStatusName = (id,data = state) => data?.taskStatusNames?.[id] || baseStatusNames[id]
+const statusPairs = () => statuses.map(([id]) => [id,baseStatusName(id)])
 const normalizeRoute = value => value === 'tasks' ? 'brands' : value.replace(/^tasks\/brand\//,'brands/')
 const monthPattern = /^[0-9]{4}-(0[1-9]|1[0-2])$/
 function workspaceLocation(hash = location.hash) {
@@ -1939,7 +1943,7 @@ const metrics = [
   ['done', 'Completadas', 'check'],
   ['late', 'Vencidas', 'alert']
 ]
-const statusLabel = status => statuses.find(([key]) => key === status)?.[1] || 'Sin estado'
+const statusLabel = status => Object.hasOwn(baseStatusNames,status) ? baseStatusName(status) : 'Sin estado'
 function localDay(date = new Date()) {
   return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
     .map((part, i) => String(part).padStart(i ? 2 : 4, '0')).join('-')
@@ -2735,7 +2739,7 @@ function renderTimelineBoard(tasks,today,key) {
   const choices = statusOptions(state)
   return `<div class="timeline-board-scroll" data-brand="${esc(key)}" role="region" aria-label="Tablero por estado" tabindex="0">
     <div class="timeline-board">
-      ${statuses.map(([stage,label]) => `<section class="timeline-lane ${stage}" data-timeline-stage="${stage}" aria-label="${label}">
+      ${statusPairs().map(([stage,label]) => `<section class="timeline-lane ${stage}" data-timeline-stage="${stage}" aria-label="${label}">
         <header class="timeline-lane-header">
           <h3><span class="lane-symbol" aria-hidden="true"></span>${label}<span class="count">${stages[stage].length}</span></h3>
           <button type="button" class="lane-create" data-action="timeline-add" data-id="${stage}" aria-label="Añadir tarea en ${label}" title="Añadir tarea">${menuIcon('plus')}</button>
@@ -3410,14 +3414,14 @@ function renderBrandTasks(brand) {
           <div id="brand-tools">
           ${renderBrandFilter('personFilter','Filtrar por responsable',entities(state.people,'Responsables'),personFilter)}
           ${renderBrandFilter('projectFilter','Filtrar por proyecto',entities(projects,'Proyectos'),projectFilter)}
-          ${renderBrandFilter('brandStatus','Filtrar por estado',[['','Estados'],...statuses],brandStatusFilter)}
+          ${renderBrandFilter('brandStatus','Filtrar por estado',[['','Estados'],...statusPairs()],brandStatusFilter)}
           ${renderBrandFilter('brandSort','Ordenar tareas',[['original','Ordenar'],['due','Por entrega'],['publishOn','Por publicación'],['title','Por nombre']],brandSort)}
           </div>
         </div>
         <div class="brand-toolbar-actions" id="brand-actions">
           <button class="btn" data-action="duplicate-month" ${monthPattern.test(month) && monthlyTasks.length ? '' : 'disabled'}>Duplicar mes</button>
           <button class="btn" data-action="edit-field-labels">Editar nombres</button>
-          <button class="btn" data-action="edit-formats">Editar formatos</button>
+          <button class="btn" data-action="edit-labels">Editar etiquetas</button>
           <button class="btn" data-action="edit-task-colors">Colores de etiquetas</button>
         </div>
       </div>
@@ -4190,7 +4194,12 @@ const defaultFormats = ['Reel','Carrusel','Historia','Imagen']
 const taskFormats = () => state.taskFormats ?? defaultFormats
 
 function statusOptions(data) {
-  return statuses.map(([id,name]) => ({ id,name,stage:id })).concat(data.taskStatuses ?? [])
+  const options = statuses.map(([id]) => ({ id,name:baseStatusName(id,data),stage:id })).concat(data.taskStatuses ?? [])
+  // Orden elegido en «Editar etiquetas»; los estados nuevos van al final.
+  const order = Array.isArray(data.taskStatusOrder) ? data.taskStatusOrder : []
+  if (!order.length) return options
+  const rank = id => order.includes(id) ? order.indexOf(id) : order.length
+  return options.map((option,index) => [option,index]).sort((a,b) => rank(a[0].id) - rank(b[0].id) || a[1] - b[1]).map(([option]) => option)
 }
 
 const labelColorKey = (key,value) => key + ':' + (key === 'format' ? value.normalize('NFC').toLocaleLowerCase('es') : value)
@@ -4250,7 +4259,7 @@ function taskChoices(key, task, initialStatus, inline = false, projects = entiti
     ${isStatus || key === 'format' ? `<button class="btn task-choice-add" type="button" data-reveal-choice="${noun}" aria-expanded="false">${menuIcon('plus')}<span>Añadir ${noun}</span></button>
     <div class="task-choice-extra" hidden>
       ${field('Nombre del nuevo ' + noun,key + 'New','','maxlength="60"')}
-      ${isStatus ? select('Contar en','statusStage',statuses,stage) : ''}
+      ${isStatus ? select('Contar en','statusStage',statusPairs(),stage) : ''}
     </div>` : ''}
   </div>`
 }
@@ -4372,6 +4381,129 @@ function editFormats() {
       }
       return change(data => { data.taskFormats = [...unique.values()] })
     }, null, 'Guardar formatos')
+}
+
+// Editar etiquetas: cambiar el nombre, el orden y eliminar estados y formatos.
+function editLabels() {
+  const norm = value => String(value).normalize('NFC').toLocaleLowerCase('es')
+  const formats = new Map()
+  for (const name of [...taskFormats(),...state.tasks.map(task => task.format).filter(Boolean)]) {
+    if (!formats.has(norm(name))) formats.set(norm(name),name)
+  }
+  let count = 0
+  const row = (kind,option,fixed) => `<li class="label-edit-row" data-kind="${kind}" data-id="${esc(option.id)}">
+      <span class="label-edit-dot" style="${taskPillStyle(kind,option)}" aria-hidden="true"></span>
+      <input type="text" name="label-${count++}" value="${esc(option.name)}" maxlength="60" autocomplete="off" aria-label="Nombre de la etiqueta ${esc(option.name)}">
+      <button type="button" class="icon-btn" data-label-move="-1" aria-label="Subir ${esc(option.name)}" title="Subir">${menuIcon('up')}</button>
+      <button type="button" class="icon-btn" data-label-move="1" aria-label="Bajar ${esc(option.name)}" title="Bajar">${menuIcon('down')}</button>
+      ${fixed ? '<span class="label-edit-fixed" aria-hidden="true"></span>' : `<button type="button" class="icon-btn label-edit-delete" data-label-delete aria-label="Eliminar ${esc(option.name)}" title="Eliminar">${menuIcon('trash')}</button>`}
+    </li>`
+  const statusRows = statusOptions(state).map(option => row('status',option,Object.hasOwn(baseStatusNames,option.id))).join('')
+  const formatRows = [...formats.values()].map(name => row('format',{ id:name,name },false)).join('')
+  const form = editForm('Editar etiquetas',`<div class="label-edit">
+    <fieldset><legend>Estados</legend>
+      <p class="label-edit-hint">Los 4 estados principales se pueden renombrar y mover, pero no eliminar: cuentan en el avance.</p>
+      <ol class="label-edit-list" data-list="status">${statusRows}</ol>
+    </fieldset>
+    <fieldset><legend>Formatos</legend>
+      <ol class="label-edit-list" data-list="format">${formatRows}</ol>
+      <div class="label-edit-add">
+        <input type="text" data-label-new maxlength="60" autocomplete="off" placeholder="Nuevo formato" aria-label="Nombre del nuevo formato">
+        <button type="button" class="btn" data-label-add>${menuIcon('plus')}Añadir</button>
+      </div>
+    </fieldset>
+  </div>`,() => {
+    const read = kind => [...form.querySelectorAll(`.label-edit-row[data-kind="${kind}"]`)].map(item => ({ id:item.dataset.id,name:item.querySelector('input').value.trim(),input:item.querySelector('input') }))
+    const statusList = read('status'), formatList = read('format')
+    for (const list of [statusList,formatList]) {
+      const empty = list.find(item => !item.name)
+      if (empty) { empty.input.focus(); notify('Escribe un nombre para cada etiqueta.','warning'); return false }
+      const seen = new Set()
+      const repeated = list.find(item => seen.size === seen.add(norm(item.name)).size)
+      if (repeated) { repeated.input.focus(); notify(`Hay dos etiquetas llamadas «${repeated.name}».`,'warning'); return false }
+    }
+    const gone = removed.status.length + removed.format.length
+    if (gone && !confirm(gone === 1 ? 'Se eliminará 1 etiqueta. Las tareas que la tenían quedan en su estado principal o «Sin formato». ¿Continuar?'
+      : `Se eliminarán ${gone} etiquetas. Las tareas que las tenían quedan en su estado principal o «Sin formato». ¿Continuar?`)) return false
+    return change(data => {
+      // Estados: nombres, eliminados y orden.
+      const names = { ...(data.taskStatusNames || {}) }
+      for (const { id,name } of statusList) {
+        if (Object.hasOwn(baseStatusNames,id)) {
+          if (name === baseStatusNames[id]) delete names[id]
+          else names[id] = name
+        } else {
+          const custom = data.taskStatuses?.find(option => option.id === id)
+          if (custom) custom.name = name
+        }
+      }
+      if (Object.keys(names).length) data.taskStatusNames = names
+      else delete data.taskStatusNames
+      const goneStatus = new Set(removed.status)
+      if (goneStatus.size) {
+        data.taskStatuses = (data.taskStatuses || []).filter(option => !goneStatus.has(option.id))
+        for (const task of data.tasks) if (goneStatus.has(task.statusOption)) task.statusOption = ''
+        for (const id of goneStatus) delete data.taskLabelColors?.[labelColorKey('status',id)]
+      }
+      const order = statusList.map(item => item.id)
+      data.taskStatusOrder = [...order,...(data.taskStatuses || []).map(option => option.id).filter(id => !order.includes(id))]
+      // Formatos: nombres (también en las tareas), eliminados y orden.
+      const renamed = new Map(formatList.filter(item => item.id && item.name !== item.id).map(item => [norm(item.id),item.name]))
+      const goneFormat = new Set(removed.format.map(norm))
+      for (const task of data.tasks) {
+        if (!task.format) continue
+        const key = norm(task.format)
+        if (goneFormat.has(key)) task.format = ''
+        else if (renamed.has(key)) task.format = renamed.get(key)
+      }
+      const colors = data.taskLabelColors
+      if (colors) {
+        for (const key of goneFormat) delete colors['format:' + key]
+        for (const [key,name] of renamed) {
+          const color = colors['format:' + key]
+          if (!color) continue
+          delete colors['format:' + key]
+          colors[labelColorKey('format',name)] = color
+        }
+      }
+      const known = new Set([...formatList.map(item => item.id).filter(Boolean),...removed.format,...formatList.map(item => item.name)].map(norm))
+      data.taskFormats = [...formatList.map(item => item.name),...(data.taskFormats ?? defaultFormats).filter(name => !known.has(norm(name)))]
+    })
+  },null,'Guardar etiquetas')
+  const removed = { status:[],format:[] }
+  form.querySelector('.label-edit').addEventListener('click',event => {
+    const item = event.target.closest('.label-edit-row')
+    const move = event.target.closest('[data-label-move]')
+    if (move && item) {
+      const sibling = move.dataset.labelMove === '-1' ? item.previousElementSibling : item.nextElementSibling
+      if (!sibling) return
+      if (move.dataset.labelMove === '-1') sibling.before(item)
+      else sibling.after(item)
+      move.focus()
+      return
+    }
+    if (event.target.closest('[data-label-delete]') && item) {
+      const list = item.parentElement
+      if (item.dataset.id) removed[item.dataset.kind].push(item.dataset.id)
+      const next = item.nextElementSibling || item.previousElementSibling
+      item.remove()
+      ;(next?.querySelector('input') || list.closest('fieldset').querySelector('input'))?.focus()
+      return
+    }
+    if (event.target.closest('[data-label-add]')) addFormat()
+  })
+  const newName = form.querySelector('[data-label-new]')
+  function addFormat() {
+    const name = newName.value.trim()
+    if (!name) return newName.focus()
+    const list = form.querySelector('[data-list="format"]')
+    list.insertAdjacentHTML('beforeend',row('format',{ id:'',name },false))
+    newName.value = ''
+    newName.focus()
+  }
+  newName.addEventListener('keydown',event => {
+    if (event.key === 'Enter') { event.preventDefault(); addFormat() }
+  })
 }
 
 async function removeTask(task) {
@@ -5016,7 +5148,8 @@ const actions = {
     }
   },
   'new-task': key => editTask(null,key || 'todo'),
-  'edit-formats': editFormats,
+  'edit-formats': editLabels,
+  'edit-labels': editLabels,
   'edit-task-colors': editTaskColors,
   'rename-brand': editBrandName,
   'brand-photo': () => app.querySelector('#brandPhoto').click(),

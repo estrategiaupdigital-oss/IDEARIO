@@ -34,7 +34,7 @@ export function clientRecipientIds(entry,task) {
   const ids = assigneeIds(task)
   return ids.length ? ids : null
 }
-const statusName = (state,task) => state.taskStatuses?.find(option => option.id === task.statusOption)?.name ?? statusLabels[task.status] ?? 'Sin estado'
+const statusName = (state,task) => state.taskStatuses?.find(option => option.id === task.statusOption)?.name ?? state.taskStatusNames?.[task.status] ?? statusLabels[task.status] ?? 'Sin estado'
 const fieldLabels = {
   title:'nombre', description:'descripción', copy:'copy', references:'referentes', due:'fecha de entrega',
   publishOn:'fecha de publicación', format:'formato', priority:'prioridad', project:'proyecto',
