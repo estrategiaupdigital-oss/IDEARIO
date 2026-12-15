@@ -1434,7 +1434,7 @@ button[aria-current=page]>.menu-icon::before::before{
 .access-share[hidden]{display:none}
 .access-share-fields{display:grid;gap:8px;flex:1 1 185px;min-width:0}
 .access-qr{display:block;width:132px;max-width:100%;height:auto;margin-inline:auto;border-radius:6px;background:#fff}
-.task-comment-list{max-height:30vh;overflow:auto;overscroll-behavior:contain}
+.task-comment-list{max-height:30vh;overflow:auto}
 .task-comment-list li{padding:10px;border-radius:10px;background:var(--raised)}
 .task-comment-list li p{margin-top:5px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
 .access-message:empty{display:none}
@@ -2241,7 +2241,7 @@ dialog:has(.connection-status){width:min(640px,94vw);max-width:min(640px,94vw)}
 .inbox-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .inbox-head p{margin:0;color:var(--muted)}
 .inbox-head strong{color:var(--ink)}
-.inbox ol{display:grid;gap:6px;margin:0;padding:0;list-style:none;max-height:min(62vh,560px);overflow:auto;overscroll-behavior:contain}
+.inbox ol{display:grid;gap:6px;margin:0;padding:0;list-style:none;max-height:min(62vh,560px);overflow:auto}
 .inbox li>button{
   display:grid;grid-template-columns:10px minmax(0,1fr) 16px;align-items:center;gap:10px;width:100%;
   padding:12px 12px 12px 10px;border:1px solid var(--line);border-radius:14px;background:var(--surface);
@@ -3324,7 +3324,9 @@ dialog:has(.connection-status){width:min(640px,94vw);max-width:min(640px,94vw)}
 /* Desplazamiento suave y sin rebotes que traban, con toques inmediatos */
 html{-webkit-text-size-adjust:100%}
 :root:not(#a):not(#b) :is(button,a,select,summary,label,[role=button],.nav){touch-action:manipulation}
-:is(.sidebar-body,.table-wrap,.timeline-board-scroll,dialog,.inbox ol){-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+:is(.sidebar-body,dialog){-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+/* Al llegar al borde vertical, el gesto continúa en la página o el diálogo. */
+:is(.table-wrap,.timeline-board-scroll,.inbox ol,.task-comment-list){-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important;scroll-behavior:auto!important}
 }
