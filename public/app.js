@@ -499,9 +499,34 @@ function syncSidebar() {
 }
 mobileLayout.addEventListener('change',syncSidebar)
 let saving = false
-// Avisos emergentes (estilo Sonner): con ícono según el tipo, hasta 3 apilados,
+// Avisos emergentes con un máximo de tres tarjetas,
 // se pausan al pasar el mouse y se cierran con la X o deslizándolos.
-const toastIcon = { success:'check',error:'alert',warning:'alert',info:'bell' }
+const noticeStatus = { success:'Listo',error:'Error',warning:'Requiere atención',info:'Aviso' }
+const noticeClock = new Intl.DateTimeFormat('es-CO',{ hour:'numeric',minute:'2-digit',hour12:true })
+const noticeDate = new Intl.DateTimeFormat('es-CO',{ day:'numeric',month:'short' })
+const reminderTime = new Intl.DateTimeFormat('es-CO',{ day:'numeric',month:'short',hour:'numeric',minute:'2-digit',timeZone:'America/Bogota' })
+function noticeTime(at,reminder = false) {
+  const date = new Date(at)
+  if (reminder) return `<time datetime="${date.toISOString()}">${menuIcon('clock')}${esc(reminderTime.format(date))}</time>`
+  const day = date.toDateString() === new Date().toDateString() ? '' : noticeDate.format(date) + ' · '
+  return `<time datetime="${date.toISOString()}">${menuIcon('clock')}${esc(day + noticeClock.format(date))}</time>`
+}
+
+// El contenido viene de datos del equipo. Solo los controles y la hora se generan como HTML.
+function noticeCard({ category,title,body,person,time,status,tone = 'info',actions = '',compact = false }) {
+  const photo = workspaceImage(person?.photo)
+  return `<div class="notice-card notice-${tone}${compact ? ' notice-compact' : ''}">
+    <div class="notice-face">
+      <div class="notice-meta"><span>${esc(category)}</span>${time}</div>
+      <div class="notice-content">
+        <span class="notice-picture${photo ? '' : ' notice-bot'}" aria-hidden="true"><img draggable="false" loading="lazy" decoding="async" alt="" src="${esc(photo || '/assistant-robot.webp')}"></span>
+        <div class="notice-copy"><strong>${esc(title)}</strong>${body ? `<span>${esc(body)}</span>` : ''}</div>
+      </div>
+      ${actions ? `<div class="notice-actions">${actions}</div>` : ''}
+    </div>
+    <div class="notice-strip">${menuIcon(tone === 'read' || tone === 'success' ? 'check' : ['warning','error'].includes(tone) ? 'alert' : 'bolt')}${esc(status)}</div>
+  </div>`
+}
 const toastTimers = new Map()
 let toastPaused = false
 const toastType = message => /^(No se pudo|Error)/i.test(message) ? 'error'
@@ -521,7 +546,7 @@ function raiseToaster() {
 
 function startToastTimer(item) {
   clearTimeout(toastTimers.get(item))
-  if (toastPaused) return
+  if (toastPaused || item.classList.contains('leaving')) return
   if (!Number.isFinite(Number(item.dataset.duration))) return
   toastTimers.set(item,setTimeout(() => dismissToast(item),Number(item.dataset.duration)))
 }
@@ -545,7 +570,8 @@ function dismissToast(item, direction = '') {
 
 function notify(message, type = toastType(String(message)), options = {}) {
   message = String(message)
-  const same = [...toast.children].find(item => item.dataset.message === message && !item.classList.contains('leaving'))
+  const key = options.key || message
+  const same = [...toast.children].find(item => item.dataset.message === key && !item.classList.contains('leaving'))
   if (same) {
     same.classList.remove('nudge'); void same.offsetWidth; same.classList.add('nudge')
     startToastTimer(same)
@@ -553,23 +579,33 @@ function notify(message, type = toastType(String(message)), options = {}) {
     return
   }
   const item = document.createElement('li')
-  item.className = `toast-item toast-${type in toastIcon ? type : 'info'}`
-  item.dataset.message = message
-  item.dataset.duration = type === 'error' || type === 'warning' ? 6000 : 4000
+  item.className = 'toast-item'
+  item.dataset.message = key
+  item.dataset.duration = options.duration ?? (options.action ? 9000 : type === 'error' || type === 'warning' ? 6000 : 4000)
   item.setAttribute('role',type === 'error' ? 'alert' : 'status')
-  item.innerHTML = `${menuIcon(toastIcon[type] || 'bell')}<p>${esc(message)}</p>
-    ${options.action ? `<button class="toast-action" type="button">${esc(options.action.label)}</button>` : ''}
-    <button class="toast-close" type="button" aria-label="Cerrar aviso">${menuIcon('close')}</button>`
-  if (options.action) {
-    item.classList.add('has-action')
-    item.dataset.duration = options.duration ?? 8000
+  const actions = options.action ? `<button class="toast-action" type="button">${menuIcon('external')}${esc(options.action.label)}</button>
+    <button class="toast-close" type="button">${menuIcon('close')}Cerrar</button>` : ''
+  item.innerHTML = noticeCard({
+    category:options.category || 'Ideario App',title:message,body:options.body,person:options.person,
+    time:noticeTime(options.at ?? Date.now()),status:options.status || noticeStatus[type],tone:type,actions
+  })
+  if (!options.action) {
+    item.querySelector('.notice-meta').insertAdjacentHTML('beforeend',`<button class="toast-close" type="button" aria-label="Cerrar aviso">${menuIcon('close')}</button>`)
+  } else {
     item.querySelector('.toast-action').addEventListener('click',() => { dismissToast(item); options.action.run() })
   }
   item.addEventListener('animationend',event => { if (event.target === item && !item.classList.contains('leaving')) item.classList.add('shown') })
   toast.append(item)
-  const active = [...toast.children].filter(entry => !entry.classList.contains('leaving'))
-  active.slice(0,Math.max(0,active.length - 3)).forEach(entry => dismissToast(entry))
   raiseToaster()
+  const active = [...toast.children].filter(entry => !entry.classList.contains('leaving'))
+  // Mantener accesible la página, también en horizontal y con mensajes largos.
+  const available = window.innerHeight * .65
+  let height = 0
+  const sizes = active.reverse().map(entry => entry.offsetHeight + 10)
+  active.forEach((entry,index) => {
+    height += sizes[index]
+    if (index && (index >= 3 || height > available)) dismissToast(entry)
+  })
   startToastTimer(item)
 }
 
@@ -585,7 +621,7 @@ toast.addEventListener('pointerenter',event => { if (event.pointerType === 'mous
 toast.addEventListener('pointerleave',event => { if (event.pointerType === 'mouse') pauseToasts(false) })
 toast.addEventListener('focusin',() => pauseToasts(true))
 toast.addEventListener('focusout',event => { if (!toast.contains(event.relatedTarget)) pauseToasts(false) })
-// Deslizar para cerrar: a los lados en cualquier pantalla y hacia arriba en el celular.
+// El gesto lateral cierra el aviso. El vertical táctil desplaza la página.
 toast.addEventListener('pointerdown',event => {
   const item = event.target.closest('.toast-item')
   if (!item || event.target.closest('.toast-close,.toast-action') || event.button > 0) return
@@ -595,7 +631,7 @@ toast.addEventListener('pointerdown',event => {
   const move = moveEvent => {
     const dx = moveEvent.clientX - start.x, dy = moveEvent.clientY - start.y
     if (!axis && Math.hypot(dx,dy) > 6) axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
-    if (!axis) return
+    if (!axis || (axis === 'y' && moveEvent.pointerType === 'touch')) return
     item.classList.add('dragging')
     // Hacia abajo solo cede un poco: no es una dirección para cerrar.
     item.style.transform = axis === 'x' ? `translateX(${dx}px)` : `translateY(${dy < 0 ? dy : dy / 6}px)`
@@ -607,8 +643,8 @@ toast.addEventListener('pointerdown',event => {
     item.removeEventListener('pointercancel',end)
     const dx = upEvent.clientX - start.x, dy = upEvent.clientY - start.y
     item.classList.remove('dragging')
-    const upward = axis === 'y' && dy < -36 && mobileLayout.matches
-    if ((axis === 'x' && Math.abs(dx) > 70) || upward) {
+    const upward = axis === 'y' && upEvent.pointerType !== 'touch' && dy < -36 && mobileLayout.matches
+    if (upEvent.type === 'pointerup' && ((axis === 'x' && Math.abs(dx) > 70) || upward)) {
       item.style.setProperty('--drag-x',axis === 'x' ? dx + 'px' : '0px')
       item.style.setProperty('--drag-y',axis === 'y' ? dy + 'px' : '0px')
       item.style.transform = ''
@@ -877,6 +913,7 @@ const initials = name => name.trim().split(/\s+/).slice(0, 2).map(word => word[0
 const avatar = (person, small = false) => person
   ? `<span class="avatar ${esc(person.color)} ${small ? 'small' : ''} ${workspaceImage(person.photo) ? 'has-photo' : ''}" title="${esc(person.name)}">${workspaceImage(person.photo) ? `<img decoding="async" src="${esc(workspaceImage(person.photo))}" alt="">` : esc(initials(person.name))}</span>` : ''
 const iconShapes = {
+  bolt:'<path d="M13.5 2 4 14h6.5L10 22l10-13h-7z"/>',
   house:'<path d="m3 11 9-8 9 8M5.5 9v10a1 1 0 0 0 1 1H10v-5h4v5h3.5a1 1 0 0 0 1-1V9"/>',
   home:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
   brands:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -5050,17 +5087,21 @@ function renderHomeBrandUsage(today) {
 }
 
 function assistantTaskRows(tasks, empty) {
-  return tasks.length ? `<ul class="assistant-list">${tasks.map(task => `<li><button type="button" class="assistant-task" data-action="edit-task" data-id="${esc(task.id)}">
-    <strong>${esc(task.title)}</strong><small>${dateLabel(task.due)} · ${esc(assigneeNames(task))}</small>
-  </button></li>`).join('')}</ul>` : `<p class="assistant-empty">${empty}</p>`
+  return tasks.length ? `<ul class="assistant-list">${tasks.map(task => `<li>
+    <button type="button" class="assistant-task" data-action="edit-task" data-id="${esc(task.id)}">
+      <span class="notice-picture notice-bot"><img loading="lazy" alt="" src="/assistant-robot.webp"></span>
+      <span class="notice-copy"><strong>${esc(task.title)}</strong><span>${dateLabel(task.due)} · ${esc(assigneeNames(task))}</span></span>
+      ${menuIcon('chevron')}
+    </button></li>`).join('')}</ul>` : `<p class="assistant-empty">${empty}</p>`
 }
 
 function assistantReminderRows(reminders, ready) {
-  const date = new Intl.DateTimeFormat('es-CO',{ day:'numeric',month:'short',hour:'numeric',minute:'2-digit',timeZone:'America/Bogota' })
-  return `<ul class="assistant-list">${reminders.map(reminder => `<li class="assistant-reminder">
-    <div><strong>${esc(reminder.title)}</strong><small>${esc(nameBy(state.people,reminder.person)?.name || 'Todo el equipo')} · ${esc(date.format(new Date(reminder.at)))}</small></div>
-    <button type="button" class="btn" data-assistant="complete-reminder" data-id="${esc(reminder.id)}">${ready ? 'Marcar como atendido' : 'Cancelar'}</button>
-  </li>`).join('')}</ul>`
+  return `<ul class="assistant-list">${reminders.map(reminder => `<li>${noticeCard({
+    category:'Recordatorio',time:noticeTime(reminder.at,true),title:reminder.title,compact:true,
+    body:nameBy(state.people,reminder.person)?.name || 'Todo el equipo',
+    status:ready ? 'Activo' : 'Programado',
+    actions:`<button type="button" data-assistant="complete-reminder" data-id="${esc(reminder.id)}">${menuIcon(ready ? 'check' : 'close')}${ready ? 'Marcar como atendido' : 'Cancelar'}</button>`
+  })}</li>`).join('')}</ul>`
 }
 
 function renderAssistantAlerts(snapshot) {
@@ -5104,7 +5145,9 @@ function renderAssistantShell(announce = false) {
     if (pending.length) {
       pending.forEach(reminder => announcedReminders.add(reminder.id))
       reactAssistant('alert')
-      notify(pending.length === 1 ? 'Recordatorio: ' + pending[0].title : 'Tienes ' + pending.length + ' recordatorios activos.','info')
+      notify(pending.length === 1 ? pending[0].title : `Tienes ${pending.length} recordatorios activos.`,'info',{
+        category:'Asistente de Ideario',status:'Recordatorio activo',action:{ label:'Ver avisos',run:() => showAssistant('alerts') }
+      })
     }
   }
 }
@@ -5535,7 +5578,6 @@ let liveComments = null
 
 // ---- Cronogramas compartidos con clientes (enlace por marca y mes, sin registro) ----
 let clientActivity = { enabled:false,pending:0,activity:[] }
-const activityTime = new Intl.DateTimeFormat('es',{ dateStyle:'medium',timeStyle:'short' })
 function shareMonthButton(brand,month) {
   const pendingHere = clientActivity.activity.filter(entry => !entry.reviewed && entry.brand === brand && entry.month === month).length
   return `<button class="btn brand-share-button" type="button" data-action="share-month" data-id="${esc(JSON.stringify([brand,month]))}">
@@ -5544,7 +5586,13 @@ function shareMonthButton(brand,month) {
 }
 // Avisos dentro de la app: lo mismo que llega al celular o al PC, guardado para cada persona.
 let inbox = { items:[],unread:0 }
-const inboxTime = new Intl.DateTimeFormat('es',{ day:'numeric',month:'short',hour:'numeric',minute:'2-digit' })
+function inboxDetails(item) {
+  const tag = item.tag || ''
+  const category = tag.startsWith('comment-') ? 'Mención' : tag.startsWith('client-') ? 'Actividad de clientes' :
+    tag === 'weekly' ? 'Resumen semanal' : item.url === '/#calendar' ? 'Calendario' :
+    tag.startsWith('task') ? 'Tareas' : 'Equipo de Ideario'
+  return { category,person:item.actorId && nameBy(state.people,item.actorId),title:item.title,body:item.body }
+}
 async function loadInbox(live = false) {
   if (window.IDEARIO_PREVIEW || !workspaceSession?.user?.email || workspaceSession.role !== 'team') return
   try {
@@ -5554,7 +5602,12 @@ async function loadInbox(live = false) {
     const fresh = live ? result.items.filter(item => !item.read && !before.items.some(old => old.id === item.id)) : []
     if (fresh.length) {
       const first = fresh[0]
-      notify(fresh.length === 1 ? `${first.title}: ${first.body}` : `Tienes ${fresh.length} avisos nuevos.`,'info',{ action:{ label:'Ver',run:showInbox } })
+      const single = fresh.length === 1
+      notify(single ? first.title : `Tienes ${fresh.length} avisos nuevos`,'info',{
+        ...(single ? inboxDetails(first) : { category:'Equipo de Ideario',body:first.title }),
+        key:'inbox-' + first.id,at:first.at,status:single ? 'Nuevo aviso' : 'Nuevos avisos',
+        action:{ label:'Ver avisos',run:showInbox }
+      })
     }
     if (before.unread !== result.unread || fresh.length) {
       if (modal.open && modal.querySelector('.inbox')) renderInboxList()
@@ -5562,27 +5615,25 @@ async function loadInbox(live = false) {
     }
   } catch {}
 }
-function inboxAge(at) {
-  const minutes = Math.round((Date.now() - at) / 60000)
-  if (minutes < 1) return 'Ahora'
-  if (minutes < 60) return `Hace ${minutes} min`
-  const hours = Math.round(minutes / 60)
-  if (hours < 24) return `Hace ${hours} h`
-  return inboxTime.format(new Date(at))
+function inboxCard(item) {
+  const id = esc(item.id)
+  const open = item.tag?.startsWith('comment-') ? 'Ver mención' : item.tag?.startsWith('task-') ? 'Ver tarea' :
+    item.url === '/#calendar' ? 'Calendario' : item.url === '/#brands' ? 'Ver marcas' : 'Abrir'
+  return noticeCard({
+    ...inboxDetails(item),time:noticeTime(item.at),status:item.read ? 'Leído' : 'Sin leer',tone:item.read ? 'read' : 'info',
+    actions:`<button type="button" data-inbox-open="${id}">${menuIcon('external')}${open}</button>
+      ${item.read ? '' : `<button type="button" data-inbox-read="${id}">${menuIcon('check')}Ya lo leí</button>`}`
+  })
 }
 function renderInboxList() {
   const root = modal.querySelector('.inbox')
   if (!root) return
   const items = inbox.items
+  const scroll = root.querySelector('ol')?.scrollTop || 0
   root.innerHTML = `<div class="inbox-head"><p>${inbox.unread ? `<strong>${inbox.unread}</strong> ${inbox.unread === 1 ? 'aviso sin leer' : 'avisos sin leer'}` : 'Estás al día'}</p>
       ${inbox.unread ? '<button class="btn" type="button" data-inbox-all>Marcar todo como leído</button>' : ''}</div>
-    <ol>${items.length ? items.map(item => `<li class="${item.read ? '' : 'unread'}">
-      <button type="button" data-inbox-open="${esc(item.id)}">
-        <span class="inbox-dot" aria-hidden="true"></span>
-        <span class="inbox-text"><strong>${esc(item.title)}</strong>${item.body ? `<span>${esc(item.body)}</span>` : ''}
-        <time datetime="${new Date(item.at).toISOString()}">${esc(inboxAge(item.at))}</time></span>
-        ${menuIcon('right')}
-      </button></li>`).join('') : `<li class="inbox-empty">${menuIcon('bell')}<p>Aquí verás los avisos del equipo: menciones, tareas completadas, cambios en tus tareas, fechas importantes y actividad de clientes.</p></li>`}</ol>`
+    <ol>${items.length ? items.map(item => `<li>${inboxCard(item)}</li>`).join('') : `<li class="inbox-empty">${menuIcon('bell')}<p>Aquí verás los avisos del equipo: menciones, tareas completadas, cambios en tus tareas, fechas importantes y actividad de clientes.</p></li>`}</ol>`
+  root.querySelector('ol').scrollTop = scroll
 }
 function showInbox() {
   openDialog('Avisos','<div class="inbox"></div>','bell')
@@ -5590,15 +5641,22 @@ function showInbox() {
   modal.querySelector('.inbox').addEventListener('click',async event => {
     const all = event.target.closest('[data-inbox-all]')
     const open = event.target.closest('[data-inbox-open]')
-    if (all) {
-      inbox = await accessRequest('/api/inbox','POST',{ all:true }).catch(() => inbox)
-      renderInboxList()
-      render()
+    const read = event.target.closest('[data-inbox-read]')
+    if (all || read) {
+      try {
+        inbox = await accessRequest('/api/inbox','POST',all ? { all:true } : { ids:[read.dataset.inboxRead] })
+        renderInboxList()
+        render()
+      } catch { notify('No se pudo marcar el aviso como leído.','error') }
     } else if (open) {
       const item = inbox.items.find(entry => entry.id === open.dataset.inboxOpen)
-      if (item && !item.read) accessRequest('/api/inbox','POST',{ ids:[item.id] }).then(result => { inbox = result; render() }).catch(() => {})
+      if (!item) return
+      if (!item.read) accessRequest('/api/inbox','POST',{ ids:[item.id] }).then(result => { inbox = result; render() }).catch(() => {})
+      const match = /^(task|comment)-(.+)$/.exec(item.tag || '')
+      const task = match && nameBy(state.tasks,match[2])
+      if (task) return match[1] === 'comment' ? showTaskComments(task) : editTask(task)
       modal.close()
-      const hash = new URL(item?.url || '/',location.origin).hash.slice(1)
+      const hash = new URL(item.url || '/',location.origin).hash.slice(1)
       if (hash && hash !== route) go(hash)
     }
   })
@@ -5612,7 +5670,10 @@ async function loadClientActivity(live = false) {
     const result = await accessRequest('/api/client-activity')
     clientActivity = { enabled:true,...result }
     const newest = result.activity[0]
-    if (live && newest && newest.id !== latest && !newest.reviewed) notify(`${newest.brandName}: ${activitySummary(newest)}`,'info')
+    // El equipo con bandeja ya recibe esta misma novedad por el evento inbox.
+    if (live && !myPerson() && newest && newest.id !== latest && !newest.reviewed) {
+      notify(newest.brandName,'info',{ category:'Clientes',body:activitySummary(newest),status:'Por revisar',action:{ label:'Ver actividad',run:showClientActivity } })
+    }
     if (before !== result.pending || live) {
       if (modal.open && modal.querySelector('.client-activity')) renderClientActivityList()
       if (!inlineEdit && !modal.open && !dragging) render()
@@ -5628,15 +5689,14 @@ function renderClientActivityList() {
   const items = clientActivity.activity
   list.innerHTML = `<div class="client-activity-head"><p>${clientActivity.pending ? `<strong>${clientActivity.pending}</strong> por revisar` : 'Todo revisado'}</p>
       ${clientActivity.pending ? '<button class="btn" type="button" data-review-all>Marcar todo como revisado</button>' : ''}</div>
-    <ol>${items.length ? items.map(entry => `<li class="${entry.reviewed ? '' : 'unreviewed'}">
-      <div class="client-activity-meta"><strong>${esc(entry.brandName)}</strong> · ${esc(monthPattern.test(entry.month) ? monthLabel(entry.month) : '')} · <time datetime="${esc(entry.at)}">${esc(activityTime.format(new Date(entry.at)))}</time></div>
-      <p><b>${esc(entry.author)}</b> · ${entry.type === 'comment' ? esc(entry.kindLabel) : 'Cambió <b>' + esc(entry.fieldLabel) + '</b>'} en <b>${esc(entry.taskTitle)}</b></p>
-      <blockquote>${esc(entry.value.slice(0,400))}</blockquote>
-      <div class="client-activity-actions">
-        <button class="btn" type="button" data-activity-open="${esc(entry.task)}">Responder</button>
-        <button class="btn" type="button" data-activity-go="${esc(JSON.stringify([entry.brand,entry.month]))}">Ver cronograma</button>
-        ${entry.reviewed ? '' : `<button class="btn" type="button" data-activity-review="${esc(entry.id)}">Revisado</button>`}
-      </div></li>`).join('') : '<li class="client-activity-empty">Cuando un cliente comente o edite su cronograma compartido, lo verás aquí.</li>'}</ol>`
+    <ol>${items.length ? items.map(entry => `<li>${noticeCard({
+      category:entry.brandName + (monthPattern.test(entry.month) ? ' · ' + monthLabel(entry.month) : ''),
+      time:noticeTime(entry.at),title:activitySummary(entry),body:entry.value.slice(0,400),
+      status:entry.reviewed ? 'Revisado' : 'Por revisar',tone:entry.reviewed ? 'read' : 'info',
+      actions:`<button type="button" data-activity-open="${esc(entry.task)}">${menuIcon('chat')}Responder</button>
+        <button type="button" data-activity-go="${esc(JSON.stringify([entry.brand,entry.month]))}">${menuIcon('calendar')}Ver cronograma</button>
+        ${entry.reviewed ? '' : `<button type="button" data-activity-review="${esc(entry.id)}">${menuIcon('check')}Revisado</button>`}`
+    })}</li>`).join('') : '<li class="client-activity-empty">Cuando un cliente comente o edite su cronograma compartido, lo verás aquí.</li>'}</ol>`
 }
 // Estado de la conexión (administración): muestra en un solo lugar si todo el equipo está conectado.
 async function showConnectionStatus() {

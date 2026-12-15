@@ -111,12 +111,12 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
   const inboxFile = 'notification-inbox'
   let inbox = readJson(inboxFile,{})
   if (!inbox || typeof inbox !== 'object' || Array.isArray(inbox)) inbox = {}
-  function remember(emails,payload) {
+  function remember(emails,payload,actorId) {
     const at = Date.now()
     for (const email of emails) {
       const items = Array.isArray(inbox[email]) ? inbox[email] : []
       items.unshift({ id:at.toString(36) + Math.random().toString(36).slice(2,8),title:String(payload.title || 'Ideario App').slice(0,200),
-        body:String(payload.body || '').slice(0,600),url:String(payload.url || '/'),at,read:false })
+        body:String(payload.body || '').slice(0,600),url:String(payload.url || '/'),tag:payload.tag,actorId,at,read:false })
       inbox[email] = items.slice(0,60)
     }
     writeJson(inboxFile,inbox)
@@ -129,10 +129,10 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
 
   const personByEmail = (state,email) => email ? state.people.find(person => plain(person.email) === plain(email)) : undefined
 
-  async function sendTo(emails,payload,report) {
+  async function sendTo(emails,{ actorId,...payload },report) {
     const targets = new Set([...emails].map(plain).filter(Boolean))
     if (!targets.size) return 0
-    if (!report) remember(targets,payload)
+    if (!report) remember(targets,payload,actorId)
     const message = JSON.stringify(payload)
     let sent = 0
     const gone = new Set()
@@ -237,7 +237,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
       const payload = entries.length === 1
         ? { title:entries[0].task.title || 'Tarea',body:entries[0].lines.join(' · '),url:'/#brands',tag:'task-' + entries[0].task.id }
         : { title:`${entries.length} tareas con novedades`,body:list(entries.map(entry => entry.task.title || 'Tarea')),url:'/#brands',tag:'tasks' }
-      notifyPeople(next,[person],payload).catch(() => {})
+      notifyPeople(next,[person],{ ...payload,actorId:actor?.id }).catch(() => {})
     }
   }
 
@@ -249,7 +249,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
     notifyPeople(state,mentioned,{
       title:`${comment.author} te mencionó`,
       body:`${task.title || 'Tarea'}: ${comment.text.slice(0,140)}`,
-      url:'/#brands',tag:'comment-' + task.id
+      url:'/#brands',tag:'comment-' + task.id,actorId:authorPerson?.id
     }).catch(() => {})
   }
 
