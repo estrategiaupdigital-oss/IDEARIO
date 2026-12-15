@@ -564,19 +564,25 @@ function noticeTime(at,reminder = false) {
   return `<time datetime="${date.toISOString()}">${menuIcon('clock')}${esc(day + noticeClock.format(date))}</time>`
 }
 
-// El contenido viene de datos del equipo. Solo los controles y la hora se generan como HTML.
-function noticeCard({ category,title,body,person,time,status,tone = 'info',actions = '',compact = false }) {
+function noticeAvatar(person,icon = 'bell') {
   const photo = workspaceImage(person?.photo)
+  const picture = photo ? `<img draggable="false" loading="lazy" decoding="async" alt="" src="${esc(photo)}">`
+    : person?.name ? `<span>${esc(initials(person.name))}</span>` : menuIcon(icon)
+  return `<span class="notice-picture" aria-hidden="true">${picture}${person && icon === 'chat' ? menuIcon('chat') : ''}</span>`
+}
+
+function noticeCard({ category,title,body,person,details,time,status,tone = 'info',actions = '',compact = false }) {
+  const icon = tone === 'success' ? 'check' : ['warning','error'].includes(tone) ? 'alert' :
+    category === 'Mención' ? 'chat' : compact ? 'clock' : 'bell'
   return `<div class="notice-card notice-${tone}${compact ? ' notice-compact' : ''}">
-    <div class="notice-face">
+    ${noticeAvatar(person,icon)}
+    <div class="notice-text">
       <div class="notice-meta"><span>${esc(category)}</span>${time}</div>
-      <div class="notice-content">
-        <span class="notice-picture${photo ? '' : ' notice-bot'}" aria-hidden="true"><img draggable="false" loading="lazy" decoding="async" alt="" src="${esc(photo || '/assistant-robot.webp')}"></span>
-        <div class="notice-copy"><strong>${esc(title)}</strong>${body ? `<span>${esc(body)}</span>` : ''}</div>
-      </div>
+      <div class="notice-copy"><strong>${esc(title)}</strong>${body ? `<span>${esc(body)}</span>` : ''}</div>
+      ${details || ''}
       ${actions ? `<div class="notice-actions">${actions}</div>` : ''}
     </div>
-    <div class="notice-strip">${menuIcon(tone === 'read' || tone === 'success' ? 'check' : ['warning','error'].includes(tone) ? 'alert' : 'bolt')}${esc(status)}</div>
+    <span class="notice-status" title="${esc(status)}">${esc(status)}</span>
   </div>`
 }
 const toastTimers = new Map()
@@ -638,11 +644,11 @@ function notify(message, type = toastType(String(message)), options = {}) {
   const actions = options.action ? `<button class="toast-action" type="button">${menuIcon('external')}${esc(options.action.label)}</button>
     <button class="toast-close" type="button">${menuIcon('close')}Cerrar</button>` : ''
   item.innerHTML = noticeCard({
-    category:options.category || 'Ideario App',title:message,body:options.body,person:options.person,
+    category:options.category || 'Ideario App',title:message,body:options.body,person:options.person,details:options.details,
     time:noticeTime(options.at ?? Date.now()),status:options.status || noticeStatus[type],tone:type,actions
   })
   if (!options.action) {
-    item.querySelector('.notice-meta').insertAdjacentHTML('beforeend',`<button class="toast-close" type="button" aria-label="Cerrar aviso">${menuIcon('close')}</button>`)
+    item.querySelector('.notice-card').insertAdjacentHTML('beforeend',`<button class="toast-close" type="button" aria-label="Cerrar aviso">${menuIcon('close')}</button>`)
   } else {
     item.querySelector('.toast-action').addEventListener('click',() => { dismissToast(item); options.action.run() })
   }
@@ -897,10 +903,11 @@ function animateNavigation(from, to, source) {
   const height = innerHeight
   const width = innerWidth
   const visible = []
-  let budget = 28
+  const limit = compact ? 4 : 8
+  let budget = compact ? 14 : 28
   function collect(parent) {
     for (const element of parent.children) {
-      if (--budget < 0) break
+      if (--budget < 0 || (compact && visible.length >= limit + 1)) break
       if (element.matches(motionGroups)) {
         collect(element)
         continue
@@ -914,7 +921,7 @@ function animateNavigation(from, to, source) {
   collect(content)
   // En móvil el orden visual de las tarjetas puede cambiar con CSS Grid.
   visible.sort((a,b) => a.box.top - b.box.top || a.box.left - b.box.left)
-  visible.slice(0,compact ? 5 : 8).forEach(({ element,box },i) => {
+  visible.slice(0,limit).forEach(({ element,box },i) => {
     // Evitar que la entrada cree una barra de desplazamiento horizontal.
     const boundedX = x => Math.max(-box.left,Math.min(x,width - box.right))
     if (source && element.matches('.brand-cover')) {
@@ -941,6 +948,7 @@ function go(next, { showSidebar = false, month, person = '', source } = {}) {
   const brand = currentBrand()
   if (brand) expandedBrandMenus.set(brand.key,true)
   mobileMenu = showSidebar
+  if (navigated) brandToolsOpen = false
   projectFilter = ''
   personFilter = person
   brandSearch = ''
@@ -965,6 +973,7 @@ const initials = name => name.trim().split(/\s+/).slice(0, 2).map(word => word[0
 const avatar = (person, small = false) => person
   ? `<span class="avatar ${esc(person.color)} ${small ? 'small' : ''} ${workspaceImage(person.photo) ? 'has-photo' : ''}" title="${esc(person.name)}">${workspaceImage(person.photo) ? `<img decoding="async" src="${esc(workspaceImage(person.photo))}" alt="">` : esc(initials(person.name))}</span>` : ''
 const iconShapes = {
+  readAll:'<path d="m1 12 5 5L17 6M9 13l4 4L23 7"/>',
   bolt:'<path d="M13.5 2 4 14h6.5L10 22l10-13h-7z"/>',
   house:'<path d="m3 11 9-8 9 8M5.5 9v10a1 1 0 0 0 1 1H10v-5h4v5h3.5a1 1 0 0 0 1-1V9"/>',
   home:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
@@ -997,8 +1006,8 @@ const iconShapes = {
   bell:'<path d="M9.5 20a2.5 2.5 0 0 0 5 0m-9-3h13l-1.5-2.5V10a5 5 0 0 0-10 0v4.5z"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   progress:'<path d="M12 3a9 9 0 1 0 9 9h-9Z"/><path d="M16 3.9a9 9 0 0 1 4.1 4.1"/>',
+  filters:'<path d="M3 6h6m4 0h8M3 18h10m4 0h4M3 12h2m4 0h12"/><circle cx="11" cy="6" r="2"/><circle cx="7" cy="12" r="2"/><circle cx="15" cy="18" r="2"/>',
   review:'<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/>',
-  flag:'<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
   check:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="m8 12 2.5 2.5L16 9"/>',
   alert:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v5m0 3h.1"/>',
   chevron:'<path d="m10 6 6 6-6 6"/>',
@@ -1662,8 +1671,8 @@ function renderWorkspace() {
         ${idearioLogo}
         ${topTabs()}
         <div class="top-actions">
-          ${workspaceSession?.user?.email && !window.IDEARIO_PREVIEW ? `<button class="btn inbox-button" type="button" data-action="inbox" aria-label="Avisos${inbox.unread ? ': ' + inbox.unread + ' sin leer' : ''}" title="Avisos">
-            ${menuIcon('bell')}<span class="top-action-label">Avisos</span>${inbox.unread ? `<span class="client-activity-badge inbox-badge">${inbox.unread > 99 ? '99+' : inbox.unread}</span>` : ''}
+          ${workspaceSession?.user?.email && !window.IDEARIO_PREVIEW ? `<button class="btn inbox-button" type="button" data-action="inbox" aria-label="${inboxLabel()}" title="Avisos">
+            ${menuIcon('bell')}<span class="top-action-label">Avisos</span>${inboxBadge()}
           </button>` : ''}
           ${clientActivity.enabled ? `<button class="btn client-activity-button" type="button" data-action="client-activity" aria-label="Actividad de clientes${clientActivity.pending ? ': ' + clientActivity.pending + ' por revisar' : ''}" title="Actividad de clientes">
             ${menuIcon('chat')}<span class="top-action-label">Clientes</span>${clientActivity.pending ? `<span class="client-activity-badge">${clientActivity.pending > 99 ? '99+' : clientActivity.pending}</span>` : ''}
@@ -1685,6 +1694,7 @@ function renderWorkspace() {
       <div class="content ${route === 'calendar' ? 'calendar-content' : ''}" id="contenido" tabindex="-1">${route === 'calendar' ? renderCalendar() : route === 'timeline' ? renderTimeline() : brand ? renderBrandTasks(brand) : page ? renderPage(page) : route === 'projects' ? renderProjects() : route === 'people' ? renderPeople() : route === 'home' ? renderSummary(openBrands) : route === 'brands' || route.startsWith('brands/') ? renderBrands() : '<h1>Página no disponible</h1>'}</div>
     </main>
     <div id="brand-options" class="brand-options" popover></div>`
+  syncAssistantPosition()
   syncSidebar()
   if (sidebarScroll) app.querySelector('.sidebar-body').scrollTop = sidebarScroll
   const newTimelineBoard = app.querySelector('.timeline-board-scroll')
@@ -2128,7 +2138,7 @@ function renderSummary(openBrands) {
       <section class="fx-card fx-open">
         <div class="fx-head"><h2>Tareas abiertas</h2><button class="fx-go" type="button" data-action="summary-filter" data-id="all" aria-label="Ver todas las tareas" title="Ver todas las tareas">${menuIcon('chevron')}</button></div>
         <strong class="fx-big">${openTasks.length}<small> de ${total}</small></strong>
-        <p class="fx-sub">${matching.late.length} vencidas · ${unassigned} sin responsable</p>
+        <p class="fx-sub"><span>${matching.late.length} ${matching.late.length === 1 ? 'vencida' : 'vencidas'}</span> <span>${unassigned} sin responsable</span></p>
       </section>
       <section class="fx-card fx-next">
         <div class="fx-next-main">
@@ -2569,7 +2579,7 @@ function renderBrandOverview(key, name, today) {
     <div class="bmc-progress" aria-hidden="true"><i style="--p:${percent}%"></i></div>
     <div class="bmc-next"><span>Próxima entrega</span>${upcoming ? `<button class="text-btn" data-action="edit-task" data-id="${esc(upcoming.id)}">${esc(upcoming.title)}</button><time datetime="${esc(upcoming.due)}">${upcoming.due === today ? 'Hoy' : dateLabel(upcoming.due)}</time>` : '<strong>Sin entregas programadas</strong>'}</div>`
     : '<p class="bmc-empty">El avance aparecerá cuando haya tareas en este tablero.</p>'}
-    <button class="btn brand-overview-open" data-action="open-brand" data-id="${esc(brandRoute(key))}"><span>Abrir tablero</span><span class="round-go" aria-hidden="true">↗</span><span class="sr-only"> de ${esc(name)}</span></button>
+    <button class="btn brand-overview-open" data-action="open-brand" data-id="${esc(brandRoute(key))}"><span>Abrir tablero</span><span class="round-go" aria-hidden="true">${menuIcon('chevron')}</span><span class="sr-only"> de ${esc(name)}</span></button>
   </article>`
 }
 
@@ -2864,6 +2874,7 @@ async function removeBrandCover() {
 let brandSearch = ''
 let brandStatusFilter = ''
 let brandSort = 'original'
+let brandToolsOpen = false
 const collapsedMonths = new Set()
 const brandColumns = [
   ['rowNumber','N.º'],
@@ -2908,7 +2919,7 @@ function renderBrandTaskGroups(tasks,brand,month) {
       <div class="table-wrap task-list-table brand-table" tabindex="0" role="region" aria-label="Tabla de tareas por marca: ${esc(label)}">
         <table role="table">
           <thead role="rowgroup"><tr role="row">${brandColumns.map(([field,label]) => `<th role="columnheader" scope="col" data-task-field="${field}">${label}</th>`).join('')}</tr></thead>
-          <tbody role="rowgroup">${groupTasks.map(renderBrandTaskRow).join('')}</tbody>
+          <tbody role="rowgroup">${deferRows(groupTasks,renderBrandTaskRow,!open)}</tbody>
         </table>
       </div>
     </details>`
@@ -2973,6 +2984,7 @@ function renderBrandTasks(brand) {
   const brandTasks = tasksForBrand(state,brand.key)
   const monthlyTasks = tasksInBrandMonth(brandTasks,month)
   const tasks = filteredBrandTasks(monthlyTasks)
+  const filterCount = [personFilter,projectFilter,brandStatusFilter,brandSort !== 'original'].filter(Boolean).length
   const coverDone = monthlyTasks.filter(task => task.status === 'done').length
   const coverLate = monthlyTasks.filter(task => isOverdue(task,localDay())).length
   const coverPercent = monthlyTasks.length ? Math.round(coverDone / monthlyTasks.length * 100) : 0
@@ -3021,12 +3033,17 @@ function renderBrandTasks(brand) {
         </div>
         <div class="filters brand-task-filters">
           ${renderBrandFilter('brandMonth','Mes del tablero',monthOptions(brandTasks,month,brand.key),month)}
+          <button type="button" class="brand-tools-toggle" aria-controls="brand-tools brand-actions" aria-expanded="${brandToolsOpen}">
+            ${menuIcon('filters')}Filtros y más${filterCount ? ' (' + filterCount + ')' : ''}
+          </button>
+          <div id="brand-tools">
           ${renderBrandFilter('personFilter','Filtrar por responsable',entities(state.people,'Responsables'),personFilter)}
           ${renderBrandFilter('projectFilter','Filtrar por proyecto',entities(projects,'Proyectos'),projectFilter)}
           ${renderBrandFilter('brandStatus','Filtrar por estado',[['','Estados'],...statuses],brandStatusFilter)}
           ${renderBrandFilter('brandSort','Ordenar tareas',[['original','Ordenar'],['due','Por entrega'],['publishOn','Por publicación'],['title','Por nombre']],brandSort)}
+          </div>
         </div>
-        <div class="brand-toolbar-actions">
+        <div class="brand-toolbar-actions" id="brand-actions">
           <button class="btn" data-action="duplicate-month" ${monthPattern.test(month) && monthlyTasks.length ? '' : 'disabled'}>Duplicar mes</button>
           <button class="btn" data-action="edit-formats">Editar formatos</button>
           <button class="btn" data-action="edit-task-colors">Colores de etiquetas</button>
@@ -3385,10 +3402,10 @@ function deferRows(rows, renderRow, lazy) {
 }
 // Una cola por vista. Las tablas cerradas esperan a que se abran.
 // El tiempo real de cada lote determina cuántas filas preparar en el siguiente.
-function flushDeferredRows() {
+function flushDeferredRows(root = app) {
   const queue = []
   let scheduled = false
-  let batch = liteDevice ? 4 : 10
+  let batch = liteDevice || mobileLayout.matches ? 4 : 10
   function schedule() {
     if (scheduled || !queue.length) return
     scheduled = true
@@ -3405,7 +3422,7 @@ function flushDeferredRows() {
     } else {
       const start = performance.now()
       const end = Math.min(rows.length,offset + batch)
-      marker.insertAdjacentHTML('beforebegin',rows.slice(offset,end).map(renderRow).join(''))
+      marker.insertAdjacentHTML('beforebegin',rows.slice(offset,end).map((row,index) => renderRow(row,offset + index)).join(''))
       const elapsed = performance.now() - start
       if (elapsed > 5) batch = Math.max(1,Math.floor(batch / 2))
       else if (elapsed < 3) batch = Math.min(20,batch + 2)
@@ -3423,13 +3440,13 @@ function flushDeferredRows() {
       schedule()
     })
   }
-  for (const marker of app.querySelectorAll('tr[data-defer-rows]')) {
+  for (const marker of root.querySelectorAll('tr[data-defer-rows]')) {
     const id = Number(marker.dataset.deferRows)
     const job = deferredRows.get(id)
     deferredRows.delete(id)
     if (!job) { marker.remove(); continue }
     job.marker = marker
-    job.details = marker.closest('.brand-week')
+    job.details = marker.closest('.brand-week,.brand-month-group')
     if (job.details && !job.details.open) waitForOpen(job)
     else queue.push(job)
   }
@@ -4643,6 +4660,12 @@ document.addEventListener('toggle', event => {
 document.addEventListener('click', event => {
   const picked = event.target.closest(':is(.account-menu,.tab-menu) [data-action]')
   if (picked) picked.closest('[popover]')?.hidePopover?.()
+  const toolsToggle = event.target.closest('.brand-tools-toggle')
+  if (toolsToggle) {
+    brandToolsOpen = !brandToolsOpen
+    toolsToggle.setAttribute('aria-expanded',String(brandToolsOpen))
+    return
+  }
   const filter = event.target.closest('[data-brand-filter]')
   if (filter) {
     toggleBrandFilter(filter)
@@ -4739,7 +4762,9 @@ app.addEventListener('input', event => {
   const month = brandMonth()
   const tasks = filteredBrandTasks(tasksInBrandMonth(tasksForBrand(state,brand.key),month))
   app.querySelector('.brand-board-count').textContent = brandTaskCount(tasks)
-  app.querySelector('.brand-task-groups').innerHTML = renderBrandTaskGroups(tasks,brand,month)
+  const groups = app.querySelector('.brand-task-groups')
+  groups.innerHTML = renderBrandTaskGroups(tasks,brand,month)
+  flushDeferredRows(groups)
 })
 app.addEventListener('change', async event => {
   const input = event.target
@@ -4829,6 +4854,14 @@ function assistantDotLink() {
 
 const assistantPanel = document.querySelector('#assistant-panel')
 const assistantBubble = document.querySelector('#assistant-bubble')
+// En el teléfono el robot comparte la cabecera y deja libres los controles de las tareas.
+function syncAssistantPosition() {
+  const top = app.querySelector('.top-actions')
+  if (!top) return
+  const host = mobileLayout.matches && !desktopView && route !== 'home' ? top : assistantPanel.parentElement
+  if (assistantBubble.parentElement !== host) host.append(assistantBubble)
+}
+mobileLayout.addEventListener('change',syncAssistantPosition)
 const assistantChat = document.querySelector('#assistant-chat')
 const assistantAlerts = document.querySelector('#assistant-alerts')
 const assistantMessages = document.querySelector('#assistant-messages')
@@ -4986,9 +5019,11 @@ function aimAssistant() {
 }
 const queueAim = () => { if (!reducedMotion.matches && !assistantGazeFrame) assistantGazeFrame = requestAnimationFrame(aimAssistant) }
 document.addEventListener('pointermove',event => {
+  const petting = event.target.closest?.('.robot-touch')
+  if (event.pointerType === 'touch' && !petting) return
   assistantGaze = { ...assistantGaze,mode:'pointer',x:event.clientX,y:event.clientY,at:Date.now() }
   // Caricia: mover el puntero o el dedo sobre el personaje de Inicio lo pone feliz.
-  if (!assistantBusy && event.target.closest?.('.robot-touch') && assistantMotion !== 'love') {
+  if (!assistantBusy && petting && assistantMotion !== 'love') {
     const now = Date.now()
     if (now - assistantPet.since > 1500) assistantPet = { distance:0,since:now }
     assistantPet.distance += Math.min(60,Math.hypot(event.movementX || 0,event.movementY || 0))
@@ -5026,7 +5061,7 @@ document.addEventListener('scroll',event => {
   queueAim()
 },{ passive:true,capture:true })
 setInterval(() => {
-  if (document.hidden) return
+  if (document.hidden || reducedMotion.matches || !document.querySelector('.assistant-figure:not([data-offscreen])')) return
   if (Date.now() - assistantGaze.at > 3500) {
     // Sin actividad: mira hacia un punto al azar, a veces al frente.
     const front = Math.random() < .35
@@ -5081,7 +5116,7 @@ function renderAssistantHome({ date,today,total,percent = 0 }) {
     <div class="fx-head"><h2 id="dashboard-title">Avance del equipo</h2><time class="dashboard-date" datetime="${today}">${esc(date)}</time></div>
     <strong class="fx-big">${percent}%</strong>
     <div class="assistant-home-body">
-      <p>${alerts.overdue.length} vencidas · ${alerts.today.length} ${alerts.today.length === 1 ? 'entrega' : 'entregas'} hoy · ${alerts.ready.length} recordatorios activos</p>
+      <p><span>${alerts.overdue.length} ${alerts.overdue.length === 1 ? 'vencida' : 'vencidas'}</span> <span>${alerts.today.length} ${alerts.today.length === 1 ? 'entrega' : 'entregas'} hoy</span> <span>${alerts.ready.length} ${alerts.ready.length === 1 ? 'recordatorio' : 'recordatorios'}</span></p>
     </div>
     <div class="assistant-home-art">
       ${assistantFigure()}
@@ -5143,7 +5178,7 @@ function renderHomeBrandUsage(today) {
 function assistantTaskRows(tasks, empty) {
   return tasks.length ? `<ul class="assistant-list">${tasks.map(task => `<li>
     <button type="button" class="assistant-task" data-action="edit-task" data-id="${esc(task.id)}">
-      <span class="notice-picture notice-bot"><img loading="lazy" alt="" src="/assistant-robot.webp"></span>
+      ${noticeAvatar(null,'calendar')}
       <span class="notice-copy"><strong>${esc(task.title)}</strong><span>${dateLabel(task.due)} · ${esc(assigneeNames(task))}</span></span>
       ${menuIcon('chevron')}
     </button></li>`).join('')}</ul>` : `<p class="assistant-empty">${empty}</p>`
@@ -5181,7 +5216,7 @@ function renderAssistantShell(announce = false) {
   if (!state) return
   const snapshot = assistantSnapshot()
   const count = snapshot.overdue.length + snapshot.today.length + snapshot.ready.length
-  const badge = document.querySelector('#assistant-badge')
+  const badge = assistantBubble.querySelector('#assistant-badge')
   badge.textContent = count > 99 ? '99+' : String(count)
   badge.hidden = count === 0
   assistantBubble.hidden = route === 'home'
@@ -5648,39 +5683,25 @@ function shareMonthButton(brand,month) {
 }
 // Avisos dentro de la app: lo mismo que llega al celular o al PC, guardado para cada persona.
 let inbox = { items:[],unread:0 }
-function inboxDetails(item) {
+const inboxFilters = { all:'Todas',mentions:'Menciones',tasks:'Tareas',clients:'Clientes' }
+const noticeWeekday = new Intl.DateTimeFormat('es-CO',{ weekday:'long' })
+const relativeTime = new Intl.RelativeTimeFormat('es',{ numeric:'always' })
+function inboxAge(at,now) {
+  const mins = Math.floor((now - at) / 60000)
+  if (mins < 1) return 'Ahora'
+  if (mins < 60) return relativeTime.format(-mins,'minute')
+  if (mins < 1440) return relativeTime.format(-Math.floor(mins / 60),'hour')
+  if (mins < 43200) return relativeTime.format(-Math.floor(mins / 1440),'day')
+  if (mins < 525600) return relativeTime.format(-Math.floor(mins / 43200),'month')
+  return relativeTime.format(-Math.floor(mins / 525600),'year')
+}
+
+function inboxGroup(item) {
   const tag = item.tag || ''
-  const category = tag.startsWith('comment-') ? 'Mención' : tag.startsWith('client-') ? 'Actividad de clientes' :
-    tag === 'weekly' ? 'Resumen semanal' : item.url === '/#calendar' ? 'Calendario' :
-    tag.startsWith('task') ? 'Tareas' : 'Equipo de Ideario'
-  return { category,person:item.actorId && nameBy(state.people,item.actorId),title:item.title,body:item.body }
-}
-async function loadInbox(live = false) {
-  if (window.IDEARIO_PREVIEW || !workspaceSession?.user?.email || workspaceSession.role !== 'team') return
-  try {
-    const before = inbox
-    const result = await accessRequest('/api/inbox')
-    inbox = result
-    const fresh = live ? result.items.filter(item => !item.read && !before.items.some(old => old.id === item.id)) : []
-    if (fresh.length) {
-      showInboxPop(fresh[0],fresh.length - 1)
-    }
-    if (before.unread !== result.unread || fresh.length) {
-      if (modal.open && modal.querySelector('.inbox')) renderInboxList()
-      else if (!inlineEdit && !modal.open && !dragging) render()
-    }
-  } catch {}
-}
-// Tarjeta de aviso: tipo, prioridad y marca arriba; la tarea; el motivo (↳); y abajo responsables, fecha y estado.
-const inboxStages = { todo:0,doing:50,review:75,done:100 }
-const inboxTime = new Intl.DateTimeFormat('es',{ day:'numeric',month:'short',hour:'numeric',minute:'2-digit' })
-function inboxAge(at) {
-  const minutes = Math.round((Date.now() - at) / 60000)
-  if (minutes < 1) return 'Ahora'
-  if (minutes < 60) return `Hace ${minutes} min`
-  const hours = Math.round(minutes / 60)
-  if (hours < 24) return `Hace ${hours} h`
-  return inboxTime.format(new Date(at))
+  if (tag.startsWith('client-')) return 'clients'
+  if (tag.startsWith('comment-') || /te mencionó/i.test(item.title) || (tag.startsWith('task-') && /te mencionó/i.test(item.body))) return 'mentions'
+  if (tag.startsWith('task') || tag === 'overdue' || item.url === '/#brands') return 'tasks'
+  return 'other'
 }
 const inboxDayFormat = new Intl.DateTimeFormat('es',{ day:'numeric',month:'short',timeZone:'UTC' })
 function inboxDay(day) {
@@ -5691,97 +5712,153 @@ function inboxDay(day) {
   if (day === calendarShift(today,-1)) return 'Ayer'
   return inboxDayFormat.format(new Date(day + 'T12:00:00Z'))
 }
-function inboxCard(item, tag = 'li') {
-  const card = item.card || {}
-  const task = card.task ? nameBy(state?.tasks || [],card.task) : null
-  const priority = task?.priority || card.priority || ''
-  const brand = (task ? nameBy(state.projects,task.project)?.brand : '') || card.brand || ''
-  const people = task ? assignees(task) : []
-  const actor = !people.length && !card.people?.length && item.actorId ? nameBy(state?.people || [],item.actorId) : null
-  if (actor) people.push(actor)
-  const names = people.length ? [] : (card.people || [])
-  const due = task?.due || card.due || ''
-  const stage = task?.status || card.stage || ''
-  const status = task ? (nameBy(statusOptions(state),task.statusOption || task.status)?.name || statusLabel(task.status)) : card.status
-  const title = task?.title || item.title
-  const sub = card.sub || item.body
-  const kind = card.kind || inboxDetails(item).category
-  const priorityClass = { alta:'high',media:'mid',baja:'low' }[String(priority).toLowerCase()] || 'mid'
-  const chips = `<span class="ic-chip ic-kind">${menuIcon('check')}${esc(kind)}</span>
-    ${priority ? `<span class="ic-chip ic-priority ic-${priorityClass}">${menuIcon('flag')}${esc(priority)}</span>` : ''}
-    ${brand ? `<span class="ic-chip ic-brand">${menuIcon('brands')}<span>${esc(brand)}</span></span>` : ''}`
-  const avatars = people.length
-    ? `<span class="ic-people stack" aria-label="${esc(people.map(person => person.name).join(', '))}">${people.slice(0,3).map(person => avatar(person,true)).join('')}</span>`
-    : names.length ? `<span class="ic-people stack" aria-label="${esc(names.join(', '))}">${names.slice(0,3).map(name => `<span class="avatar small lavender" title="${esc(name)}">${esc(initials(name))}</span>`).join('')}</span>` : '<span></span>'
-  const day = inboxDay(due)
-  const foot = (people.length || names.length || day || status) ? `<span class="ic-foot">
-      ${avatars}
-      <span class="ic-meta">
-        ${day ? `<span class="ic-due${task && isOverdue(task,localDay()) ? ' late' : ''}">${menuIcon('calendar')}${esc(day)}</span>` : ''}
-        ${status ? `<span class="ic-status"><span class="ic-ring" style="--p:${inboxStages[stage] ?? 0}" aria-hidden="true"></span>${esc(status)}</span>` : ''}
-      </span>
-    </span>` : ''
-  const body = `<span class="ic-top"><span class="ic-chips">${chips}</span><time datetime="${new Date(item.at).toISOString()}">${esc(inboxAge(item.at))}</time></span>
-    <strong class="ic-title">${esc(title)}</strong>
-    ${sub && sub !== title ? `<span class="ic-sub"><span aria-hidden="true">↳</span><span>${esc(sub)}</span></span>` : ''}
-    ${foot}`
-  return tag === 'li'
-    ? `<li class="inbox-card${item.read ? '' : ' unread'}"><button type="button" data-inbox-open="${esc(item.id)}">${body}</button>
-      ${item.read ? '' : `<button type="button" class="ic-read" data-inbox-read="${esc(item.id)}">${menuIcon('check')}Ya lo leí</button>`}</li>`
-    : body
+function inboxTaskDetails(card) {
+  if (!card) return ''
+  const task = card.task && nameBy(state.tasks,card.task)
+  const brand = (task && nameBy(state.projects,task.project)?.brand) || card.brand
+  const names = task ? assignees(task).map(person => person.name) : card.people
+  const status = task ? nameBy(statusOptions(state),task.statusOption || task.status)?.name || statusLabel(task.status) : card.status
+  const priority = task?.priority || card.priority
+  const day = inboxDay(task?.due || card.due)
+  const fields = [brand,priority && 'Prioridad ' + priority,day,status,names?.join(', ')].filter(Boolean)
+  return fields.length ? `<span class="inbox-details">${fields.map(esc).join(' · ')}</span>` : ''
 }
-function renderInboxList() {
+function syncInboxBadge() {
+  const button = app.querySelector('[data-action="inbox"]')
+  if (!button) return
+  button.setAttribute('aria-label',inboxLabel())
+  button.querySelector('.inbox-badge')?.remove()
+  button.insertAdjacentHTML('beforeend',inboxBadge())
+}
+function inboxLabel() {
+  return 'Avisos' + (inbox.unread ? ': ' + inbox.unread + ' sin leer' : '')
+}
+function inboxBadge() {
+  return inbox.unread ? `<span class="client-activity-badge inbox-badge">${inbox.unread > 99 ? '99+' : inbox.unread}</span>` : ''
+}
+function inboxDetails(item) {
+  const group = inboxGroup(item)
+  const category = group === 'mentions' ? 'Mención' : group === 'clients' ? 'Actividad de clientes' :
+    group === 'tasks' ? 'Tareas' : item.tag === 'weekly' ? 'Resumen semanal' : item.url === '/#calendar' ? 'Calendario' : 'Equipo de Ideario'
+  return { category:item.card?.kind || category,person:item.actorId && nameBy(state.people,item.actorId),title:item.title,body:item.body,details:inboxTaskDetails(item.card) }
+}
+async function loadInbox(live = false) {
+  if (window.IDEARIO_PREVIEW || !workspaceSession?.user?.email || workspaceSession.role !== 'team') return
+  try {
+    const before = inbox
+    const result = await accessRequest('/api/inbox')
+    inbox = result
+    const fresh = live ? result.items.filter(item => !item.read && !before.items.some(old => old.id === item.id)) : []
+    if (fresh.length && !(modal.open && modal.querySelector('.inbox'))) {
+      const first = fresh[0]
+      const single = fresh.length === 1
+      notify(single ? first.title : `Tienes ${fresh.length} avisos nuevos`,'info',{
+        ...(single ? inboxDetails(first) : { category:'Equipo de Ideario',body:first.title }),
+        key:'inbox-' + first.id,at:first.at,status:single ? 'Nuevo aviso' : 'Nuevos avisos',
+        action:{ label:'Ver avisos',run:showInbox }
+      })
+    }
+    if (before.unread !== result.unread || fresh.length) {
+      if (modal.open && modal.querySelector('.inbox')) renderInboxList()
+      syncInboxBadge()
+    }
+  } catch {}
+}
+function inboxRow(item,now) {
+  const id = esc(item.id)
+  const { person,title,body,details } = inboxDetails(item)
+  const group = inboxGroup(item)
+  const icon = group === 'mentions' || group === 'clients' ? 'chat' : group === 'tasks' ? 'page' : item.url === '/#calendar' ? 'calendar' : 'bell'
+  const date = new Date(item.at)
+  const day = now - date < 6 * 86400000 ? noticeWeekday.format(date) : noticeDate.format(date)
+  const mention = /^(.*?) (te mencionó.*)$/i.exec(title)
+  const heading = mention ? `<strong>${esc(mention[1])}</strong> ${esc(mention[2])}` : `<strong>${esc(title)}</strong>`
+  const comment = group === 'mentions' || group === 'clients'
+  const action = item.tag?.startsWith('task-') && /te puso como responsable/.test(body)
+  return `<li class="inbox-row">
+    <button type="button" class="inbox-entry" data-inbox-open="${id}">
+      ${noticeAvatar(person,icon)}
+      <span class="inbox-text">
+        <span class="inbox-title">${heading}</span>
+        ${body && !comment ? `<span class="inbox-body">${esc(body)}</span>` : ''}
+        <span class="inbox-time"><time datetime="${date.toISOString()}" title="${esc(date.toLocaleString('es-CO'))}">${esc(day)} · ${esc(noticeClock.format(date))}</time>
+          <span>${esc(inboxAge(item.at,now))}</span></span>
+        ${body && comment ? `<span class="inbox-quote">${esc(body)}</span>` : ''}
+        ${details}
+        ${action ? '<span class="inbox-cta">Ver tarea</span>' : ''}
+      </span>
+    </button>
+    ${item.read ? '' : `<button type="button" data-inbox-read="${id}" title="Marcar como leída" aria-label="Marcar como leída: ${esc(title)}">${menuIcon('check')}</button>`}
+  </li>`
+}
+
+function renderInboxList(reset = false) {
   const root = modal.querySelector('.inbox')
   if (!root) return
-  const items = inbox.items
-  const scroll = root.querySelector('ol')?.scrollTop || 0
-  root.innerHTML = `<div class="inbox-head"><p>${inbox.unread ? `<strong>${inbox.unread}</strong> ${inbox.unread === 1 ? 'aviso sin leer' : 'avisos sin leer'}` : 'Estás al día'}</p>
-      ${inbox.unread ? '<button class="btn" type="button" data-inbox-all>Marcar todo como leído</button>' : ''}</div>
-    <ol>${items.length ? items.map(item => inboxCard(item)).join('') : `<li class="inbox-empty">${menuIcon('bell')}<p>Aquí verás los avisos del equipo: menciones, tareas completadas, cambios en tus tareas, fechas importantes y actividad de clientes.</p></li>`}</ol>`
-  root.querySelector('ol').scrollTop = scroll
+  root.toggleAttribute('data-long',inbox.items.length > 4)
+  const filter = root.dataset.filter
+  const list = root.querySelector('ol')
+  const scroll = reset ? 0 : list.scrollTop
+  const groups = { all:inbox.items,mentions:[],tasks:[],clients:[] }
+  for (const item of inbox.items) groups[inboxGroup(item)]?.push(item)
+  const items = groups[filter]
+  for (const button of root.querySelectorAll('[data-inbox-filter]')) {
+    const key = button.dataset.inboxFilter
+    button.setAttribute('aria-pressed',String(key === filter))
+    button.querySelector('span').textContent = groups[key].length
+  }
+  modal.querySelector('[data-inbox-all]').disabled = !inbox.unread
+  const now = Date.now()
+  const empty = filter === 'all' ? 'Aquí aparecerán las notificaciones de tu equipo.' : 'No hay notificaciones en esta categoría.'
+  const focus = document.activeElement?.closest('.inbox-row')?.querySelector('[data-inbox-open]')?.dataset.inboxOpen
+  list.innerHTML = items.length ? items.map(item => inboxRow(item,now)).join('') : `<li class="inbox-empty">${menuIcon('bell')}<p>${empty}</p></li>`
+  list.scrollTop = scroll
+  if (focus) Array.from(list.querySelectorAll('[data-inbox-open]')).find(button => button.dataset.inboxOpen === focus)?.focus({ preventScroll:true })
 }
-// Al llegar un aviso con la app abierta, aparece la misma tarjeta flotando unos segundos.
-let inboxPopTimer
-function showInboxPop(item, extra = 0) {
-  document.querySelector('.inbox-pop')?.remove()
-  clearTimeout(inboxPopTimer)
-  const pop = document.createElement('div')
-  pop.className = 'inbox-pop'
-  pop.setAttribute('role','status')
-  pop.innerHTML = `<button type="button" class="inbox-pop-card" data-inbox-pop>${inboxCard(item,'div')}${extra ? `<span class="ic-more">+${extra} ${extra === 1 ? 'aviso más' : 'avisos más'}</span>` : ''}</button>
-    <button type="button" class="icon-btn inbox-pop-close" aria-label="Cerrar aviso">${menuIcon('close')}</button>`
-  document.body.append(pop)
-  const close = () => { pop.classList.add('leaving'); setTimeout(() => pop.remove(),reducedMotion.matches ? 0 : 180) }
-  pop.querySelector('[data-inbox-pop]').onclick = () => { close(); showInbox() }
-  pop.querySelector('.inbox-pop-close').onclick = close
-  inboxPopTimer = setTimeout(close,7000)
-  pop.addEventListener('pointerenter',() => clearTimeout(inboxPopTimer))
-  pop.addEventListener('pointerleave',() => { inboxPopTimer = setTimeout(close,3000) })
+async function markInboxRead(item) {
+  try {
+    inbox = await accessRequest('/api/inbox','POST',item ? { ids:[item.id] } : { all:true })
+    renderInboxList()
+    syncInboxBadge()
+  } catch { notify('No se pudo actualizar la lectura. Inténtalo de nuevo.','error') }
 }
 function showInbox() {
-  openDialog('Avisos','<div class="inbox"></div>','bell')
+  openDialog('Tus notificaciones',`<div class="inbox" data-filter="all">
+    <div class="inbox-filters" role="group" aria-label="Filtrar notificaciones">
+      ${Object.entries(inboxFilters).map(([key,label]) => `<button type="button" data-inbox-filter="${key}" aria-controls="inbox-list">${label} <span></span></button>`).join('')}
+    </div>
+    <ol id="inbox-list" aria-label="Notificaciones"></ol>
+  </div>`)
+  const root = modal.querySelector('.inbox')
+  const all = document.createElement('button')
+  all.type = 'button'
+  all.dataset.inboxAll = ''
+  all.innerHTML = `${menuIcon('readAll')}Marcar todo como leído`
+  modal.querySelector('[data-close]').before(all)
+  all.onclick = () => markInboxRead()
   renderInboxList()
-  modal.querySelector('.inbox').addEventListener('click',async event => {
-    const all = event.target.closest('[data-inbox-all]')
+  root.addEventListener('click',event => {
+    const filter = event.target.closest('[data-inbox-filter]')
+    if (filter) {
+      root.dataset.filter = filter.dataset.inboxFilter
+      renderInboxList(true)
+      return
+    }
     const open = event.target.closest('[data-inbox-open]')
     const read = event.target.closest('[data-inbox-read]')
-    if (all || read) {
-      try {
-        inbox = await accessRequest('/api/inbox','POST',all ? { all:true } : { ids:[read.dataset.inboxRead] })
-        renderInboxList()
-        render()
-      } catch { notify('No se pudo marcar el aviso como leído.','error') }
-    } else if (open) {
-      const item = inbox.items.find(entry => entry.id === open.dataset.inboxOpen)
-      if (!item) return
-      if (!item.read) accessRequest('/api/inbox','POST',{ ids:[item.id] }).then(result => { inbox = result; render() }).catch(() => {})
-      const match = /^(task|comment)-(.+)$/.exec(item.tag || '')
-      const task = match && nameBy(state.tasks,match[2])
-      if (task) return match[1] === 'comment' ? showTaskComments(task) : editTask(task)
-      modal.close()
-      const hash = new URL(item.url || '/',location.origin).hash.slice(1)
-      if (hash && hash !== route) go(hash)
-    }
+    if (!open && !read) return
+    const item = inbox.items.find(entry => entry.id === (open?.dataset.inboxOpen ?? read.dataset.inboxRead))
+    if (!item) return
+    if (!item.read) markInboxRead(item)
+    if (!open) return
+    const match = /^(task|comment)-(.+)$/.exec(item.tag || '')
+    const taskId = match?.[2] || (item.tag === 'overdue' && item.card?.task)
+    const task = taskId && nameBy(state.tasks,taskId)
+    if (task) return match?.[1] === 'comment' ? showTaskComments(task) : editTask(task)
+    if (item.tag?.startsWith('client-') && clientActivity.enabled) return showClientActivity()
+    modal.close()
+    const hash = new URL(item.url || '/',location.origin).hash.slice(1)
+    if (hash && hash !== route) go(hash)
   })
 }
 
