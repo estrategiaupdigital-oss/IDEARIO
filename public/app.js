@@ -1495,7 +1495,19 @@ function brandRowAction(icon,action,value,label) {
   return `<button type="button" class="sidebar-brand-control" data-action="${action}" data-id="${esc(value)}" aria-label="${esc(label)}" title="${esc(label)}" ${popup}>${menuIcon(icon)}</button>`
 }
 
+// El índice solo vive durante el render síncrono. Las ediciones siempre leen datos actuales.
+let renderBrandIndex
 function render() {
+  const previous = renderBrandIndex
+  renderBrandIndex = null
+  try {
+    renderWorkspace()
+  } finally {
+    renderBrandIndex = previous
+  }
+}
+
+function renderWorkspace() {
   app.querySelector(':is(.date-popover,.brand-filter-panel):popover-open')?.hidePopover()
   applyAppearance(route)
   inlineEdit?.cleanup?.()
@@ -2091,6 +2103,18 @@ function shiftDate(date, offset) {
   return month + '-' + String(day).padStart(2,'0')
 }
 function tasksForBrand(data, key) {
+  if (data === state && renderBrandIndex !== undefined) {
+    if (!renderBrandIndex) {
+      const projects = new Map(data.projects.map(project => [project.id,brandKey(project.brand)]))
+      renderBrandIndex = new Map()
+      for (const task of data.tasks) {
+        const brand = projects.get(task.project) || ''
+        if (!renderBrandIndex.has(brand)) renderBrandIndex.set(brand,[])
+        renderBrandIndex.get(brand).push(task)
+      }
+    }
+    return renderBrandIndex.get(key) || []
+  }
   const projects = new Map(data.projects.map(project => [project.id,brandKey(project.brand)]))
   return data.tasks.filter(task => (projects.get(task.project) || '') === key)
 }
@@ -3240,11 +3264,11 @@ const priorityTag = task => taskPill('priority',{ id:task.priority || '',name:ta
 // Listas largas: se dibujan las primeras filas al instante y el resto justo después, en pequeños bloques.
 const deferredRows = new Map()
 let deferredSeq = 0
-function deferRows(rows, first = 24) {
-  if (rows.length <= first + 8) return rows.join('')
+function deferRows(rows, renderRow, first = 24) {
+  if (rows.length <= first + 8) return rows.map(renderRow).join('')
   const id = ++deferredSeq
-  deferredRows.set(id,rows.slice(first))
-  return rows.slice(0,first).join('') + `<tr hidden data-defer-rows="${id}"></tr>`
+  deferredRows.set(id,{ rows:rows.slice(first),renderRow })
+  return rows.slice(0,first).map(renderRow).join('') + `<tr hidden data-defer-rows="${id}"></tr>`
 }
 function flushDeferredRows() {
   for (const marker of document.querySelectorAll('tr[data-defer-rows]')) {
@@ -3252,10 +3276,12 @@ function flushDeferredRows() {
     const rest = deferredRows.get(id)
     deferredRows.delete(id)
     if (!rest) { marker.remove(); continue }
+    let offset = 0
     const step = () => {
       if (!marker.isConnected) return
-      marker.insertAdjacentHTML('beforebegin',rest.splice(0,20).join(''))
-      if (rest.length) (window.requestIdleCallback || setTimeout)(step,{ timeout:120 })
+      marker.insertAdjacentHTML('beforebegin',rest.rows.slice(offset,offset + 20).map(rest.renderRow).join(''))
+      offset += 20
+      if (offset < rest.rows.length) (window.requestIdleCallback || setTimeout)(step,{ timeout:120 })
       else marker.remove()
     }
     ;(window.requestIdleCallback || setTimeout)(step,{ timeout:120 })
@@ -3263,7 +3289,7 @@ function flushDeferredRows() {
 }
 function renderList(tasks, today) {
   return `<div class="table-wrap task-list-table"><table role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Tarea</th><th scope="col" role="columnheader">Estado</th><th scope="col" role="columnheader">Responsable</th><th scope="col" role="columnheader">Proyecto</th><th scope="col" role="columnheader">Fecha</th><th scope="col" role="columnheader">Prioridad</th></tr></thead><tbody role="rowgroup">
-  ${deferRows(tasks.map(task => {
+  ${deferRows(tasks,task => {
     const late = today && isOverdue(task,today)
     return `<tr role="row">
       ${taskCell(task,'title',esc(task.title),'task-title-cell',taskDetails(task))}
@@ -3273,7 +3299,7 @@ function renderList(tasks, today) {
       ${taskCell(task,'due',dateLabel(task.due) + (late ? ' <span class="late-label">Vencida</span>' : ''),late ? 'late-date' : '')}
       ${taskCell(task,'priority',priorityTag(task))}
     </tr>`
-  }))}
+  })}
   </tbody></table>${tasks.length ? '' : '<p class="empty">No hay tareas con estos filtros.</p>'}</div>`
 }
 
@@ -4031,10 +4057,22 @@ function search() {
   const input = modal.querySelector('#query')
   function results() {
     const q = input.value.trim().toLocaleLowerCase('es')
-    const items = [
-      ...state.pages.filter(p => [p.title,...p.blocks.map(b => b.text)].some(v => v?.toLocaleLowerCase('es').includes(q))).map(p => ['nav','page/' + p.id,p.title,'Página']),
-      ...state.tasks.filter(t => [t.title,t.description].some(v => v.toLocaleLowerCase('es').includes(q))).map(t => ['edit-task',t.id,t.title,'Tarea'])
-    ].slice(0,12)
+    const items = []
+    const matches = value => value?.toLocaleLowerCase('es').includes(q)
+    for (const page of state.pages) {
+      if (matches(page.title) || page.blocks.some(block => matches(block.text))) {
+        items.push(['nav','page/' + page.id,page.title,'Página'])
+        if (items.length === 12) break
+      }
+    }
+    if (items.length < 12) {
+      for (const task of state.tasks) {
+        if (matches(task.title) || matches(task.description)) {
+          items.push(['edit-task',task.id,task.title,'Tarea'])
+          if (items.length === 12) break
+        }
+      }
+    }
     modal.querySelector('#results').innerHTML = items.map(([action,key,title,kind]) => `<button class="result" data-action="${action}" data-id="${esc(key)}"><strong>${esc(title)}</strong><small>${kind}</small></button>`).join('') || '<p>No hay resultados.</p>'
   }
   input.oninput = results
