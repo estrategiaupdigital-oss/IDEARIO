@@ -78,16 +78,19 @@ self.addEventListener('push', event => {
     tag:data.tag,
     renotify:Boolean(data.tag),
     lang:'es',
+    ...(data.url?.startsWith('/#brands') ? { actions:[{ action:'view',title:'Ver' }] } : {}),
     data:{ url:data.url || '/' }
   }))
 })
 
 self.addEventListener('notificationclick', event => {
   event.notification.close()
-  const target = new URL(event.notification.data?.url || '/', self.location.origin).href
+  const url = new URL(event.notification.data?.url || '/', self.location.origin)
+  if (url.origin !== self.location.origin) return
+  const target = url.href
   event.waitUntil(self.clients.matchAll({ type:'window',includeUncontrolled:true }).then(windows => {
-    const open = windows.find(client => new URL(client.url).origin === self.location.origin)
-    if (open) return open.focus().then(client => client.navigate ? client.navigate(target).catch(() => client) : client)
+    const open = windows.find(client => new URL(client.url).origin === url.origin && new URL(client.url).pathname === '/')
+    if (open?.navigate) return open.focus().then(client => client.navigate(target)).catch(() => self.clients.openWindow(target))
     return self.clients.openWindow(target)
   }))
 })

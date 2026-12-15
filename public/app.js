@@ -595,8 +595,8 @@ const nameBy = (items, key) => items.find(item => item.id === key)
 let state
 const normalizeRoute = value => value === 'tasks' ? 'brands' : value.replace(/^tasks\/brand\//,'brands/')
 const monthPattern = /^[0-9]{4}-(0[1-9]|1[0-2])$/
-function workspaceLocation() {
-  const [path,query] = location.hash.slice(1).split('?')
+function workspaceLocation(hash = location.hash) {
+  const [path,query] = hash.slice(1).split('?')
   const next = normalizeRoute(path || 'home')
   const month = new URLSearchParams(query).get('mes')
   return { next, month: next.startsWith('brands/') && (monthPattern.test(month) || month === 'all' || month === 'undated') ? month : '' }
@@ -703,11 +703,13 @@ function dismissToast(item, direction = '') {
   item.classList.add('leaving')
   if (direction) item.dataset.leave = direction
   const remove = () => {
+    if (!item.isConnected) return
     item.remove()
     if (!toast.children.length) {
       toast.hidden = true
       try { if (toast.matches(':popover-open')) toast.hidePopover() } catch {}
     }
+    if (item.dataset.message.startsWith('inbox-')) showInboxAlerts()
   }
   if (reducedMotion.matches) remove()
   else { item.addEventListener('animationend',remove,{ once:true }); setTimeout(remove,400) }
@@ -1669,6 +1671,7 @@ function startLiveSync() {
   if (window.IDEARIO_PREVIEW || typeof EventSource !== 'function') return
   try {
     const source = new EventSource('/api/events')
+    source.addEventListener('open', () => { if (inboxReady) loadInbox(true) })
     source.addEventListener('revision', event => {
       liveSync = true
       liveRevision = Number(event.data)
@@ -6500,6 +6503,10 @@ function shareMonthButton(brand,month) {
 }
 // Avisos dentro de la app: lo mismo que llega al celular o al PC, guardado para cada persona.
 let inbox = { items:[],unread:0 }
+let inboxReady = false
+let inboxLoading = false
+let inboxPending = false
+const pendingAlerts = new Set()
 const inboxFilters = { all:'Todas',mentions:'Menciones',tasks:'Tareas',clients:'Clientes' }
 const noticeWeekday = new Intl.DateTimeFormat('es-CO',{ weekday:'long' })
 const relativeTime = new Intl.RelativeTimeFormat('es',{ numeric:'always' })
@@ -6559,27 +6566,63 @@ function inboxDetails(item) {
     group === 'tasks' ? 'Tareas' : item.tag === 'weekly' ? 'Resumen semanal' : item.url === '/#calendar' ? 'Calendario' : 'Equipo de Ideario'
   return { category:item.card?.kind || category,person:item.actorId && nameBy(state.people,item.actorId),title:item.title,body:item.body,details:inboxTaskDetails(item.card) }
 }
+function hasBrandTarget(item) {
+  return item.card?.task || item.card?.brand || item.url?.startsWith('/#brands')
+}
+async function viewInboxBrand(item) {
+  if (saving || hasInlineDraft() || (modal.open && !modal.querySelector('.inbox'))) {
+    notify('Guarda o cancela la edición antes de abrir la marca.','warning')
+    return
+  }
+  if (modal.open) modal.close()
+  if (!item.read) markInboxRead(item)
+  if (liveRevision > state.revision || (item.card?.task && !nameBy(state.tasks,item.card.task))) await refresh().catch(() => {})
+  const task = item.card?.task && nameBy(state.tasks,item.card.task)
+  if (task) {
+    const key = brandKey(nameBy(state.projects,task.project)?.brand)
+    return go(brandRoute(key),{ month:monthOf(task) || 'undated' })
+  }
+  const { next,month } = workspaceLocation(new URL(item.url || '/',location.origin).hash)
+  const key = brandKey(item.card?.brand)
+  if (key && brandForKey(key)) return go(brandRoute(key),{ month:month || 'all' })
+  const available = next === brandRoute('') || [...brandEntries().keys()].some(key => brandRoute(key) === next)
+  go(available ? next : 'brands',{ month:available ? month : '' })
+}
+function showInboxAlerts() {
+  if (document.hidden || modal.open || !pendingAlerts.size || toast.querySelector('[data-message^="inbox-"]')) return
+  const item = inbox.items.find(entry => !entry.read && pendingAlerts.has(entry.id))
+  if (!item) return pendingAlerts.clear()
+  pendingAlerts.delete(item.id)
+  notify(item.title,'info',{
+    ...inboxDetails(item),key:'inbox-' + item.id,at:item.at,status:'Nuevo aviso',duration:12000,
+    action:hasBrandTarget(item) ? { label:'Ver',run:() => viewInboxBrand(item) } : { label:'Ver avisos',run:showInbox }
+  })
+}
+modal.addEventListener('close',showInboxAlerts)
+document.addEventListener('visibilitychange',() => {
+  if (!document.hidden && inboxReady) loadInbox(true)
+})
 async function loadInbox(live = false) {
   if (window.IDEARIO_PREVIEW || !workspaceSession?.user?.email || workspaceSession.role !== 'team') return
+  if (inboxLoading) { inboxPending = true; return }
+  inboxLoading = true
   try {
-    const before = inbox
     const result = await accessRequest('/api/inbox')
+    const before = inbox
     inbox = result
-    const fresh = live ? result.items.filter(item => !item.read && !before.items.some(old => old.id === item.id)) : []
-    if (fresh.length && !(modal.open && modal.querySelector('.inbox'))) {
-      const first = fresh[0]
-      const single = fresh.length === 1
-      notify(single ? first.title : `Tienes ${fresh.length} avisos nuevos`,'info',{
-        ...(single ? inboxDetails(first) : { category:'Equipo de Ideario',body:first.title }),
-        key:'inbox-' + first.id,at:first.at,status:single ? 'Nuevo aviso' : 'Nuevos avisos',
-        action:{ label:'Ver avisos',run:showInbox }
-      })
-    }
+    const fresh = live && inboxReady ? result.items.filter(item => !item.read && !before.items.some(old => old.id === item.id)) : []
+    inboxReady = true
+    if (modal.open && modal.querySelector('.inbox')) pendingAlerts.clear()
+    else for (const item of fresh.slice(0,3)) pendingAlerts.add(item.id)
+    showInboxAlerts()
     if (before.unread !== result.unread || before.items.length !== result.items.length || fresh.length) {
       if (modal.open && modal.querySelector('.inbox')) renderInboxList()
       syncInboxBadge()
     }
-  } catch {}
+  } catch {} finally {
+    inboxLoading = false
+    if (inboxPending) { inboxPending = false; loadInbox(true) }
+  }
 }
 function inboxRow(item,now) {
   const id = esc(item.id)
@@ -6591,7 +6634,6 @@ function inboxRow(item,now) {
   const mention = /^(.*?) (te mencionó.*)$/i.exec(title)
   const heading = mention ? `<strong>${esc(mention[1])}</strong> ${esc(mention[2])}` : `<strong>${esc(title)}</strong>`
   const comment = group === 'mentions' || group === 'clients'
-  const action = item.tag?.startsWith('task-') && /te puso como responsable/.test(body)
   return `<li class="inbox-row">
     <button type="button" class="inbox-entry" data-inbox-open="${id}">
       ${noticeAvatar(person,icon)}
@@ -6602,9 +6644,9 @@ function inboxRow(item,now) {
           <span>${esc(inboxAge(item.at,now))}</span></span>
         ${body && comment ? `<span class="inbox-quote">${esc(body)}</span>` : ''}
         ${details}
-        ${action ? '<span class="inbox-cta">Ver tarea</span>' : ''}
       </span>
     </button>
+    ${hasBrandTarget(item) ? `<button type="button" class="inbox-cta" data-inbox-brand="${id}" aria-label="Ver marca de ${esc(title)}">Ver</button>` : ''}
     ${item.read ? '' : `<button type="button" data-inbox-read="${id}" title="Marcar como leída" aria-label="Marcar como leída: ${esc(title)}">${menuIcon('check')}</button>`}
   </li>`
 }
@@ -6644,6 +6686,8 @@ async function markInboxRead(item) {
   } catch { notify('No se pudo actualizar la lectura. Inténtalo de nuevo.','error') }
 }
 function showInbox() {
+  pendingAlerts.clear()
+  toast.querySelectorAll('[data-message^="inbox-"]').forEach(item => dismissToast(item))
   openDialog('Tus notificaciones',`<div class="inbox" data-filter="all">
     <div class="inbox-filters" role="group" aria-label="Filtrar notificaciones">
       ${Object.entries(inboxFilters).map(([key,label]) => `<button type="button" data-inbox-filter="${key}" aria-controls="inbox-list">${label} <span></span></button>`).join('')}
@@ -6684,9 +6728,11 @@ function showInbox() {
     }
     const open = event.target.closest('[data-inbox-open]')
     const read = event.target.closest('[data-inbox-read]')
-    if (!open && !read) return
-    const item = inbox.items.find(entry => entry.id === (open?.dataset.inboxOpen ?? read.dataset.inboxRead))
+    const view = event.target.closest('[data-inbox-brand]')
+    if (!open && !read && !view) return
+    const item = inbox.items.find(entry => entry.id === (open?.dataset.inboxOpen ?? read?.dataset.inboxRead ?? view.dataset.inboxBrand))
     if (!item) return
+    if (view) return viewInboxBrand(item)
     if (!item.read) markInboxRead(item)
     if (!open) return
     const match = /^(task|comment)-(.+)$/.exec(item.tag || '')
@@ -6694,6 +6740,7 @@ function showInbox() {
     const task = taskId && nameBy(state.tasks,taskId)
     if (task) return match?.[1] === 'comment' ? showTaskComments(task) : editTask(task)
     if (item.tag?.startsWith('client-') && clientActivity.enabled) return showClientActivity()
+    if (hasBrandTarget(item)) return viewInboxBrand({ ...item,read:true })
     modal.close()
     const hash = new URL(item.url || '/',location.origin).hash.slice(1)
     if (hash && hash !== route) go(hash)
@@ -7102,6 +7149,7 @@ async function startWorkspace() {
     }
   }
   setInterval(() => {
+    if (!document.hidden && (!liveSync || !inboxReady)) loadInbox(true)
     if (!document.hidden && !modal.open && !dragging && !inlineEdit) {
       // Con la sincronización en vivo activa, la consulta completa solo se hace si hay cambios o cada 30 s.
       const due = !liveSync || liveRevision > (state?.revision ?? -1) || Date.now() - lastRefresh > 30000

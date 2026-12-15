@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
 import { createShares } from '../shares.mjs'
 import webpush from 'web-push'
 import { createTeam } from '../team.mjs'
@@ -89,13 +91,15 @@ test('Revisión avisa solo a Mari y Verónica al añadir o cambiar un enlace vá
   const subscriptions = [actor,mari,vero,designer].map(({ email }) => ({ email,subscription:{ endpoint:'https://example.org/' + email } }))
   const push = t.mock.method(webpush,'sendNotification',async () => {})
   const store = memoryStore({ 'push-subscriptions':subscriptions })
-  const task = { id:'t',title:'Portada',status:'doing',people:['d'] }
-  let state = { people,tasks:[task] }
+  const projects = [{ id:'p',brand:'  Café   / Sol & Mar  ' }]
+  const task = { id:'t',title:'Portada',status:'doing',people:['d'],project:'p',planningMonth:'2027-01',due:'2026-12-10' }
+  const destination = '/#brands/caf%C3%A9%20%2F%20sol%20%26%20mar?mes=2027-01'
+  let state = { people,projects,tasks:[task] }
   const team = createTeam(null,() => state,{},store)
   const inbox = user => team.handle({ method:'GET' },null,'/api/inbox',user,json)
   const save = (editLink,author = actor) => {
     const previous = state
-    state = { people,tasks:[{ ...task,editLink,resourceLink:'https://example.org/recursos' }] }
+    state = { people,projects,tasks:[{ ...task,editLink,resourceLink:'https://example.org/recursos' }] }
     team.workspaceChanged(previous,state,author)
   }
   save('')
@@ -107,16 +111,60 @@ test('Revisión avisa solo a Mari y Verónica al añadir o cambiar un enlace vá
   save('https://example.org/nueva',mari)
   save('')
   assert.equal(push.mock.callCount(),4)
+  for (const call of push.mock.calls) assert.equal(JSON.parse(call.arguments[1]).url,destination)
   for (const user of [mari,vero]) {
     const { items,unread } = await inbox(user)
     assert.equal(unread,2)
     assert.equal(items[0].card.kind,'Revisión')
+    assert.equal(items[0].url,destination)
     assert.equal(items[0].card.task,'t')
     assert.equal(items[0].tag,'task-t')
     assert.match(items[0].body,/Mari actualizó el enlace de revisión/)
     assert.match(items[1].body,/Mariana añadió el enlace de revisión/)
   }
   for (const user of [actor,designer]) assert.equal((await inbox(user)).unread,0)
+})
+
+test('Los avisos agrupados abren la marca compartida o la lista si hay varias marcas',async () => {
+  const user = { ...ana,id:'m',name:'Mari' }
+  const state = { people:[user],projects:[{ id:'a',brand:'Casa Viva' },{ id:'b',brand:'Otra' }],tasks:[] }
+  const team = createTeam(null,() => state,{},memoryStore({}))
+  const notify = async tasks => {
+    const previous = { ...state }
+    state.tasks = tasks.map(task => ({ ...task,editLink:'https://example.org/' + task.id }))
+    team.workspaceChanged(previous,state,sol)
+    return (await team.handle({ method:'GET' },null,'/api/inbox',user,json)).items[0].url
+  }
+  assert.equal(await notify([{ id:'1',project:'a' }]),'/#brands/casa%20viva?mes=undated')
+  assert.equal(await notify([{ id:'2',project:'a',publishOn:'2027-03-03',due:'2027-02-01' }]),'/#brands/casa%20viva?mes=2027-03')
+  assert.equal(await notify([{ id:'3',project:'a' },{ id:'4',project:'a',due:'2027-02-02' }]),'/#brands/casa%20viva?mes=all')
+  assert.equal(await notify([{ id:'5',project:'a' },{ id:'6',project:'b' }]),'/#brands')
+})
+
+test('El botón Ver y tocar el aviso web abren el mismo destino de marca',async () => {
+  const events = {}
+  const opened = []
+  let notification
+  const self = {
+    location:{ origin:'https://ideario.example' },
+    addEventListener:(key,handler) => { events[key] = handler },
+    registration:{ showNotification:async (_,options) => { notification = options } },
+    clients:{ matchAll:async () => [],openWindow:url => opened.push(url) }
+  }
+  runInNewContext(readFileSync(new URL('../public/sw.js',import.meta.url),'utf8'),{ self,URL })
+  const url = '/#brands/casa%20viva?mes=2027-01'
+  let work
+  const waitUntil = promise => { work = promise }
+  events.push({ data:{ json:() => ({ url,title:'Portada' }) },waitUntil })
+  await work
+  assert.equal(notification.actions[0].title,'Ver')
+  for (const action of [notification.actions[0].action,'']) {
+    events.notificationclick({ action,notification:{ ...notification,close() {} },waitUntil })
+    await work
+    const client = { url:self.location.origin + '/',focus:async () => client,navigate:target => opened.push(target) }
+    self.clients.matchAll = async () => [client]
+  }
+  assert.deepEqual(opened,[self.location.origin + url,self.location.origin + url])
 })
 
 test('Una tarea nueva con revisión avisa una vez y el cierre simultáneo conserva ambos motivos',async () => {

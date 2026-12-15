@@ -49,6 +49,9 @@ public class PushService extends FirebaseMessagingService {
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .setContentIntent(pending);
+        if (path.startsWith("/#brands")) {
+            notification.addAction(R.drawable.ic_notify, "Ver", pending);
+        }
         // Con datos de tarjeta, el aviso se ve igual que en el panel de Avisos de la app.
         JSONObject card = parse(data.get("card"));
         if (card != null) {

@@ -46,6 +46,19 @@ function cleanCard(card) {
 }
 const list = (items,limit = 3) => items.slice(0,limit).join(', ') + (items.length > limit ? ` y ${items.length - limit} más` : '')
 
+function brandDestination(state,tasks) {
+  const keys = new Set()
+  const months = new Set()
+  for (const task of tasks) {
+    const brand = state.projects?.find(project => project.id === task.project)?.brand
+    keys.add(String(brand || '').trim().replace(/\s+/g,' ').normalize('NFC').toLocaleLowerCase('es'))
+    const month = task.planningMonth || (task.publishOn || task.due || '').slice(0,7)
+    months.add(/^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : 'undated')
+  }
+  if (keys.size !== 1) return '/#brands'
+  return '/#brands/' + encodeURIComponent([...keys][0]) + '?mes=' + (months.size === 1 ? [...months][0] : 'all')
+}
+
 // Fechas de Colombia (mismo cálculo que el calendario de la app).
 const calendarObject = day => new Date(day + 'T12:00:00Z')
 const calendarISO = date => date.toISOString().slice(0,10)
@@ -320,11 +333,12 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
     }
     for (const { person,items } of outbox.values()) {
       const entries = [...items.values()]
+      const url = brandDestination(next,entries.map(entry => entry.task))
       let payload
       if (entries.length === 1) {
         const { task,lines,completed,review } = entries[0]
         const body = lines.join(' · ')
-        payload = { title:task.title || 'Tarea',body,url:'/#brands',tag:'task-' + task.id,
+        payload = { title:task.title || 'Tarea',body,url,tag:'task-' + task.id,
           card:taskCard(next,task,completed ? 'Completada' : review ? 'Revisión' : 'Tarea',body) }
       } else {
         const completed = entries.filter(entry => entry.completed)
@@ -332,7 +346,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
         const names = entries.map(entry => (entry.completed ? '✅ ' : '') + (entry.review ? 'Para revisión: ' : '') + (entry.task.title || 'Tarea'))
         const count = completed.length === 1 ? '1 tarea completada' : completed.length + ' tareas completadas'
         const body = [completed.length && `${count} por ${actorName}`,reviews && (reviews === 1 ? '1 enlace de revisión' : `${reviews} enlaces de revisión`),list(names)].filter(Boolean).join(' · ')
-        payload = { title:`${entries.length} tareas con novedades`,body,url:'/#brands',tag:'tasks',
+        payload = { title:`${entries.length} tareas con novedades`,body,url,tag:'tasks',
           card:plainCard('Tareas',body) }
       }
       notifyPeople(next,[person],{ ...payload,actorId:actor?.id }).catch(() => {})
@@ -347,7 +361,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
     notifyPeople(state,mentioned,{
       title:`${comment.author} te mencionó`,
       body:`${task.title || 'Tarea'}: ${comment.text.slice(0,140)}`,
-      url:'/#brands',tag:'comment-' + task.id,actorId:authorPerson?.id,
+      url:brandDestination(state,[task]),tag:'comment-' + task.id,actorId:authorPerson?.id,
       card:taskCard(state,task,'Mención',`${comment.author}: ${comment.text.slice(0,140)}`)
     }).catch(() => {})
   }
@@ -412,7 +426,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
         const overdue = open.filter(task => newOverdue.has(task))
         if (overdue.length) send({
           title:overdue.length === 1 ? '⚠️ Tarea vencida' : `⚠️ ${overdue.length} tareas vencidas`,
-          body:list(overdue.map(task => task.title || 'Tarea')),url:'/#calendar',tag:'overdue',
+          body:list(overdue.map(task => task.title || 'Tarea')),url:overdue.length === 1 ? brandDestination(state,overdue) : '/#calendar',tag:'overdue',
           card:overdue.length === 1 ? taskCard(state,overdue[0],'Vencida','La fecha de entrega ya pasó') : plainCard('Vencidas',list(overdue.map(task => task.title || 'Tarea')),{ priority:'Alta' })
         })
         const lines = [...calendar]
@@ -526,7 +540,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
     const card = task ? { ...taskCard(state,task,'Cliente',`${entry.author} — ${what}`),brand:entry.brandName || taskCard(state,task,'').brand } : plainCard('Cliente',`${entry.author} — ${what}`,{ brand:entry.brandName || '' })
     const ids = clientRecipientIds(entry,task)
     const recipients = ids ? state.people.filter(person => ids.includes(person.id)) : state.people
-    notifyPeople(state,recipients,{ title:`${entry.brandName} · ${entry.taskTitle || 'Publicación'}`,body:`${entry.author} — ${what}`,url:'/#brands',tag:'client-' + entry.task,direct:Boolean(entry.mentionIds),card }).catch(() => {})
+    notifyPeople(state,recipients,{ title:`${entry.brandName} · ${entry.taskTitle || 'Publicación'}`,body:`${entry.author} — ${what}`,url:brandDestination(state,task ? [task] : []),tag:'client-' + entry.task,direct:Boolean(entry.mentionIds),card }).catch(() => {})
   }
 
   // Datos para el panel de estado: pantallas conectadas en vivo y dispositivos con avisos por correo.
