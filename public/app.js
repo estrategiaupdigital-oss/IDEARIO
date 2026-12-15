@@ -169,7 +169,35 @@ const normalizedAccent = () => {
   return index < 0 ? appearance.accent : paletteSlots[index % appearancePalettes[appearance.palette].colors.length]
 }
 const appearanceModes = { light:'Claro', dark:'Oscuro negro', system:'Sistema' }
-const appearance = { mode:'dark', palette:'nexo', accent:'section', customColor:'#7C5CFC', neon:true, unified:true, backdrop:'graphite' }
+const robotStyles = {
+  classic:{ label:'Ario', color:'#b88ae8',left:'wink',right:'bright',
+    tone:'Cercano y alegre',greeting:'¡Qué bueno verte!',intro:'¿En qué te ayudo hoy?',gesture:'greet' },
+  gamer:{ label:'Gamer', color:'#c6f700',left:'pixel',
+    tone:'Juguetón y competitivo',greeting:'¡A jugar!',intro:'¿Cuál es la misión de hoy?',gesture:'spin' },
+  vision:{ label:'Visor', color:'#bb83f5',left:'open',
+    tone:'Curioso y preciso',greeting:'¡Todo a la vista!',intro:'¿Qué detalle quieres revisar?',gesture:'scan' },
+  sport:{ label:'Deportista', color:'#ff2929',left:'fast',
+    tone:'Enérgico y motivador',greeting:'¡Vamos con todo!',intro:'¿Qué meta nos ponemos hoy?',gesture:'hop' },
+  eco:{ label:'Eco', color:'#a5f300',left:'joy',
+    tone:'Tranquilo y paciente',greeting:'Vamos con calma.',intro:'¿Por dónde te gustaría empezar?',gesture:'love' },
+  genius:{ label:'Genio', color:'#ffc20d',left:'calm',
+    tone:'Analítico y didáctico',greeting:'¡Tengo una idea!',intro:'¿Qué quieres entender mejor?',gesture:'look' },
+  explorer:{ label:'Explorador', color:'#a265db',left:'focus',
+    tone:'Aventurero y curioso',greeting:'¡En marcha!',intro:'¿Qué vamos a descubrir hoy?',gesture:'peek' },
+  diver:{ label:'Buzo', color:'#00e1e8',left:'joy',right:'aqua',
+    tone:'Sereno y reflexivo',greeting:'¡Al agua!',intro:'¿En qué tema profundizamos?',gesture:'stretch' },
+  artist:{ label:'Artista', color:'#bc41f7',left:'happy',
+    tone:'Creativo y expresivo',greeting:'¡A crear!',intro:'¿A qué idea le damos forma?',gesture:'dance' },
+  digital:{ label:'Digital', color:'#00bfff',left:'joy',right:'arrow',
+    tone:'Ágil y directo',greeting:'¡En línea!',intro:'¿Qué necesitas resolver?',gesture:'scan' },
+  pilot:{ label:'Piloto', color:'#ffb12a',left:'joy',right:'aqua',
+    tone:'Decidido y organizado',greeting:'¡Despegamos!',intro:'¿Qué rumbo tomamos hoy?',gesture:'hop' },
+  music:{ label:'DJ', color:'#ae51ea',left:'joy',right:'open',
+    tone:'Rítmico y divertido',greeting:'¡Que suene!',intro:'¿Qué le da ritmo a tu día?',gesture:'dance' },
+  chef:{ label:'Chef', color:'#ff2828',left:'joy',right:'aqua',
+    tone:'Práctico e ingenioso',greeting:'¡Manos a la masa!',intro:'¿Qué vamos a preparar hoy?',gesture:'wink' }
+}
+const appearance = { robot:'classic', mode:'dark', palette:'nexo', accent:'section', customColor:'#7C5CFC', neon:true, unified:true, backdrop:'graphite' }
 const hexColor = value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)
 const idearioLetters = [
   ['i-cap','gold'],['d','purple'],['e','sky'],['a','orchid'],['r','red'],['i','green'],['o','cyan']
@@ -201,6 +229,7 @@ const appearanceSection = view => (view.split('/')[0] === 'tasks' ? 'brands' : v
 const systemTheme = matchMedia('(prefers-color-scheme: dark)')
 try {
   const saved = JSON.parse(localStorage.getItem('nexo-appearance'))
+  if (typeof saved?.robot === 'string' && Object.hasOwn(robotStyles,saved.robot)) appearance.robot = saved.robot
   if (Object.hasOwn(appearanceModes,saved?.mode)) appearance.mode = saved.mode
   const palette = Object.hasOwn(previousPalettes,saved?.palette) ? previousPalettes[saved.palette] : saved?.palette
   if (Object.hasOwn(appearancePalettes,palette)) appearance.palette = palette
@@ -296,6 +325,59 @@ function applyAppearance(view = location.hash.slice(1)) {
   document.querySelector('meta[name="theme-color"]').content = dark ? '#08080a' : '#f3f4ef'
 }
 
+function robotPreview(style) {
+  return `<svg aria-hidden="true" class="bot-svg" viewBox="0 0 200 200" focusable="false">${robotArt(style,true)}</svg>`
+}
+
+function editRobotStyle(fromAppearance = false) {
+  let selected = appearance.robot
+  openDialog('Estilo de Ario', `<div class="appearance-panel ario-picker">
+    <div class="ario-stage">
+      <span class="ario-model" data-motion="idle">${robotPreview(selected)}</span>
+      <div aria-live="polite"><strong>${robotStyles[selected].label}</strong><small>${robotStyles[selected].tone}</small>
+        <button type="button" data-robot-style="classic" aria-pressed="${selected === 'classic'}">Ario original</button>
+      </div>
+    </div>
+    <div class="ario-grid" role="group" aria-label="Estilos del robot">
+      ${Object.entries(robotStyles).filter(([key]) => key !== 'classic').map(([key,style]) =>
+        `<button type="button" data-robot-style="${key}" aria-pressed="${selected === key}">
+          ${robotPreview(key)}<span>${style.label}</span>
+          <span class="appearance-mode-check">${menuIcon('check')}</span>
+        </button>`).join('')}
+    </div>
+  </div><footer><button type="button" class="btn" data-cancel>Cancelar</button>
+    <button type="button" class="btn primary" data-robot-save>Usar estilo</button></footer>`,'palette')
+  const preview = modal.querySelector('.ario-model')
+  const choices = modal.querySelectorAll('[data-robot-style]')
+  const leave = () => {
+    if (!fromAppearance) return modal.close()
+    editAppearance()
+    modal.querySelector('[data-robot-picker]').focus()
+  }
+  for (const button of choices) button.onclick = () => {
+    if (selected === button.dataset.robotStyle) return
+    selected = button.dataset.robotStyle
+    for (const option of choices) option.setAttribute('aria-pressed',String(option === button))
+    modal.querySelector('.ario-stage strong').textContent = robotStyles[selected].label
+    modal.querySelector('.ario-stage small').textContent = robotStyles[selected].tone
+    preview.innerHTML = robotPreview(selected)
+    animateEntrance(preview,{ y:6,scale:.88,duration:260 })
+  }
+  modal.querySelector('[data-cancel]').onclick = leave
+  modal.querySelector('[data-robot-save]').onclick = () => {
+    appearance.robot = selected
+    saveAppearance()
+    document.querySelectorAll('.assistant-figure .bot-svg').forEach(svg => {
+      svg.innerHTML = robotArt(selected)
+    })
+    updateArioTitle()
+    if (!assistantPanel.hidden && !assistantHistory.length) renderAssistantConversation()
+    leave()
+    const persona = robotStyles[selected]
+    reactAssistant(persona.gesture,persona.greeting)
+  }
+}
+
 function editAppearance() {
   const { palette } = appearance
   const activeGroup = appearancePalettes[palette].group
@@ -312,6 +394,10 @@ function editAppearance() {
     </span>
   </span>`
   openDialog('Apariencia', `<div class="appearance-panel">
+    <button type="button" class="ario-setting" data-robot-picker aria-haspopup="dialog">
+      ${robotPreview(appearance.robot)}<span>Estilo de Ario<small>${robotStyles[appearance.robot].label}</small></span>
+      ${menuIcon('chevron')}
+    </button>
     <button type="button" class="lime-preset" data-lime-preset>
       <span class="lime-sample" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
       <span>Grafito y lima<small>Modo oscuro con acento verde</small></span>
@@ -371,6 +457,7 @@ function editAppearance() {
       </div>
     </section>
   </div><footer><button type="button" class="btn primary" data-appearance-done>Listo</button></footer>`,'appearance')
+  modal.querySelector('[data-robot-picker]').onclick = () => editRobotStyle(true)
   const preset = modal.querySelector('[data-lime-preset]')
   const lime = { palette:'graphiteLime',accent:'section',mode:'dark',backdrop:'graphite',neon:false,unified:true }
   const updatePreset = () => {
@@ -5334,7 +5421,7 @@ const assistantMotionTimes = {
 }
 // Frases que el personaje dice en el resumen al hacer algunas acciones.
 const assistantPhrases = {
-  greet:['¡Hola!','¡Qué bueno verte!'], celebrate:['¡Buen trabajo!','¡Lo lograste!','¡Una menos!'],
+  celebrate:['¡Buen trabajo!','¡Lo lograste!','¡Una menos!'],
   dance:['¡A darle!','♪ ♫'], love:['¡Gracias!','♥'], wake:['¡Estoy despierto!','¿Eh? ¡Aquí estoy!'],
   wink:['¡Aquí estoy!','¿En qué te ayudo?'], saved:['¡Tarea guardada!'],
   stretch:['¡Vamos allá!'], goodbye:['¡Hasta luego!'],
@@ -5351,26 +5438,170 @@ function robotHand(side) {
     </g></g>`
 }
 
+// Accesorios de Ario en el mismo plano que los ojos, las manos y la antena.
+function arioGear(style) {
+  switch (style) {
+    case 'gamer': return `
+      <path fill="#b8f400" d="M36 96Q25 46 37 44Q49 41 81 63L65 71Q53 61 46 60L48 82ZM164 96Q175 46 163 44Q151 41 119 63L135 71Q147 61 154 60L152 82Z"/>
+      <path fill="none" stroke-width="12" d="M32 108C36 35 164 35 168 108"/>
+      <path fill="none" stroke="#56565c" stroke-width="5" d="M32 108C36 35 164 35 168 108"/>
+      <path fill="#ff38aa" d="M145 17h6v-5h12v5h5v6h5v-6h5v-5h12v5h5v17h-6v6h-6v6h-6v6h-12v-6h-6v-6h-7v-6h-7Z"/>
+      <path stroke="#fff" stroke-width="4" d="M153 25v-4h5"/>`
+    case 'vision': return `
+      <path fill="#acaeff" d="M38 102h14v15H38zm110 0h14v15h-14Z"/>
+      <path fill="#bbbfff" fill-opacity=".2" stroke="#d3d9ff" stroke-width="3" d="M43 105Q43 92 55 91Q100 86 145 91Q157 92 157 105V121Q156 134 140 134Q118 134 111 125Q100 113 89 125Q82 134 60 134Q43 134 43 119Z"/>
+      <path fill="none" stroke="#fff" stroke-width="4" d="M50 103l7-6m-5 13 12-12m79 1 6 6"/>`
+    case 'sport': return `
+      <path fill="#292536" d="M31 99C32 34 168 34 169 99L158 92C143 56 57 56 42 92Z"/>
+      <path fill="#f52426" d="M42 98Q42 77 56 73Q103 60 144 73Q158 77 158 98Q100 80 42 98Z"/>
+      <path stroke="#ff6960" stroke-width="3" fill="none" d="M50 86Q53 77 74 76"/>
+      <path fill="#ffdf00" d="M158 15l15 5-11 12h20l-29 27 7-18h-17Z"/>`
+    case 'eco': return `
+      <path fill="#91e400" d="M80 62Q42 75 31 36Q70 24 80 62M74 51Q56 19 99 12Q98 38 74 51"/>
+      <path fill="none" stroke-width="3" d="M47 45Q77 50 85 66M74 50L87 27"/>
+      <path fill="#fff" stroke="#258512" stroke-width="3" d="M153 60l2-10C135 34 150 15 168 15C199 15 196 55 168 54Z"/>
+      <path fill="#63d410" stroke="none" d="M168 46C144 29 165 23 168 30C175 21 191 31 168 46"/>`
+    case 'genius': return `
+      <path fill="none" stroke="#ffe6c2" stroke-width="6" d="M47 113H37m52 0h22m42 0h10"/>
+      <path fill="#ffe000" d="M147 40C137 9 187 4 178 37Q176 42 168 47L165 55L152 51Q154 45 147 40Z"/>
+      <path fill="#bbbaca" stroke-width="3" d="M151 48l18 5-5 8-12-4Z"/>
+      <path stroke="#fff" stroke-width="3" fill="none" d="M152 29Q153 22 161 22M158 46l-1-10 7 2-3 8"/>
+      <path stroke="#ffb500" stroke-width="4" d="M136 24l-6-2m12-9-4-5m35 1 2-5m12 14 6-3m-7 20 7 2"/>`
+    case 'explorer': return `
+      <path fill="#8650af" d="M66 159L64 172L100 190L138 173L135 156Q100 169 66 159Z"/>
+      <path stroke="#56376f" stroke-width="3" d="M77 169Q102 179 117 172"/>
+      <path fill="#edbd80" d="M11 95Q17 84 36 74Q44 30 99 27Q154 28 164 74Q183 83 189 95Q188 103 166 107L157 88Q100 69 43 88L34 107Q12 103 11 95Z"/>
+      <path fill="none" stroke="#a56137" stroke-width="2" d="M77 32Q60 50 60 69M122 32Q141 48 140 70"/>
+      <path fill="#b766dc" stroke-width="3" d="M39 63Q104 44 161 63L166 76Q100 56 34 76Z"/>
+      <path fill="#ffda9d" stroke-width="2" d="M12 95Q100 37 188 95Q100 55 12 95Z"/>`
+    case 'diver': return `
+      <path fill="#0ed3ea" d="M31 98Q35 40 100 45Q165 40 169 98L160 91Q146 53 100 57Q54 53 40 91Z"/>
+      ${arioGoggles('#16e6ec')}
+      <path fill="#9bff30" stroke-width="3" d="M152 26a10 10 0 1 1 20 0a10 10 0 1 1-20 0M174 43a6 6 0 1 1 12 0a6 6 0 1 1-12 0M161 55a4 4 0 1 1 8 0a4 4 0 1 1-8 0"/>
+      <path stroke="#fff" d="M158 23l2-2m19 20h1"/>`
+    case 'artist': return `
+      <path fill="#c041ef" d="M76 61Q62 47 74 42Q84 38 87 54Z"/>
+      <path fill="#8624c8" d="M39 101C8 100 12 76 48 65Q84 51 129 43C164 38 183 64 162 94C146 50 82 105 39 101Z"/>
+      <path fill="#af40e2" stroke-width="2" d="M30 90C11 79 74 52 130 44Q163 39 165 67Q135 49 91 76Q54 94 30 90Z"/>
+      <path fill="#dc5bff" stroke-width="3" d="M56 46Q22 35 33 19C46 8 56 31 56 46M41 54Q13 67 14 52Q18 39 41 54Z"/>
+      <path stroke="#f4b3ff" d="M39 24l2-1M22 51h2m15 26 11-5m83-20 7 1"/>`
+    case 'digital': return `
+      <path stroke="#04cfff" stroke-width="8" d="M29 113h20m42 0h18m42 0h20"/>`
+    case 'pilot': return `
+      <path fill="#ffae1a" d="M13 94Q19 83 35 80Q42 37 100 35Q158 37 165 80L187 94Q190 103 165 108L154 89Q100 68 46 89L35 108Q10 103 13 94Z"/>
+      <path fill="#90502b" stroke-width="3" d="M42 61Q100 46 158 61L165 79Q100 60 35 79Z"/>
+      <path fill="#ffcf51" stroke-width="3" d="M14 94Q100 40 186 94Q100 59 14 94Z"/>
+      ${arioGoggles('#ffc144')}`
+    case 'music': return `
+      <path fill="none" stroke-width="15" d="M25 107C24 21 176 21 175 107"/>
+      <path fill="none" stroke="#b147e7" stroke-width="8" d="M25 107C24 21 176 21 175 107"/>
+      <path fill="none" stroke="#efbbff" stroke-width="2.5" d="M26 92Q31 59 73 49"/>
+      <path stroke="#fff" stroke-width="3" fill="none" d="M27 122v-16l9-3v15m-9 3a2 2 0 1 1-4 1a2 2 0 1 1 4-1m9-3a2 2 0 1 1-4 1a2 2 0 1 1 4-1"/>`
+    case 'chef': return `
+      <path fill="#fa3832" d="M67 159L99 170L137 157Q134 174 110 176L129 190L107 186L99 178L88 189L69 192L88 175Q69 170 67 159Z"/>
+      <circle cx="99" cy="174" r="8" fill="#ef291c" stroke-width="3"/>
+      <path fill="#fff8f0" d="M58 77L55 62C28 59 34 15 66 23C78 1 112 4 122 22C158 4 171 52 145 60L142 76Q100 60 58 77Z"/>
+      <path fill="none" stroke="#d6c9cd" stroke-width="4" d="M58 60Q100 46 142 58M83 51L77 39M113 50L118 38M48 46Q54 55 66 51M129 46Q143 50 149 38"/>`
+  }
+}
+
+function arioGoggles(color) {
+  return `<g transform="translate(0 58)">
+    <path stroke-width="9" d="M83 0h34"/>
+    ${[74,126].map((x,i) => `<g transform="translate(${x} 0) rotate(${i ? 16 : -16})">
+      <ellipse rx="24" ry="17" fill="${color}"/>
+      <ellipse rx="18" ry="12" fill="#167699" stroke-width="2"/>
+      <path stroke="#b6feff" stroke-width="6" d="M-11 6L3-8"/><path stroke="#fff" stroke-width="3" d="M0 9L13-5"/>
+    </g>`).join('')}</g>`
+}
+
+function arioEye(kind,right) {
+  const curve = '<path d="M-13 4C-9-11 9-11 13 4C14 8 10 9 8 6C4-2-4-2-8 6C-10 9-14 8-13 4" fill="#fff"/>'
+  let eye
+  switch (kind) {
+    case 'joy': eye = curve; break
+    case 'calm': eye = '<path d="M-10-3Q0 10 10-3" stroke="#fff" stroke-width="5" fill="none"/>'; break
+    case 'happy': eye = '<path d="M-9 4L0-5L9 4" stroke="#fff" stroke-width="5" fill="none"/>'; break
+    case 'focus': eye = '<ellipse rx="6" ry="9" fill="white"/><path d="M-10-13L7-6" stroke="#fff" stroke-width="4"/>'; break
+    case 'fast': eye = '<path d="M-10-8L7 0L-10 8" stroke="#fff" stroke-width="5" fill="none"/>'; break
+    case 'pixel': eye = [0,6,12,6,0].map((x,i) =>
+      `<path d="M${x-11} ${i*5-10}h10" stroke="#99ffff" stroke-width="4" stroke-linecap="butt" stroke-dasharray="4 1"/>`).join('')
+      break
+    case 'wink': eye = curve; break
+    case 'bright': eye = '<ellipse rx="7.6" ry="13" fill="#fff"/>'; break
+    case 'arrow': eye = `<path fill="#66ffff" d="M-12-4H0V-14L14 0L0 14V4H-12Z"/><path stroke="#126b86" stroke-width="1.5" d="M-6-5V5M0-11V11M6-10V10M0-6H9M0 6H9M-12 0H13"/>`; break
+    case 'aqua': eye = '<ellipse rx="9" ry="12" fill="#63edff"/><ellipse rx="6.5" ry="10.5" fill="white"/>'; break
+    default: eye = '<ellipse rx="8" ry="12" fill="white"/>'
+  }
+  return `<g class="bot-eye ${kind === 'wink' ? 'bot-eye-rest ' : ''}bot-eye-${right ? 'r' : 'l'}" transform="translate(${kind === 'wink' ? '71.8 110.4' : kind === 'bright' ? '125.25 110.4' : right ? '123 111' : '77 111'}) scale(${right && kind !== 'arrow' ? -1 : 1} 1)">
+    <g class="bot-eye-open">${eye}</g><g class="bot-eye-wink">${kind === 'wink' ? '<ellipse rx="7.6" ry="13" fill="#fff"/>' : curve}</g>
+  </g>`
+}
+
+function arioEar(right,color) {
+  return `<g class="bot-ear bot-ear-${right ? 'r' : 'l'}">
+    <g transform="${right ? 'translate(200 0) scale(-1 1)' : 'translate(0 0)'}">
+      <path stroke="#040305" stroke-width="2.6" fill="${color}" d="M40 87C10 83 9 145 40 141Z"/>
+      <path fill="white" opacity=".35" d="M18.5 113Q20 90 36 88L35 98Q22 99 18.5 113"/>
+      <path fill="#461076" opacity=".2" d="M18.7 117Q23 129 36 125L38 140Q22 140 18.7 117"/>
+      <path fill="none" stroke="#050409" stroke-width="1.7" d="M22.5 95Q27.5 112 22.5 133"/>
+    </g>
+  </g>`
+}
+
+function arioHead(style) {
+  const { color,left,right } = robotStyles[style]
+  const glasses = style === 'digital' || style === 'genius'
+  const antenna = style === 'eco' ? 121 : 100
+  const bulb = style === 'gamer' || style === 'diver' ? '#a5ff00' : style === 'digital' ? '#00edff' : '#ffd012'
+  const mouth = style === 'gamer' ? '<path d="M91 121h18m-14 5h11" stroke="#97ffff" stroke-width="4" stroke-linecap="butt" stroke-dasharray="3 2"/>'
+    : style === 'chef' ? '<path fill="#ff507f" d="M91 121Q100 125 109 121Q108 136 100 135Q96 135 96 127Z"/>'
+    : ['artist','diver','eco'].includes(style) ? '<path d="M92 122Q100 130 108 122" stroke="#ff579a" stroke-width="5" fill="none"/>'
+    : glasses ? '' : `<path fill="${style === 'pilot' ? '#ff634f' : '#9d6bd8'}" d="M87 120Q87 118 89 118.5Q100 120 111 118.5Q113 118 113 120C112 142 88 142 87 120Z"/>
+      <path fill="#fff" opacity=".39" d="M89 129Q100 123 111 129Q100 145 89 129"/>
+      <path stroke="#040305" stroke-width="2" fill="none" d="M87 120Q87 118 89 118.5Q100 120 111 118.5Q113 118 113 120C112 142 88 142 87 120Z"/>`
+  return `<g stroke="none" stroke-linejoin="round" stroke-linecap="round">
+    ${['explorer','chef'].includes(style) ? '' : `<g>
+      <path stroke="#040305" stroke-width="2.6" fill="${color}" d="M74 168C74 157 126 157 126 168C126 183 74 183 74 168"/>
+      <path fill="#492073" opacity=".2" d="M78 174Q82 169 90 169H110Q118 169 122 174L126 166Q100 148 74 166Z"/>
+      <path stroke="#040305" stroke-width="2.3" fill="#292837" d="M84 157H116V165C112 171 88 171 84 165Z"/>
+      <path fill="#484755" d="M89 164Q100 167 111 164V167Q100 170 89 167Z"/>
+    </g>`}
+    ${style === 'chef' ? '' : `<g transform="translate(${antenna-100} 0)"><g class="bot-antenna">
+      <path stroke="#050408" stroke-width="2.6" fill="#454553" d="M96.7 59V43H103.3V59Z"/>
+      <circle stroke="#040305" stroke-width="2.7" cx="100" cy="32" r="13" fill="${bulb}"/>
+      <path fill="#db5800" opacity=".21" d="M88 35C99 45 112 34 108 22A13 13 0 1 1 88 35"/>
+      <ellipse cx="95.6" cy="26" rx="3.8" ry="2.5" transform="rotate(-40 95.6 26)" fill="#fff" opacity=".55"/>
+      <circle cx="91.5" cy="31" r="1.2" fill="#fff" opacity=".56"/>
+    </g></g>`}
+    ${arioEar(false,color)}${arioEar(true,color)}
+    <path stroke="#040305" stroke-width="2.8" class="bot-shell" fill="#fff8ed" d="M100 56C49 56 34 76 34 111C34 156 53 160 100 160S166 156 166 111C166 76 151 56 100 56Z"/>
+    <path fill="#fff" d="M37 95C43 69 61 57.4 100 57.4S157 69 163 95C154 68 134 60 100 60S46 68 37 95"/>
+    <path fill="#eddfcc" d="M35.8 123C41 146 63 155 100 155S159 146 164.2 123C161 155 144 158.7 100 158.7S39 155 35.8 123"/>
+    <path class="bot-screen" fill="#101012" stroke="#030304" stroke-width="2.1" d="M100 74.5C59 74.5 45 79 45 110C45 141 56 143 100 143S155 141 155 110C155 79 141 74.5 100 74.5Z"/>
+    <path fill="#4b4a51" d="M46.4 111C46.4 81 61 75.9 100 75.9S153.6 81 153.6 111C150 84 137 77.1 100 77.1S50 84 46.4 111"/>
+    <g class="bot-face">
+      ${arioEye(left,false)}${arioEye(right || left,true)}<g class="bot-mouth">${mouth}</g>
+    </g>
+    ${style === 'classic' ? '' : `<g stroke="#0a0910" stroke-width="3.4">${arioGear(style)}</g>`}
+    ${glasses ? [77,123].map(x => `<circle cx="${x}" cy="113" r="21" fill="none" stroke="${style === 'digital' ? '#00edff' : '#ffe6c2'}" stroke-width="5"/>`).join('') : ''}
+  </g>`
+}
+
+function robotArt(style,preview = false) {
+  const sparks = ['classic','vision','explorer','digital','pilot','music','chef'].includes(style)
+  return `<g class="bot-tilt">${arioHead(style)}</g>
+    ${preview ? '' : robotHand('left') + robotHand('right')}
+    ${sparks ? `<g class="bot-sparks" transform="${style === 'chef' ? 'translate(12 15)' : 'translate(0 0)'}" fill="#ffcf08" stroke="#050406" stroke-width="1.7" stroke-linejoin="round">
+      <path d="M147.5 53L152.4 36Q153 33 156 34.6L163 39Q165 40 163.4 42.5L152.3 55.5Q151 57.5 149 56.2Q146.5 55 147.5 53Z"/>
+      <path d="M158 59L169.6 50.8Q172 49 173 51L176.7 57Q178 59.4 175 60.1L160 63.6Q158 64.2 157.4 62.2Q156.4 60.3 158 59Z"/>
+    </g>` : ''}`
+}
 function assistantFigure() {
   return `<span class="assistant-figure" data-motion="${assistantMotion}" aria-hidden="true">
     <span class="assistant-pose">
       <svg class="assistant-layer bot-svg" viewBox="0 0 200 200" focusable="false">
-        <g class="bot-tilt">
-          <g class="bot-antenna"><path d="M100 64 V40" stroke="#17171b" stroke-width="6" stroke-linecap="round"/><circle cx="100" cy="31" r="11" fill="#ffd60a" stroke="#17171b" stroke-width="4"/><circle cx="96.5" cy="27.5" r="3.2" fill="#fff6b0"/></g>
-          <g class="bot-ear bot-ear-l"><rect x="19" y="90" width="28" height="48" rx="13" fill="#b28af0" stroke="#17171b" stroke-width="4.5"/><rect x="25" y="98" width="7" height="30" rx="3.5" fill="#d6c0fa"/></g>
-          <g class="bot-ear bot-ear-r"><rect x="153" y="90" width="28" height="48" rx="13" fill="#b28af0" stroke="#17171b" stroke-width="4.5"/><rect x="168" y="98" width="7" height="30" rx="3.5" fill="#d6c0fa"/></g>
-          <rect class="bot-shell" x="36" y="62" width="128" height="104" rx="48" fill="#fdf8ee" stroke="#17171b" stroke-width="5"/>
-          <path d="M42 128 Q54 160 100 162 Q146 160 158 128 Q156 154 100 160 Q46 156 42 128Z" fill="#ebe2d0"/>
-          <rect class="bot-screen" x="50" y="76" width="100" height="74" rx="32" fill="#111115" stroke="#17171b" stroke-width="3"/>
-          <path d="M66 88 Q100 80 134 88" stroke="#34343c" stroke-width="4" fill="none" stroke-linecap="round"/>
-          <g class="bot-face">
-            <g class="bot-eye bot-eye-l"><ellipse class="bot-eye-open" cx="80" cy="111" rx="8.5" ry="11.5" fill="#fff"/><path class="bot-eye-wink" d="M70 115 Q80 103 90 115" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></g>
-            <g class="bot-eye bot-eye-r"><ellipse class="bot-eye-open" cx="120" cy="111" rx="8.5" ry="11.5" fill="#fff"/><path class="bot-eye-wink" d="M110 115 Q120 103 130 115" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></g>
-            <path class="bot-mouth" d="M91 124 H109 Q109 138 100 138 Q91 138 91 124Z" fill="#c39af5"/>
-          </g>
-        </g>
-        ${robotHand('left')}${robotHand('right')}
-        <g class="bot-sparks"><path d="M146 40 L154 24" stroke="#17171b" stroke-width="9" stroke-linecap="round"/><path d="M146 40 L154 24" stroke="#ffd60a" stroke-width="4.5" stroke-linecap="round"/><path d="M156 50 L171 42" stroke="#17171b" stroke-width="9" stroke-linecap="round"/><path d="M156 50 L171 42" stroke="#ffd60a" stroke-width="4.5" stroke-linecap="round"/></g>
+        ${robotArt(appearance.robot)}
       </svg>
     </span><span class="bot-shadow"></span><span class="assistant-spark"></span><span class="assistant-zz">z</span><span class="assistant-heart">♥</span>
   </span>`
@@ -5384,7 +5615,7 @@ function reactAssistant(motion, message) {
   document.querySelectorAll('.assistant-figure').forEach(figure => {
     figure.dataset.motion = motion
   })
-  const phrase = message || (assistantPhrases[motion] && pick(assistantPhrases[motion]))
+  const phrase = message || (motion === 'greet' ? robotStyles[appearance.robot].greeting : assistantPhrases[motion] && pick(assistantPhrases[motion]))
   const say = app.querySelector('.assistant-say')
   if (say && (phrase || motion !== 'idle')) {
     clearTimeout(say.hideTimer)
@@ -5397,7 +5628,13 @@ function reactAssistant(motion, message) {
   }
 }
 
-document.querySelectorAll('[data-robot-mount]').forEach(mount => { mount.innerHTML = assistantFigure() })
+function updateArioTitle() {
+  assistantPanel.querySelector('h2').textContent = appearance.robot === 'classic' ? 'Ario' : `Ario · ${robotStyles[appearance.robot].label}`
+}
+document.querySelectorAll('[data-robot-mount]').forEach(mount => {
+  mount.innerHTML = assistantFigure() + (mount.matches('button') ? menuIcon('edit') : '')
+})
+updateArioTitle()
 
 // Vida propia del personaje: gestos al azar en reposo, se duerme sin actividad y reacciona al tocarlo.
 let assistantLastActivity = Date.now()
@@ -5535,7 +5772,7 @@ document.addEventListener('click',event => {
     const { ready,today,overdue } = assistantSnapshot()
     const hint = ready.length ? '¿Revisamos los avisos?' : overdue.length ? '¿Vemos las vencidas?' :
       today.length ? '¿Qué toca hoy?' : '¿Planificamos mañana?'
-    reactAssistant(pick(['greet','wink','scan']),hint)
+    reactAssistant(robotStyles[appearance.robot].gesture,hint)
   }
 })
 
@@ -5754,7 +5991,7 @@ function renderAssistantConversation(keepPosition = false) {
   const welcome = assistantAvailable ? 'Hazme una pregunta o elige qué entregas quieres revisar.' :
     'Consulta entregas, revisa tareas vencidas o crea un recordatorio en Avisos.'
   log.innerHTML = (assistantHistory.length ? assistantHistory.map(chatMessage).join('') :
-    `<div class="chat-intro"><span class="chat-spark">${menuIcon('spark')}</span><strong>¿En qué te ayudo?</strong><p>${welcome}</p>${assistantProvider === 'gemini' && assistantAvailable ? '<small>Los accesos de agenda no envían tus tareas a Gemini.</small>' : ''}</div>`) +
+    `<div class="chat-intro"><span class="chat-spark">${menuIcon('spark')}</span><strong>${robotStyles[appearance.robot].intro}</strong><p>${welcome}</p>${assistantProvider === 'gemini' && assistantAvailable ? '<small>Los accesos de agenda no envían tus tareas a Gemini.</small>' : ''}</div>`) +
     (assistantBusy ? '<div class="assistant-message assistant-reply chat-wait"><i></i><i></i><i></i><span class="sr-only">Preparando la respuesta</span></div>' : '')
   if (state) updateChatTools(assistantSnapshot())
   syncComposer()
@@ -5805,7 +6042,6 @@ if (window.visualViewport) {
 
 // Órdenes de animación locales. Solo se aceptan frases completas.
 const robotCommands = new Map([
-  ['saluda',['greet','¡Hola! Aquí estoy.']],
   ['baila',['dance','¡Un paso a cada lado! ♫']],
   ['guina un ojo',['wink','¡Va un guiño!']],
   ['da una vuelta',['spin','¡Una vuelta completa!']],
@@ -5815,7 +6051,10 @@ const robotCommands = new Map([
 async function sendAssistantMessage(content, shortcut) {
   if (!content || assistantBusy) return
   const normalized = content.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('es')
-  const command = !shortcut && robotCommands.get(normalized.replace(/[¡!¿?.]/g,'').trim())
+  const persona = robotStyles[appearance.robot]
+  const phrase = normalized.replace(/[¡!¿?.]/g,'').trim()
+  const command = !shortcut && (['hola','saluda','hola ario'].includes(phrase)
+    ? [persona.gesture,persona.greeting + ' ' + persona.intro] : robotCommands.get(phrase))
   if (command) {
     const [motion,reply] = command
     assistantHistory.push({ role:'user',content,local:true },{ role:'assistant',content:reply,local:true })
@@ -5841,7 +6080,7 @@ async function sendAssistantMessage(content, shortcut) {
     try {
       const messages = assistantHistory.filter(message => !message.local).slice(-11).map(({ role,content }) => ({ role,content:content.slice(0,2400) }))
       const response = await fetch('/api/assistant', {
-        method:'POST',headers:{ 'Content-Type':'application/json' },body:JSON.stringify({ messages })
+        method:'POST',headers:{ 'Content-Type':'application/json' },body:JSON.stringify({ messages,robot:appearance.robot })
       })
       const data = await response.json()
       reply = response.ok ? data.reply : data.error
@@ -5904,6 +6143,7 @@ document.addEventListener('click', async event => {
     return
   }
   if (action === 'toggle' || action === 'open-chat') showAssistant('chat',button)
+  if (action === 'robot-style') editRobotStyle()
   if (action === 'open-alerts') showAssistant('alerts',button)
   if (action === 'chat' || action === 'alerts') showAssistant(action)
   if (Object.hasOwn(promptQuestions,action)) sendAssistantMessage(promptQuestions[action],action)

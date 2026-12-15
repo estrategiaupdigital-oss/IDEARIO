@@ -15,8 +15,8 @@ async function setup(t,provider) {
   process.env = { ...previous,IDEARIO_AI_PROVIDER:provider,GEMINI_API_KEY:'test-gemini',OPENAI_API_KEY:'test-openai',GEMINI_MODEL:'test-model' }
   t.after(() => { process.env = previous })
   const { handleAssistant } = await import('../assistant.mjs?provider=' + provider)
-  return (messages,headers = {}) => {
-    const req = Readable.from([Buffer.from(JSON.stringify({ messages }))])
+  return (messages,headers = {},robot) => {
+    const req = Readable.from([Buffer.from(JSON.stringify({ messages,robot }))])
     req.method = messages ? 'POST' : 'GET'
     req.headers = { 'content-type':'application/json',...headers }
     return handleAssistant(req,null,state,json)
@@ -69,4 +69,22 @@ test('El proveedor OpenAI explícito conserva la integración anterior',async t 
   const send = t.mock.method(globalThis,'fetch',async () => Response.json({ output:[{ content:[{ type:'output_text',text:'Hola' }] }] }))
   assert.equal((await ask([question])).body.reply,'Hola')
   assert.equal(send.mock.calls[0].arguments[0],'https://api.openai.com/v1/responses')
+})
+
+test('Ario aplica solo personalidades conocidas y mantiene privada la agenda en Gemini',async t => {
+  const ask = await setup(t,'gemini')
+  const send = t.mock.method(globalThis,'fetch',async () => Response.json({
+    candidates:[{ content:{ parts:[{ text:'Hola' }] } }]
+  }))
+  for (const style of ['chef','gamer','texto externo','constructor']) await ask([question],{},style)
+  const voices = send.mock.calls.map(call => {
+    const body = JSON.parse(call.arguments[1].body)
+    assert.deepEqual(body.contents,[{ role:'user',parts:[{ text:question.content }] }])
+    assert.doesNotMatch(call.arguments[1].body,/Entrega privada|Persona privada|texto externo/)
+    return body.systemInstruction.parts[0].text
+  })
+  assert.match(voices[0],/receta/)
+  assert.match(voices[1],/misiones/)
+  assert.match(voices[2],/cercano y alegre/)
+  assert.equal(voices[2],voices[3])
 })
