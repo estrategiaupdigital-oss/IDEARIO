@@ -339,6 +339,21 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
       if (req.method !== 'POST') return json(res,405,{})
       try {
         const body = await readBody(req)
+        if (body.action === 'clear') {
+          // Solo los avisos confirmados, nunca los que llegaron durante la solicitud.
+          if (!Array.isArray(body.clearIds) || !body.clearIds.length || body.clearIds.length > 60 ||
+              !body.clearIds.every(id => typeof id === 'string')) return json(res,400,{ error:'Selecciona los avisos que quieres vaciar.' })
+          const ids = new Set(body.clearIds)
+          const { items } = inboxFor(email)
+          const remaining = items.filter(item => !ids.has(item.id))
+          if (remaining.length !== items.length) {
+            const next = { ...inbox,[email]:remaining }
+            writeJson(inboxFile,next)
+            inbox = next
+            emit('inbox')
+          }
+          return json(res,200,inboxFor(email))
+        }
         const ids = Array.isArray(body.ids) ? new Set(body.ids.map(String)) : null
         let changed = false
         for (const item of inbox[email] || []) {

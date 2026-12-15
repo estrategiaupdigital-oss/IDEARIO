@@ -5858,8 +5858,11 @@ let liveComments = null
 
 // ---- Cronogramas compartidos con clientes (enlace por marca y mes, sin registro) ----
 let clientActivity = { enabled:false,pending:0,activity:[] }
+function pendingForMonth(brand,month) {
+  return clientActivity.activity.filter(entry => !entry.reviewed && entry.brand === brand && entry.month === month).length
+}
 function shareMonthButton(brand,month) {
-  const pendingHere = clientActivity.activity.filter(entry => !entry.reviewed && entry.brand === brand && entry.month === month).length
+  const pendingHere = pendingForMonth(brand,month)
   return `<button class="btn brand-share-button" type="button" data-action="share-month" data-id="${esc(JSON.stringify([brand,month]))}">
     ${menuIcon('link')}<span>Compartir y sincronizar</span>${pendingHere ? `<span class="client-activity-badge" title="Cambios del cliente por revisar">${pendingHere}</span>` : ''}
   </button>`
@@ -5907,7 +5910,7 @@ function inboxTaskDetails(card) {
   return fields.length ? `<span class="inbox-details">${fields.map(esc).join(' · ')}</span>` : ''
 }
 function syncInboxBadge() {
-  const button = app.querySelector('[data-action="inbox"]')
+  const button = app.querySelector('.inbox-button')
   if (!button) return
   button.setAttribute('aria-label',inboxLabel())
   button.querySelector('.inbox-badge')?.remove()
@@ -5941,7 +5944,7 @@ async function loadInbox(live = false) {
         action:{ label:'Ver avisos',run:showInbox }
       })
     }
-    if (before.unread !== result.unread || fresh.length) {
+    if (before.unread !== result.unread || before.items.length !== result.items.length || fresh.length) {
       if (modal.open && modal.querySelector('.inbox')) renderInboxList()
       syncInboxBadge()
     }
@@ -5991,6 +5994,10 @@ function renderInboxList(reset = false) {
     button.querySelector('span').textContent = groups[key].length
   }
   modal.querySelector('[data-inbox-all]').disabled = !inbox.unread
+  const clear = modal.querySelector('[data-clear-inbox]')
+  clear.disabled = !items.length
+  clear.title = filter === 'all' ? 'Vaciar todas las notificaciones' : 'Vaciar ' + inboxFilters[filter]
+  clear.setAttribute('aria-label',clear.title)
   const now = Date.now()
   const empty = filter === 'all' ? 'Aquí aparecerán las notificaciones de tu equipo.' : 'No hay notificaciones en esta categoría.'
   const focus = document.activeElement?.closest('.inbox-row')?.querySelector('[data-inbox-open]')?.dataset.inboxOpen
@@ -6013,12 +6020,29 @@ function showInbox() {
     <ol id="inbox-list" aria-label="Notificaciones"></ol>
   </div>`)
   const root = modal.querySelector('.inbox')
-  const all = document.createElement('button')
-  all.type = 'button'
-  all.dataset.inboxAll = ''
-  all.innerHTML = `${menuIcon('readAll')}Marcar todo como leído`
-  modal.querySelector('[data-close]').before(all)
-  all.onclick = () => markInboxRead()
+  modal.querySelector('[data-close]').insertAdjacentHTML('beforebegin',`<div class="notice-tools">
+    <button type="button" data-inbox-all>${menuIcon('readAll')}Marcar todo como leído</button>
+    <button type="button" data-clear-inbox class="notice-clear">${menuIcon('trash')}Vaciar</button>
+  </div>`)
+  modal.querySelector('[data-inbox-all]').onclick = () => markInboxRead()
+  modal.querySelector('[data-clear-inbox]').onclick = async event => {
+    const button = event.currentTarget
+    const filter = root.dataset.filter
+    const clearIds = inbox.items.filter(item => filter === 'all' || inboxGroup(item) === filter).map(item => item.id)
+    const scope = filter === 'all' ? 'todas tus notificaciones' : 'las notificaciones de «' + inboxFilters[filter] + '»'
+    if (!clearIds.length || !confirm('¿Vaciar ' + scope + '? Se quitarán de tu bandeja (' + clearIds.length + '). Las tareas y los comentarios se conservarán.')) return
+    button.disabled = true
+    try {
+      const result = await accessRequest('/api/inbox','POST',{ action:'clear',clearIds })
+      if (result.items.some(item => clearIds.includes(item.id))) throw Error()
+      inbox = result
+      renderInboxList(true)
+      syncInboxBadge()
+    } catch {
+      renderInboxList()
+      notify('No se pudieron vaciar las notificaciones. Inténtalo de nuevo.','error')
+    }
+  }
   renderInboxList()
   root.addEventListener('click',event => {
     const filter = event.target.closest('[data-inbox-filter]')
@@ -6045,21 +6069,64 @@ function showInbox() {
   })
 }
 
+// Sin sesión, el punto de corte solo pertenece a este navegador.
+const localActivityKey = 'ideario-client-activity-after'
+function activityPath(after) {
+  return '/api/client-activity' + (after ? '?after=' + encodeURIComponent(after) : '')
+}
+function syncActivityBadges() {
+  const button = app.querySelector('.client-activity-button')
+  const pending = clientActivity.pending
+  if (button) {
+    button.setAttribute('aria-label','Actividad de clientes' + (pending ? ': ' + pending + ' por revisar' : ''))
+    button.querySelector('.client-activity-badge')?.remove()
+    if (pending) button.insertAdjacentHTML('beforeend',`<span class="client-activity-badge">${pending > 99 ? '99+' : pending}</span>`)
+  }
+  for (const share of app.querySelectorAll('.brand-share-button[data-id]')) {
+    const [brand,month] = JSON.parse(share.dataset.id)
+    const count = pendingForMonth(brand,month)
+    if (count !== Number(share.querySelector('.client-activity-badge')?.textContent || 0)) share.outerHTML = shareMonthButton(brand,month)
+  }
+}
+async function clearClientActivity(button) {
+  const through = clientActivity.activity[0]?.id
+  if (!through || !confirm('¿Vaciar todas las notificaciones de clientes de tu vista? Se conservarán los comentarios, los cambios del cronograma y los avisos de los demás.')) return
+  button.disabled = true
+  try {
+    const personal = workspaceSession.user?.email
+    const result = personal
+      ? await accessRequest('/api/client-activity','POST',{ action:'clear',through })
+      : await accessRequest(activityPath(through))
+    if (!result.activity || result.activity.some(item => item.id === through)) throw Error()
+    if (!personal) localStorage.setItem(localActivityKey,through)
+    clientActivity = { enabled:true,...result }
+    syncActivityBadges()
+    renderClientActivityList()
+  } catch {
+    button.disabled = false
+    notify('No se pudieron vaciar los avisos de clientes. Inténtalo de nuevo.','error')
+  }
+}
 async function loadClientActivity(live = false) {
   if (window.IDEARIO_PREVIEW || !workspaceSession || workspaceSession.role !== 'team') return
   try {
     const before = clientActivity.pending
     const latest = clientActivity.activity[0]?.id
-    const result = await accessRequest('/api/client-activity')
+    let after
+    if (!workspaceSession.user?.email) {
+      try { after = localStorage.getItem(localActivityKey) } catch {}
+    }
+    const result = await accessRequest(activityPath(after))
     clientActivity = { enabled:true,...result }
     const newest = result.activity[0]
     // El equipo con bandeja ya recibe esta misma novedad por el evento inbox.
     if (live && !myPerson() && newest && newest.id !== latest && !newest.reviewed) {
       notify(newest.brandName,'info',{ category:'Clientes',body:activitySummary(newest),status:'Por revisar',action:{ label:'Ver actividad',run:showClientActivity } })
     }
-    if (before !== result.pending || live) {
+    if (before !== result.pending || live || !app.querySelector('.client-activity-button')) {
+      if (app.querySelector('.client-activity-button')) syncActivityBadges()
+      else if (!inlineEdit && !modal.open && !dragging) render()
       if (modal.open && modal.querySelector('.client-activity')) renderClientActivityList()
-      if (!inlineEdit && !modal.open && !dragging) render()
     }
   } catch {}
 }
@@ -6071,7 +6138,10 @@ function renderClientActivityList() {
   if (!list) return
   const items = clientActivity.activity
   list.innerHTML = `<div class="client-activity-head"><p>${clientActivity.pending ? `<strong>${clientActivity.pending}</strong> por revisar` : 'Todo revisado'}</p>
-      ${clientActivity.pending ? '<button class="btn" type="button" data-review-all>Marcar todo como revisado</button>' : ''}</div>
+      <div class="notice-tools">
+        ${clientActivity.pending ? `<button type="button" data-review-all>${menuIcon('readAll')}Marcar todo como revisado</button>` : ''}
+        <button type="button" data-clear-activity class="notice-clear" ${items.length ? '' : 'disabled'}>${menuIcon('trash')}Vaciar</button>
+      </div></div>
     <ol>${items.length ? items.map(entry => `<li>${noticeCard({
       category:entry.brandName + (monthPattern.test(entry.month) ? ' · ' + monthLabel(entry.month) : ''),
       time:noticeTime(entry.at),title:activitySummary(entry),body:entry.value.slice(0,400),
@@ -6118,6 +6188,8 @@ function showClientActivity() {
   renderClientActivityList()
   const root = modal.querySelector('.client-activity')
   root.addEventListener('click',async event => {
+    const clear = event.target.closest('[data-clear-activity]')
+    if (clear) return clearClientActivity(clear)
     const review = event.target.closest('[data-activity-review]')
     const all = event.target.closest('[data-review-all]')
     const open = event.target.closest('[data-activity-open]')

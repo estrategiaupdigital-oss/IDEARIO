@@ -3769,12 +3769,17 @@ dialog.color-sheet::backdrop{background:#0008}
   flex:none;display:flex;align-items:center;gap:12px;margin:0;padding:25px 22px 18px 30px;border:0
 }
 :root #modal:has(.inbox)>header #workspace-dialog-title{font-size:clamp(21px,3.5vw,28px);letter-spacing:-.04em;font-weight:760;margin:0 auto 0 0}
-#modal:has(.inbox) [data-inbox-all]{
-  display:flex;align-items:center;justify-content:center;gap:7px;border:0;background:none;
-  color:var(--accent-ink);min-height:38px;padding:0 3px;font-size:15px;font-weight:700;cursor:pointer
+#modal .notice-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#modal .notice-tools button{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:none;
+  color:var(--accent-ink);min-height:40px;padding:0 4px;font-size:14px;font-weight:700;cursor:pointer;border-radius:9px
 }
-#modal:has(.inbox) [data-inbox-all] .menu-icon{width:24px;height:24px;color:inherit}
-#modal:has(.inbox) [data-inbox-all]:disabled{color:var(--muted);opacity:.7;cursor:default}
+#modal .notice-tools .notice-clear{color:var(--danger);background:var(--danger-bg);padding:0 10px}
+#modal .notice-tools .menu-icon{width:18px;height:18px;color:inherit}
+#modal .notice-tools button:disabled{color:var(--muted);background:none;opacity:.65;cursor:default}
+#modal .notice-tools .notice-clear:enabled:hover{background:color-mix(in srgb,var(--danger) 17%,var(--surface))}
+#modal .client-activity-head{gap:6px}
+#modal .client-activity-head .notice-tools{margin-left:auto}
 :root dialog#modal:has(.inbox)>header [data-close]{width:34px;height:34px;border:0;background:none;color:var(--muted)}
 #modal:has(.inbox) button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-3px}
 .inbox{display:flex;flex-direction:column;min-height:0;padding-bottom:12px}
@@ -3877,7 +3882,18 @@ dialog.color-sheet::backdrop{background:#0008}
 @media(max-width:650px){
   #modal[open]:has(.inbox){width:calc(100% - 12px);max-height:calc(100dvh - 14px)}
   :root dialog#modal[open]:has(.inbox)>header{display:grid;grid-template-columns:1fr auto;gap:0;padding:12px 14px 6px 16px}
-  #modal:has(.inbox) [data-inbox-all]{grid-row:2;grid-column:1/-1;justify-self:start;font-size:13px;padding:0;min-height:32px}
+  #modal:has(.inbox) .notice-tools{grid-row:2;grid-column:1/-1;margin-block:3px}
+  #modal .notice-tools{justify-content:space-between;width:100%;gap:4px}
+  #modal .notice-tools button{font-size:12.5px;gap:4px;padding:0;min-height:38px}
+  #modal .notice-tools .notice-clear{padding-inline:8px}
+  :root dialog#modal[open]:has(.client-activity){padding:0;display:flex;flex-direction:column;max-height:calc(100dvh - 16px)}
+  :root dialog#modal[open]:has(.client-activity)>header{flex:none;gap:6px;margin:0;padding:10px 14px}
+  #modal:has(.client-activity)>header #workspace-dialog-title{font-size:18px;font-weight:700}
+  #modal:has(.client-activity)>header #workspace-dialog-title .menu-icon{display:none}
+  #modal .client-activity{padding:10px 14px;min-height:0;grid-template-rows:auto minmax(0,1fr)}
+  #modal .client-activity ol{max-height:none}
+  #modal .client-activity-head .notice-tools:has(>button:only-child){width:auto}
+  #modal .client-activity-head p{font-size:13px}
   #modal:has(.inbox)>header [data-close]{grid-row:1;grid-column:2}
   .inbox-filters{margin:0 10px 8px;gap:2px;padding:3px;grid-template-columns:repeat(4,1fr)}
   .inbox-filters button{font-size:12px;padding:4px 1px;gap:3px;flex-direction:column;min-height:48px}

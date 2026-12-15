@@ -53,13 +53,24 @@ export function createShares({ store,origin,getState,updateWorkspace,comments,is
     const item = { id:randomBytes(9).toString('base64url'),at:new Date().toISOString(),reviewed:false,...entry }
     commit(draft => {
       draft.activity.push(item)
-      draft.activity = draft.activity.slice(-500)
+      if (draft.activity.length > 500) {
+        const expired = draft.activity.shift()
+        for (const [email,id] of Object.entries(draft.clearedThrough || {})) {
+          if (id === expired.id) delete draft.clearedThrough[email]
+        }
+      }
     })
     events('activity')
     onActivity?.(item)
     return item
   }
-  const pending = () => data.activity.filter(entry => !entry.reviewed).length
+  // Cada cuenta puede vaciar su vista sin modificar el historial ni la revisión del equipo.
+  const pending = (items = data.activity) => items.filter(entry => !entry.reviewed).length
+  function activityFor(after) {
+    const start = after ? data.activity.findIndex(entry => entry.id === after) + 1 : 0
+    const items = data.activity.slice(start)
+    return { pending:pending(items),activity:items.slice(-80).reverse() }
+  }
   // Límite sencillo de escrituras por enlace para evitar abusos.
   const hits = new Map()
   function allow(token) {
@@ -152,10 +163,25 @@ export function createShares({ store,origin,getState,updateWorkspace,comments,is
     if (!isTeam(req)) return json(res,403,{ error:'Acceso reservado al equipo.' })
     if (req.method !== 'GET' && origin && req.headers.origin !== origin) return json(res,403,{ error:'Origen no autorizado.' })
     if (path === '/api/client-activity') {
-      if (req.method === 'GET') return json(res,200,{ pending:pending(),activity:data.activity.slice(-80).reverse() })
+      const email = userFor(req)?.email?.trim().toLowerCase()
+      const after = () => email ? data.clearedThrough?.[email] : url.searchParams.get('after')
+      if (req.method === 'GET') return json(res,200,activityFor(after()))
       if (req.method !== 'POST') return json(res,405,{})
       let body
       try { body = await readBody(req) } catch { return json(res,400,{}) }
+      if (body?.action === 'clear') {
+        if (!email) return json(res,401,{ error:'Inicia sesión para vaciar los avisos de tu cuenta.' })
+        const end = data.activity.findIndex(entry => entry.id === body.through)
+        if (end < 0) return json(res,409,{ error:'Actualiza la actividad y vuelve a intentarlo.' })
+        if (end > data.activity.findIndex(entry => entry.id === after())) {
+          commit(draft => {
+            draft.clearedThrough ??= {}
+            draft.clearedThrough[email] = body.through
+          })
+          events('activity')
+        }
+        return json(res,200,activityFor(after()))
+      }
       const ids = Array.isArray(body.ids) ? new Set(body.ids) : null
       commit(draft => {
         for (const entry of draft.activity) {
@@ -163,7 +189,7 @@ export function createShares({ store,origin,getState,updateWorkspace,comments,is
         }
       })
       events('activity')
-      return json(res,200,{ pending:pending() })
+      return json(res,200,{ pending:activityFor(after()).pending })
     }
     if (req.method === 'GET') {
       const brand = brandKey(url.searchParams.get('brand'))
