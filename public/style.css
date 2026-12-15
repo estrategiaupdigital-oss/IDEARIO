@@ -1851,7 +1851,25 @@ button[aria-current=page]>.menu-icon::before::before{
 @media(prefers-reduced-motion:reduce){.assistant-pose{translate:none!important;rotate:none!important;scale:none!important}}
 
 /* Cronogramas compartidos con clientes */
-.brand-month-share{display:flex;justify-content:flex-end;padding:0 14px 10px}
+.brand-month-share{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:0 14px 10px}
+:root #app #contenido .brand-month-share .brand-delete-table{
+  gap:6px;color:var(--danger);background:transparent;border:1px solid var(--line);box-shadow:none
+}
+:root #app #contenido .brand-month-share .brand-delete-table .menu-icon{color:inherit;width:16px;height:16px}
+:root #app #contenido .brand-month-share .brand-delete-table:is(:hover,:focus-visible){background:var(--danger-bg);border-color:var(--danger)}
+.table-delete-confirm{display:grid;gap:12px;overflow-wrap:anywhere;line-height:1.5}
+.table-delete-confirm p{margin:0}
+.table-delete-warning{padding:10px 12px;border-radius:10px;background:var(--danger-bg);color:var(--danger)}
+:root #modal[open]:has(.table-delete-confirm) .workspace-form>footer button[type=submit]{
+  background:var(--danger);color:var(--surface);border:0;margin:0
+}
+@media(max-width:600px){
+  .brand-month-share{padding-inline:4px;gap:6px}
+  :root #app #contenido .brand-month-share .btn{padding-inline:9px;min-height:42px;font-size:12px;gap:5px}
+}
+@media(max-width:395px){
+  :root #app #contenido .brand-month-share .btn{flex:1 1 100%;justify-content:center}
+}
 .brand-share-button,.client-activity-button{position:relative;gap:6px}
 .client-activity-badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--danger,#c0392b);color:#fff;font-size:10.5px;font-weight:700;line-height:1}
 :root[data-theme=dark] .client-activity-badge{background:#e5486b}

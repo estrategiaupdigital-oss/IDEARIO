@@ -2884,9 +2884,41 @@ function createSidebarBrand(source) {
     },null,title)
 }
 
+function removeBrandTable(brand,month) {
+  if (!monthPattern.test(month) && month !== 'undated') return
+  const label = month === 'undated' ? 'Sin mes' : monthLabel(month)
+  const tableTasks = data => tasksInBrandMonth(tasksForBrand(data,brand.key),month)
+  const tasks = tableTasks(state)
+  const confirmed = new Set(tasks.map(task => task.id))
+  const hidden = route === brandRoute(brand.key) ? tasks.length - filteredBrandTasks(tasks).length : 0
+  const count = tasks.length === 1 ? 'su única tarea' : 'sus ' + tasks.length + ' tareas'
+  editForm('Eliminar tabla',`<div class="table-delete-confirm">
+    <strong>${esc(brand.name)} · ${esc(label)}</strong>
+    <p>Se eliminará esta tabla${tasks.length ? ' junto con ' + count : ' vacía'} para todo el equipo. Esta acción no se puede deshacer.</p>
+    ${hidden ? `<p class="table-delete-warning">${hidden === 1 ? 'Se incluye 1 tarea oculta' : 'Se incluyen ' + hidden + ' tareas ocultas'} por los filtros actuales.</p>` : ''}
+  </div>`,async () => {
+    const saved = await change(data => {
+      requireBrand(data,brand.key)
+      // Si hay un conflicto, no borrar tareas que no estaban en la confirmación.
+      const current = tableTasks(data)
+      if (current.length !== confirmed.size || current.some(task => !confirmed.has(task.id))) {
+        throw Object.assign(Error('La tabla cambió. Cancela y vuelve a revisar las tareas antes de eliminarla.'),{ spanish:true })
+      }
+      data.tasks = data.tasks.filter(task => !confirmed.has(task.id))
+      forgetBrandMonth(data,brand.key,month)
+    })
+    if (saved) {
+      if (route === brandRoute(brand.key) && brandMonth() === month) go(route,{ month:'all' })
+      notify('Tabla eliminada.')
+    }
+    return saved
+  },null,'Eliminar tabla',true)
+}
+
 function removeBrandEntry(brand,month) {
-  const title = month ? 'Eliminar mes' : 'Eliminar marca'
-  if (!month && !brand.key) {
+  if (month) return removeBrandTable(brand,month)
+  const title = 'Eliminar marca'
+  if (!brand.key) {
     const count = tasksForBrand(state,'').length
     editForm('Eliminar Sin marca',`<p class="month-help">${count ? `Se eliminarán las ${count} ${count === 1 ? 'tarea' : 'tareas'} que no tienen marca. Esta acción es permanente.` : 'No hay tareas sin marca.'} Los proyectos sin marca se conservan en Proyectos.</p>`,async () => {
       const saved = await change(data => {
@@ -2902,18 +2934,10 @@ function removeBrandEntry(brand,month) {
     },null,'Eliminar',true)
     return
   }
-  const detail = month
-    ? `Se eliminarán el mes ${esc(month === 'undated' ? 'Sin mes' : monthLabel(month))} y todas sus tareas de ${esc(brand.name)}. Esta acción es permanente.`
-    : `Se eliminará ${esc(brand.name)} de Marcas. Los proyectos, las tareas y los meses guardados quedarán en Sin marca y la portada y la foto de la marca se eliminarán.`
+  const detail = `Se eliminará ${esc(brand.name)} de Marcas. Los proyectos, las tareas y los meses guardados quedarán en Sin marca y la portada y la foto de la marca se eliminarán.`
   editForm(title,`<p class="month-help">${detail}</p>`,async () => {
     const saved = await change(data => {
       requireBrand(data,brand.key)
-      if (month) {
-        const removed = new Set(tasksInBrandMonth(tasksForBrand(data,brand.key),month).map(task => task.id))
-        data.tasks = data.tasks.filter(task => !removed.has(task.id))
-        forgetBrandMonth(data,brand.key,month)
-        return
-      }
       for (const project of data.projects) {
         if (brandKey(project.brand) === brand.key) project.brand = ''
       }
@@ -2922,9 +2946,8 @@ function removeBrandEntry(brand,month) {
       data.brandProfiles = (data.brandProfiles ?? []).filter(entry => entry.key !== brand.key)
     })
     if (saved) {
-      if (!month) go('brands')
-      else if (route === brandRoute(brand.key) && brandMonth() === month) go(route,{ month:'all' })
-      notify(month ? 'Mes eliminado.' : 'Marca eliminada.')
+      go('brands')
+      notify('Marca eliminada.')
     }
     return saved
   },null,title,true)
@@ -3113,8 +3136,13 @@ const tasksInBrandMonth = (tasks, month) => tasks.filter(task => month === 'all'
 const brandTaskCount = tasks => `${tasks.length} ${tasks.length === 1 ? 'tarea' : 'tareas'}`
 
 function renderBrandTaskGroups(tasks,brand,month) {
-  if (!tasks.length) return '<div class="brand-month-group"><p class="empty">No hay tareas en esta vista.</p></div>'
   const groups = new Map()
+  if (!tasks.length) {
+    const emptyMonth = monthPattern.test(month) && savedBrandMonths(state,brand.key).includes(month) &&
+      !tasksInBrandMonth(tasksForBrand(state,brand.key),month).length
+    if (!emptyMonth) return '<div class="brand-month-group"><p class="empty">No hay tareas en esta vista.</p></div>'
+    groups.set(month,[])
+  }
   for (const task of tasks) {
     const key = monthOf(task)
     if (!groups.has(key)) groups.set(key,[])
@@ -3127,7 +3155,11 @@ function renderBrandTaskGroups(tasks,brand,month) {
     const open = month !== 'all' || brandSearch.trim() || !collapsedMonths.has(groupKey)
     return `<details class="brand-month-group" data-month-group="${esc(groupKey)}" ${open ? 'open' : ''}>
       <summary><strong>${esc(label)}</strong><span class="brand-month-count">${brandTaskCount(groupTasks)}</span></summary>
-      ${monthPattern.test(key) && brand.key ? `<div class="brand-month-share">${shareMonthButton(brand.key,key)}</div>` : ''}
+      <div class="brand-month-share">
+        ${monthPattern.test(key) && brand.key ? shareMonthButton(brand.key,key) : ''}
+        <button type="button" class="btn brand-delete-table" data-action="remove-brand-table"
+          data-id="${esc(JSON.stringify([brand.key,key || 'undated']))}" aria-label="Eliminar tabla de ${esc(brand.name)} · ${esc(label)}">${menuIcon('trash')}Eliminar tabla</button>
+      </div>
       <div class="table-wrap task-list-table brand-table" tabindex="0" role="region" aria-label="Tabla de tareas por marca: ${esc(label)}">
         <table role="table">
           <thead role="rowgroup"><tr role="row">${brandColumns.map(([field,label]) => `<th role="columnheader" scope="col" data-task-field="${field}">${label}</th>`).join('')}</tr></thead>
@@ -4642,6 +4674,7 @@ const actions = {
   'duplicate-sidebar-month': withBrandEntry(editBrandMonth),
   'move-sidebar-month': withBrandEntry((brand,month) => editBrandMonth(brand,month,true)),
   'remove-sidebar-brand-entry': withBrandEntry(removeBrandEntry),
+  'remove-brand-table': withBrandEntry(removeBrandTable),
   'copy-brand-link': withBrandEntry(copyBrandLink),
   'add-brand-month-task': withBrandEntry((brand,month) => {
     go(brandRoute(brand.key),{ month })
