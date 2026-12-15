@@ -6,22 +6,20 @@ const motionQuery = matchMedia('(prefers-reduced-motion: reduce)')
 const liteDevice = document.documentElement.classList.contains('lite')
 const reducedMotion = { get matches() { return motionQuery.matches || liteDevice } }
 const entranceAnimations = new WeakMap()
-function animateEntrance(element, { x = 0, y = 9, scale = .99, opacity = .56, duration = 250 } = {}) {
-  duration = Math.min(duration,160)
-  opacity = Math.max(opacity,.8)
-  y = Math.min(y,6)
-  if (reducedMotion.matches || typeof element?.animate !== 'function') return
+const glide = 'cubic-bezier(.19,1,.28,1)'
+function animateEntrance(element, { x = 0, y = 12, scale = 1, opacity = .5, duration = 300, delay = 0 } = {}) {
+  if (reducedMotion.matches || document.hidden || typeof element?.animate !== 'function') return
   entranceAnimations.get(element)?.cancel()
   const animation = element.animate([
-    { opacity, transform:`translate(${x}px,${y}px) scale(${scale})` },
+    { opacity, transform:`translate3d(${x}px,${y}px,0) scale(${scale})` },
     { opacity:1, transform:'none' }
-  ], { id:'ideario-entrance', duration,easing:'cubic-bezier(.2,.75,.24,1)' })
+  ], { id:'ideario-entrance',duration,delay,easing:glide,fill:'backwards' })
   entranceAnimations.set(element,animation)
 }
 
 function renderWithMotion(selector, x = 0) {
   render()
-  animateEntrance(app.querySelector(selector),{ x,y:x ? 0 : 5,scale:1,opacity:.73,duration:220 })
+  animateEntrance(app.querySelector(selector),{ x:x * 2,y:x ? 0 : 14,opacity:.55,duration:280 })
 }
 const desktopView = new URLSearchParams(location.search).get('vista') === 'escritorio'
 // Celulares (app de Android, iPhone o cualquier navegador): navegación de app normal,
@@ -181,7 +179,7 @@ const idearioLogo = `<svg class="top-brand" viewBox="195 573 1285 388" role="img
 </svg>`
 const logoLetters = () => app.querySelectorAll('.ideario-lettering use')
 function animateIdearioLogo(previousColors = []) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (reducedMotion.matches) return
   logoLetters().forEach((letter,index) => {
     if (typeof letter.animate !== 'function') return
     letter.getAnimations?.().forEach(animation => animation.cancel())
@@ -696,8 +694,10 @@ async function refresh() {
   }
   if (inlineEdit) return
   if (latest && (state?.revision ?? -1) < latest.revision && !saving) {
+    const firstView = !state
     state = latest
     render()
+    if (firstView) animateNavigation('',route)
   } else if (!saving && ((['home','brands'].includes(route) && renderedDay !== localDay()) ||
     (['calendar','timeline'].includes(route) && calendarRenderedDay !== calendarToday()))) {
     render()
@@ -792,35 +792,55 @@ function routePosition(value) {
   const page = state?.pages.findIndex(item => 'page/' + item.id === value) ?? -1
   return routeOrder.length + Math.max(page,0)
 }
-// Entrada de pantalla: desliza el contenido según la dirección y muestra en cascada los bloques visibles.
-function animateNavigation(from, to) {
+// Medir solo los primeros bloques evita recorrer listas largas o animar toda la página.
+const motionGroups = '.home-v3,.home-fx,.brand-overview-grid,.people-grid,.calendar-shell,.timeline-page,.timeline-layout,.projects-page,.projects-layout,.projects-main,.brand-board,.brand-workspace,.document'
+let navigationFrame = 0
+function animateNavigation(from, to, source) {
+  if (reducedMotion.matches || document.hidden || !app.animate) return
   const content = app.querySelector('.content')
-  if (!content || reducedMotion.matches || typeof content.animate !== 'function') return
-  const direction = routePosition(to) >= routePosition(from) ? 1 : -1
-  const easing = 'cubic-bezier(.2,.8,.2,1)'
-  content.animate([{ transform:`translateX(${direction * 16}px)` },{ transform:'none' }],{ duration:240,easing })
-  const limit = innerHeight
-  // En celulares se animan menos bloques y más rápido: la entrada se siente ágil.
-  const phone = matchMedia('(pointer:coarse)').matches
-  const most = phone ? 6 : 12
-  const blocks = []
-  for (const element of content.children) {
-    const box = element.getBoundingClientRect()
-    if (box.top > limit || blocks.length >= most) break
-    if (box.height > limit * .6 && element.children.length > 1) {
-      for (const child of element.children) {
-        const inner = child.getBoundingClientRect()
-        if (inner.height && inner.top < limit && blocks.length < most) blocks.push(child)
+  if (!content) return
+  const back = from && (routePosition(to) < routePosition(from) || (to === 'brands' && from.startsWith('brands/')))
+  const direction = back ? -1 : 1
+  const compact = mobileLayout.matches
+  const height = innerHeight
+  const width = innerWidth
+  const visible = []
+  let budget = 28
+  function collect(parent) {
+    for (const element of parent.children) {
+      if (--budget < 0) break
+      if (element.matches(motionGroups)) {
+        collect(element)
+        continue
       }
-    } else if (box.height) blocks.push(element)
+      const box = element.getBoundingClientRect()
+      if (box.height && box.bottom > 0 && box.top < height && box.right > 0 && box.left < width && box.height < height * 1.6) {
+        visible.push({ element,box })
+      }
+    }
   }
-  blocks.forEach((element,index) => element.animate(
-    [{ opacity:0,transform:'translateY(12px) scale(.985)' },{ opacity:1,transform:'none' }],
-    { duration:phone ? 220 : 260,delay:index * (phone ? 22 : 30),easing,fill:'backwards' }
-  ))
+  collect(content)
+  // En móvil el orden visual de las tarjetas puede cambiar con CSS Grid.
+  visible.sort((a,b) => a.box.top - b.box.top || a.box.left - b.box.left)
+  visible.slice(0,compact ? 5 : 8).forEach(({ element,box },i) => {
+    // Evitar que la entrada cree una barra de desplazamiento horizontal.
+    const boundedX = x => Math.max(-box.left,Math.min(x,width - box.right))
+    if (source && element.matches('.brand-cover')) {
+      const dx = source.left + source.width / 2 - box.left - box.width / 2
+      const dy = source.top + source.height / 2 - box.top - box.height / 2
+      animateEntrance(element,{ x:boundedX(dx * .35),y:dy * .45,scale:.88,opacity:.7,duration:390 })
+      return
+    }
+    const card = element.matches('.fx-card,.brand-overview-card,.person-card,.project-panel')
+    const side = card && box.width < width * .48 ? Math.sign(box.left + box.width / 2 - width / 2) : direction
+    animateEntrance(element,{
+      x:boundedX(side * (compact ? 34 : 44)), y:i ? 18 : 0, scale:card ? .975 : 1,
+      opacity:.14, duration:compact ? 320 : 350, delay:Math.min(i * 36,126)
+    })
+  })
 }
 
-function go(next, { showSidebar = false, month } = {}) {
+function go(next, { showSidebar = false, month, person = '', source } = {}) {
   const navigated = route !== next
   const previousRoute = route
   route = next
@@ -830,18 +850,16 @@ function go(next, { showSidebar = false, month } = {}) {
   if (brand) expandedBrandMenus.set(brand.key,true)
   mobileMenu = showSidebar
   projectFilter = ''
-  personFilter = ''
+  personFilter = person
   brandSearch = ''
   brandStatusFilter = ''
   location.hash = brand ? brandAddress(brand.key,brandMonth()) : next
   render()
   window.scrollTo(0, 0)
-  requestAnimationFrame(() => {
-    if (route !== next) return
-    if (navigated) {
-      animateNavigation(previousRoute,next)
-      if (assistantMotion === 'idle') reactAssistant('hop')
-    }
+  cancelAnimationFrame(navigationFrame)
+  navigationFrame = requestAnimationFrame(() => {
+    if (route !== next || reducedMotion.matches) return
+    if (navigated) animateNavigation(previousRoute,next,source)
     app.querySelectorAll('.nav.active,.mobile-nav [aria-current="page"]').forEach(item => item.classList.add('nav-flash'))
   })
 }
@@ -1886,7 +1904,7 @@ function renderWeeklyBrands(now, today, openBrands) {
           <span class="brand-week-name"><strong>${esc(group.name)}</strong><span class="brand-health ${status[0]}">${status[1]}</span></span>
           <span class="brand-week-counts">${metrics.map(([id,label]) => `<span${counts[id] ? '' : ' class="is-zero"'}><strong>${counts[id]}</strong> ${label}</span>`).join('')}</span>
         </summary>
-        ${tasks.length ? renderList(tasks,today) : '<p class="brand-week-empty">Esta marca no tiene entregas registradas para el período.</p>'}
+        ${tasks.length ? renderList(tasks,today,!openBrands.has(key)) : '<p class="brand-week-empty">Esta marca no tiene entregas registradas para el período.</p>'}
       </details>`
     }).join('') : '<p>Añade un proyecto y asígnale una marca para empezar.</p>'}
   </section>`
@@ -3264,30 +3282,66 @@ const priorityTag = task => taskPill('priority',{ id:task.priority || '',name:ta
 // Listas largas: se dibujan las primeras filas al instante y el resto justo después, en pequeños bloques.
 const deferredRows = new Map()
 let deferredSeq = 0
-function deferRows(rows, renderRow, first = 24) {
-  if (rows.length <= first + 8) return rows.map(renderRow).join('')
+function deferRows(rows, renderRow, lazy) {
+  const first = lazy ? 0 : (liteDevice || mobileLayout.matches ? 12 : 24)
+  if (!lazy && rows.length <= first + 8) return rows.map(renderRow).join('')
   const id = ++deferredSeq
-  deferredRows.set(id,{ rows:rows.slice(first),renderRow })
+  deferredRows.set(id,{ rows,renderRow,offset:first })
   return rows.slice(0,first).map(renderRow).join('') + `<tr hidden data-defer-rows="${id}"></tr>`
 }
+// Una cola por vista. Las tablas cerradas esperan a que se abran.
+// El tiempo real de cada lote determina cuántas filas preparar en el siguiente.
 function flushDeferredRows() {
-  for (const marker of document.querySelectorAll('tr[data-defer-rows]')) {
-    const id = Number(marker.dataset.deferRows)
-    const rest = deferredRows.get(id)
-    deferredRows.delete(id)
-    if (!rest) { marker.remove(); continue }
-    let offset = 0
-    const step = () => {
-      if (!marker.isConnected) return
-      marker.insertAdjacentHTML('beforebegin',rest.rows.slice(offset,offset + 20).map(rest.renderRow).join(''))
-      offset += 20
-      if (offset < rest.rows.length) (window.requestIdleCallback || setTimeout)(step,{ timeout:120 })
+  const queue = []
+  let scheduled = false
+  let batch = liteDevice ? 4 : 10
+  function schedule() {
+    if (scheduled || !queue.length) return
+    scheduled = true
+    if (window.requestIdleCallback) window.requestIdleCallback(step,{ timeout:100 })
+    else setTimeout(step,24)
+  }
+  function step() {
+    scheduled = false
+    const job = queue.shift()
+    const { marker,details,rows,renderRow,offset } = job
+    if (!marker.isConnected) return schedule()
+    if (details && !details.open) {
+      waitForOpen(job)
+    } else {
+      const start = performance.now()
+      const end = Math.min(rows.length,offset + batch)
+      marker.insertAdjacentHTML('beforebegin',rows.slice(offset,end).map(renderRow).join(''))
+      const elapsed = performance.now() - start
+      if (elapsed > 5) batch = Math.max(1,Math.floor(batch / 2))
+      else if (elapsed < 3) batch = Math.min(20,batch + 2)
+      job.offset = end
+      if (end < rows.length) queue.push(job)
       else marker.remove()
     }
-    ;(window.requestIdleCallback || setTimeout)(step,{ timeout:120 })
+    schedule()
   }
+  function waitForOpen(job) {
+    job.details.addEventListener('toggle',function opened() {
+      if (!this.open) return
+      this.removeEventListener('toggle',opened)
+      queue.unshift(job)
+      schedule()
+    })
+  }
+  for (const marker of app.querySelectorAll('tr[data-defer-rows]')) {
+    const id = Number(marker.dataset.deferRows)
+    const job = deferredRows.get(id)
+    deferredRows.delete(id)
+    if (!job) { marker.remove(); continue }
+    job.marker = marker
+    job.details = marker.closest('.brand-week')
+    if (job.details && !job.details.open) waitForOpen(job)
+    else queue.push(job)
+  }
+  schedule()
 }
-function renderList(tasks, today) {
+function renderList(tasks, today, lazy = false) {
   return `<div class="table-wrap task-list-table"><table role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Tarea</th><th scope="col" role="columnheader">Estado</th><th scope="col" role="columnheader">Responsable</th><th scope="col" role="columnheader">Proyecto</th><th scope="col" role="columnheader">Fecha</th><th scope="col" role="columnheader">Prioridad</th></tr></thead><tbody role="rowgroup">
   ${deferRows(tasks,task => {
     const late = today && isOverdue(task,today)
@@ -3299,7 +3353,7 @@ function renderList(tasks, today) {
       ${taskCell(task,'due',dateLabel(task.due) + (late ? ' <span class="late-label">Vencida</span>' : ''),late ? 'late-date' : '')}
       ${taskCell(task,'priority',priorityTag(task))}
     </tr>`
-  })}
+  },lazy)}
   </tbody></table>${tasks.length ? '' : '<p class="empty">No hay tareas con estos filtros.</p>'}</div>`
 }
 
@@ -3473,9 +3527,9 @@ function openDialog(title, body, icon) {
   modal.setAttribute('aria-labelledby','workspace-dialog-title')
   modal.innerHTML = `<header><h2 id="workspace-dialog-title">${icon ? menuIcon(icon) : ''}${esc(title)}</h2><button class="icon-btn" data-close aria-label="Cerrar">${menuIcon('close')}</button></header>${body}`
   modal.querySelector('[data-close]').onclick = () => modal.close()
-  if (!modal.open) modal.showModal()
+  if (!modal.open) modal.showModal() // La apertura ya tiene una transición CSS.
+  else animateEntrance(modal,{ y:13,scale:.98,duration:240 })
   syncCovered()
-  animateEntrance(modal,{ y:13,scale:.98,duration:240 })
 }
 const field = (label, name, value = '', extra = '') => `<label>${label}<input name="${name}" value="${esc(value)}" ${extra}></label>`
 const select = (label, name, list, value) => `<label>${label}<select name="${name}" aria-label="${esc(label)}">${options(list,value)}</select></label>`
@@ -4276,11 +4330,9 @@ const actions = {
       : '.sidebar-brand-month[aria-current="page"]'
     app.querySelector(focus)?.focus({ preventScroll:true })
   },
-  'open-brand': key => {
-    const person = personFilter
-    go(key)
-    personFilter = person
-    render()
+  'open-brand': (key,button) => {
+    const source = reducedMotion.matches ? null : button?.closest('.brand-overview-card')?.getBoundingClientRect()
+    go(key,{ person:personFilter,source })
   },
   'brand-timeline': key => { timelineBrandKey = key; go('timeline') },
   'duplicate-month': () => editBrandMonth(currentBrand(),brandMonth()),
@@ -4323,7 +4375,7 @@ const actions = {
     renderWithMotion('.project-activity-table',Math.sign(Number(offset)) * 7)
     app.querySelector(`.project-week-controls [data-id="${CSS.escape(offset)}"]`)?.focus({ preventScroll:true })
   },
-  'person-tasks': key => { go('brands'); chooseMonth('all'); personFilter = key; render() },
+  'person-tasks': key => go('brands',{ month:'all',person:key }),
   'new-page': () => editPage(),
   'rename-page': () => editPage(findPage()),
   'new-block': () => editBlock(findPage()),
@@ -4788,7 +4840,7 @@ let assistantLeanTimer
 function aimAssistant() {
   assistantGazeFrame = 0
   const still = reducedMotion.matches || document.hidden
-  const measured = [...document.querySelectorAll('.assistant-figure')].map(figure => [figure,figure.getBoundingClientRect()])
+  const measured = [...document.querySelectorAll('.assistant-figure:not([data-offscreen])')].map(figure => [figure,figure.getBoundingClientRect()])
   for (const [figure,box] of measured) {
     if (!box.width) continue
     let dx = 0, dy = 0, near = false
@@ -4822,7 +4874,7 @@ function aimAssistant() {
     }
   }
 }
-const queueAim = () => { if (!assistantGazeFrame) assistantGazeFrame = requestAnimationFrame(aimAssistant) }
+const queueAim = () => { if (!reducedMotion.matches && !assistantGazeFrame) assistantGazeFrame = requestAnimationFrame(aimAssistant) }
 document.addEventListener('pointermove',event => {
   assistantGaze = { ...assistantGaze,mode:'pointer',x:event.clientX,y:event.clientY,at:Date.now() }
   // Caricia: mover el puntero o el dedo sobre el personaje de Inicio lo pone feliz.
@@ -4842,6 +4894,7 @@ document.addEventListener('pointerdown',event => {
   queueAim()
 },{ capture:true,passive:true })
 document.addEventListener('input',event => {
+  if (reducedMotion.matches) return
   const field = event.target.closest?.('input,textarea,[contenteditable]')
   if (!field) return
   const box = field.getBoundingClientRect()
@@ -4852,7 +4905,7 @@ const assistantScrollTops = new WeakMap()
 const touchScreen = matchMedia('(pointer:coarse)')
 document.addEventListener('scroll',event => {
   // En celular no movemos al robot al desplazar: así el scroll va más fluido.
-  if (touchScreen.matches) return
+  if (touchScreen.matches || reducedMotion.matches) return
   const scroller = event.target === document ? document.scrollingElement : event.target
   if (!scroller) return
   const top = scroller.scrollTop
