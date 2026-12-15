@@ -697,7 +697,10 @@ async function refresh() {
     const firstView = !state
     state = latest
     render()
-    if (firstView) animateNavigation('',route)
+    if (firstView) {
+      animateNavigation('',route)
+      if (route === 'home' && assistantMotion === 'idle') reactAssistant('greet')
+    }
   } else if (!saving && ((['home','brands'].includes(route) && renderedDay !== localDay()) ||
     (['calendar','timeline'].includes(route) && calendarRenderedDay !== calendarToday()))) {
     render()
@@ -767,7 +770,7 @@ async function change(update) {
       rememberWorkspace()
       const doneAfter = state.tasks.filter(task => task.status === 'done').length
       if (doneAfter > doneBefore) reactAssistant('celebrate')
-      else if (state.tasks.length > tasksBefore) reactAssistant('reply')
+      else if (state.tasks.length > tasksBefore) reactAssistant('saved')
       return true
     }
     throw Error()
@@ -775,6 +778,7 @@ async function change(update) {
     // Si no se pudo guardar, la pantalla vuelve a como estaba.
     if (optimistic && state === optimistic) state = previous
     haptic('error')
+    reactAssistant('alert')
     notify(error.spanish ? error.message : 'No se pudo guardar el cambio. Revisa tu conexión e inténtalo de nuevo.','error')
     render()
     return false
@@ -4754,16 +4758,28 @@ const announcedReminders = new Set()
 let assistantMotion = 'idle'
 let assistantMotionTimer
 const assistantMotionTimes = {
-  greet:850, listen:700, reply:750, celebrate:1100, alert:1100, goodbye:650,
-  dance:1700, spin:950, look:1400, peek:1300, hop:560, wake:760, love:1500
+  greet:1280, listen:960, reply:1000, celebrate:1220, alert:1150, goodbye:1250,
+  dance:1650, spin:950, look:1650, peek:1300, hop:840, wake:1050, love:1500,
+  wink:1100, scan:1800, saved:1450, stretch:1600
 }
 // Frases que el personaje dice en el resumen al hacer algunas acciones.
 const assistantPhrases = {
   greet:['¡Hola!','¡Qué bueno verte!'], celebrate:['¡Buen trabajo!','¡Lo lograste!','¡Una menos!'],
   dance:['¡A darle!','♪ ♫'], love:['¡Gracias!','♥'], wake:['¡Estoy despierto!','¿Eh? ¡Aquí estoy!'],
+  wink:['¡Aquí estoy!','¿En qué te ayudo?'], saved:['¡Tarea guardada!'],
+  stretch:['¡Vamos allá!'], goodbye:['¡Hasta luego!'],
   spin:['¡Wiii!'], alert:['¡Ojo con esto!'], look:['¿Qué hay por aquí?'], peek:['¡Te veo!']
 }
 const pick = items => items[Math.floor(Math.random() * items.length)]
+
+// Manos flotantes en el mismo sistema de coordenadas que la cabeza.
+function robotHand(side) {
+  return `<g transform="${side === 'left' ? 'translate(200 0) scale(-1 1)' : 'translate(0 0)'}">
+    <g class="bot-hand bot-hand-${side}" stroke="#17171b" stroke-width="4" stroke-linejoin="round">
+      <path d="M163 164c-7-3-14-12-11-16q3-4 10 1l-3-13c-1-7 7-8 9-2l2 7v-11c0-7 9-7 9 0v12l2-7c2-6 10-4 9 3l-3 16q-1 10-10 12Z" fill="#fdf8ee"/>
+      <rect x="160" y="161" width="23" height="11" rx="5" fill="#b28af0" transform="rotate(8 171 166)"/>
+    </g></g>`
+}
 
 function assistantFigure() {
   return `<span class="assistant-figure" data-motion="${assistantMotion}" aria-hidden="true">
@@ -4783,33 +4799,31 @@ function assistantFigure() {
             <path class="bot-mouth" d="M91 124 H109 Q109 138 100 138 Q91 138 91 124Z" fill="#c39af5"/>
           </g>
         </g>
+        ${robotHand('left')}${robotHand('right')}
         <g class="bot-sparks"><path d="M146 40 L154 24" stroke="#17171b" stroke-width="9" stroke-linecap="round"/><path d="M146 40 L154 24" stroke="#ffd60a" stroke-width="4.5" stroke-linecap="round"/><path d="M156 50 L171 42" stroke="#17171b" stroke-width="9" stroke-linecap="round"/><path d="M156 50 L171 42" stroke="#ffd60a" stroke-width="4.5" stroke-linecap="round"/></g>
       </svg>
     </span><span class="bot-shadow"></span><span class="assistant-spark"></span><span class="assistant-zz">z</span><span class="assistant-heart">♥</span>
   </span>`
 }
 
-function reactAssistant(motion) {
+function reactAssistant(motion, message) {
+  // Una petición en curso conserva su señal visual aunque se toque el robot.
+  if (assistantBusy && motion !== 'thinking') return
   clearTimeout(assistantMotionTimer)
   assistantMotion = motion
   document.querySelectorAll('.assistant-figure').forEach(figure => {
-    if (figure.dataset.motion !== motion) { figure.dataset.motion = motion; return }
-    // Mismo gesto dos veces: se reinicia en el siguiente cuadro, sin forzar un recálculo de toda la página.
-    figure.removeAttribute('data-motion')
-    requestAnimationFrame(() => { if (assistantMotion === motion) figure.dataset.motion = motion })
+    figure.dataset.motion = motion
   })
-  const phrase = assistantPhrases[motion]
-  document.querySelectorAll('.assistant-home-art').forEach(art => {
-    const say = art.querySelector('.assistant-say')
-    if (!say) return
+  const phrase = message || (assistantPhrases[motion] && pick(assistantPhrases[motion]))
+  const say = app.querySelector('.assistant-say')
+  if (say && (phrase || motion !== 'idle')) {
     clearTimeout(say.hideTimer)
-    if (!phrase) return say.classList.remove('visible')
-    say.textContent = pick(phrase)
-    say.classList.add('visible')
-    say.hideTimer = setTimeout(() => say.classList.remove('visible'),1900)
-  })
+    say.textContent = phrase || ''
+    say.classList.toggle('visible',Boolean(phrase))
+    if (phrase) say.hideTimer = setTimeout(() => say.classList.remove('visible'),2300)
+  }
   if (assistantMotionTimes[motion]) {
-    assistantMotionTimer = setTimeout(() => reactAssistant(assistantBusy ? 'thinking' : 'idle'),assistantMotionTimes[motion])
+    assistantMotionTimer = setTimeout(() => reactAssistant('idle'),assistantMotionTimes[motion])
   }
 }
 
@@ -4818,16 +4832,21 @@ document.querySelectorAll('[data-robot-mount]').forEach(mount => { mount.innerHT
 // Vida propia del personaje: gestos al azar en reposo, se duerme sin actividad y reacciona al tocarlo.
 let assistantLastActivity = Date.now()
 let assistantTaps = []
+let lastIdleGesture
+const idleGestures = ['scan','look','wink','peek','stretch','hop','greet']
 function scheduleAssistantIdle() {
   setTimeout(() => {
     const quiet = Date.now() - assistantLastActivity
-    if (!document.hidden && !reducedMotion.matches && !assistantBusy) {
-      if (assistantMotion === 'idle' && quiet > 90000) reactAssistant('sleep')
-      // Gestos pequeños a menudo y los grandes de vez en cuando, para que se vea natural.
-      else if (assistantMotion === 'idle') reactAssistant(pick(['look','peek','hop','greet','look','hop','peek','dance','spin']))
+    if (!document.hidden && !reducedMotion.matches && !assistantBusy && assistantMotion === 'idle' &&
+        !modal.open && document.querySelector('.assistant-figure:not([data-offscreen])')) {
+      if (quiet > 90000) reactAssistant('sleep')
+      else if (assistantPanel.hidden && quiet > 1800) {
+        lastIdleGesture = pick(idleGestures.filter(gesture => gesture !== lastIdleGesture))
+        reactAssistant(lastIdleGesture)
+      }
     }
     scheduleAssistantIdle()
-  },5000 + Math.random() * 5000)
+  },4200 + Math.random() * 3500)
 }
 
 // Mirada del personaje: sigue el puntero o el dedo, mira lo que escribes y, si no hay actividad, mira a su alrededor.
@@ -4878,11 +4897,11 @@ const queueAim = () => { if (!reducedMotion.matches && !assistantGazeFrame) assi
 document.addEventListener('pointermove',event => {
   assistantGaze = { ...assistantGaze,mode:'pointer',x:event.clientX,y:event.clientY,at:Date.now() }
   // Caricia: mover el puntero o el dedo sobre el personaje de Inicio lo pone feliz.
-  if (event.target.closest?.('.assistant-home-art') && assistantMotion !== 'love') {
+  if (!assistantBusy && event.target.closest?.('.robot-touch') && assistantMotion !== 'love') {
     const now = Date.now()
     if (now - assistantPet.since > 1500) assistantPet = { distance:0,since:now }
-    assistantPet.distance += Math.hypot(event.movementX || 0,event.movementY || 0)
-    if (assistantPet.distance > 700) {
+    assistantPet.distance += Math.min(60,Math.hypot(event.movementX || 0,event.movementY || 0))
+    if (assistantPet.distance > 350) {
       assistantPet = { distance:0,since:now }
       reactAssistant('love')
     }
@@ -4932,11 +4951,20 @@ for (const type of ['pointerdown','keydown']) {
   },{ capture:true,passive:true })
 }
 document.addEventListener('click',event => {
-  if (!event.target.closest('.assistant-home-art')) return
+  if (!event.target.closest('.robot-touch') || assistantBusy) return
   const now = Date.now()
   assistantTaps = [...assistantTaps.filter(time => now - time < 1200),now]
-  reactAssistant(assistantTaps.length >= 3 ? 'love' : pick(['dance','spin','celebrate','look','greet','peek']))
-  if (assistantTaps.length >= 3) assistantTaps = []
+  if (assistantTaps.length === 3) {
+    assistantTaps = []
+    reactAssistant('love')
+  } else if (assistantTaps.length === 2) {
+    reactAssistant(pick(['dance','spin','hop']))
+  } else {
+    const { ready,today,overdue } = assistantSnapshot()
+    const hint = ready.length ? '¿Revisamos los avisos?' : overdue.length ? '¿Vemos las vencidas?' :
+      today.length ? '¿Qué toca hoy?' : '¿Planificamos mañana?'
+    reactAssistant(pick(['greet','wink','scan']),hint)
+  }
 })
 
 function assistantSnapshot() {
@@ -4964,7 +4992,12 @@ function renderAssistantHome({ date,today,total,percent = 0 }) {
     <div class="assistant-home-body">
       <p>${alerts.overdue.length} vencidas · ${alerts.today.length} ${alerts.today.length === 1 ? 'entrega' : 'entregas'} hoy · ${alerts.ready.length} recordatorios activos</p>
     </div>
-    <div class="assistant-home-art" aria-label="Toca al asistente">${assistantFigure()}<span class="assistant-say" aria-hidden="true"></span></div>
+    <div class="assistant-home-art">
+      ${assistantFigure()}
+      <button class="robot-touch" type="button" aria-label="Saludar al robot" title="Tócame una, dos o tres veces"></button>
+      <span class="assistant-say" aria-hidden="true"></span>
+      <button class="robot-chat" type="button" data-assistant="open-chat" aria-label="Abrir chat del asistente" aria-controls="assistant-panel">${menuIcon('chat')}Chat</button>
+    </div>
     <div class="assistant-home-actions">
       ${assistantDotLink()}
       <button class="btn" type="button" data-assistant="open-alerts">Ver avisos ${menuIcon('bell')}</button>
@@ -5088,13 +5121,24 @@ function showAssistant(page, launcher) {
   assistantPanel.querySelector('[data-assistant="alerts"]').setAttribute('aria-pressed',String(page === 'alerts'))
   if (page === 'alerts') renderAssistantAlerts(assistantSnapshot())
   renderAssistantShell()
-  if (page === 'chat') assistantInput.focus({ preventScroll:true })
+  if (page === 'chat') {
+    if (!assistantHistory.length) renderAssistantConversation()
+    assistantInput.focus({ preventScroll:true })
+  }
   else assistantAlerts.querySelector('#assistant-person')?.focus({ preventScroll:true })
   reactAssistant(assistantBusy ? 'thinking' : launcher ? 'greet' : page === 'alerts' ? 'alert' : 'listen')
 }
 
+let assistantWelcome = '¡Hola! Puedo ayudarte con las entregas y los recordatorios.'
 function renderAssistantConversation() {
-  assistantMessages.innerHTML = `<p class="assistant-message assistant-reply">¡Hola! Puedo ayudarte a revisar pendientes y gestionar recordatorios del equipo.</p>` +
+  if (state && !assistantHistory.length) {
+    const { today,overdue,ready } = assistantSnapshot()
+    const focus = ready.length ? 'Hay recordatorios activos en Avisos.' :
+      overdue.length ? 'Hay tareas vencidas. ¿Las revisamos?' :
+      today.length ? 'Tenemos entregas para hoy. ¿Las vemos?' : '¿Quieres revisar las entregas de mañana?'
+    assistantWelcome = `¡Hola! ${focus} También puedes pedirme «saluda», «baila» o «guiña un ojo».`
+  }
+  assistantMessages.innerHTML = `<p class="assistant-message assistant-reply">${esc(assistantWelcome)}</p>` +
     assistantHistory.map(message => `<p class="assistant-message ${message.role === 'user' ? 'assistant-user' : 'assistant-reply'}">${esc(message.content)}</p>`).join('') +
     (assistantBusy ? '<p class="assistant-message assistant-reply">Pensando…</p>' : '')
   assistantMessages.scrollTop = assistantMessages.scrollHeight
@@ -5109,9 +5153,27 @@ function assistantLocalReply(kind) {
     (tasks.length > 10 ? '\nConsulta la pestaña Avisos para ver todas.' : '')
 }
 
+// Órdenes de animación locales. Solo se aceptan frases completas.
+const robotCommands = new Map([
+  ['saluda',['greet','¡Hola! Aquí estoy.']],
+  ['baila',['dance','¡Un paso a cada lado! ♫']],
+  ['guina un ojo',['wink','¡Va un guiño!']],
+  ['da una vuelta',['spin','¡Una vuelta completa!']],
+  ['salta',['hop','¡Arriba!']],
+  ['estirate',['stretch','¡Listo para seguir!']]
+])
 async function sendAssistantMessage(content, shortcut) {
   if (!content || assistantBusy) return
   const normalized = content.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('es')
+  const command = !shortcut && robotCommands.get(normalized.replace(/[¡!¿?.]/g,'').trim())
+  if (command) {
+    const [motion,reply] = command
+    assistantHistory.push({ role:'user',content,local:true },{ role:'assistant',content:reply,local:true })
+    if (assistantHistory.length > 24) assistantHistory.splice(0,assistantHistory.length - 24)
+    renderAssistantConversation()
+    reactAssistant(motion)
+    return
+  }
   const kind = shortcut || (/vencid|atrasad/.test(normalized) ? 'overdue' : /\bhoy\b/.test(normalized) ? 'today' : /manana/.test(normalized) ? 'tomorrow' : '')
   assistantHistory.push({ role:'user',content })
   let reply
@@ -5124,7 +5186,7 @@ async function sendAssistantMessage(content, shortcut) {
     assistantComposer.querySelector('button').disabled = true
     renderAssistantConversation()
     try {
-      const messages = assistantHistory.slice(-12).map(message => ({ ...message, content:message.content.slice(0,2400) }))
+      const messages = assistantHistory.filter(message => !message.local).slice(-12).map(message => ({ ...message, content:message.content.slice(0,2400) }))
       const response = await fetch('/api/assistant', {
         method:'POST',headers:{ 'Content-Type':'application/json' },body:JSON.stringify({ messages })
       })
@@ -5188,7 +5250,7 @@ document.addEventListener('click', async event => {
     if (assistantLastLauncher?.isConnected) assistantLastLauncher.focus({ preventScroll:true })
     return
   }
-  if (action === 'toggle') showAssistant('chat',button)
+  if (action === 'toggle' || action === 'open-chat') showAssistant('chat',button)
   if (action === 'open-alerts') showAssistant('alerts',button)
   if (action === 'chat' || action === 'alerts') showAssistant(action)
   if (action === 'today' || action === 'overdue') {
@@ -5215,7 +5277,10 @@ assistantAlerts.addEventListener('change', event => {
   reactAssistant('listen')
 })
 assistantInput.addEventListener('input', () => {
-  if (!assistantBusy && assistantMotion !== 'listen' && assistantInput.value.trim()) reactAssistant('listen')
+  if (assistantBusy || !assistantInput.value.trim()) return
+  if (assistantMotion !== 'listen') reactAssistant('listen')
+  clearTimeout(assistantMotionTimer)
+  assistantMotionTimer = setTimeout(() => reactAssistant('idle'),1100)
 })
 assistantComposer.addEventListener('submit', event => {
   event.preventDefault()
