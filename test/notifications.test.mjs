@@ -80,6 +80,59 @@ test('María y Verónica reciben un aviso por cierre, incluso al completar su pr
   }
 })
 
+test('Revisión avisa solo a Mari y Verónica al añadir o cambiar un enlace válido',async t => {
+  const actor = { id:'a',name:'Mariana',email:'mariana@example.org' }
+  const mari = { ...ana,id:'m',name:'Mari' }
+  const vero = { ...sol,id:'v',name:'Verónica Ibarra' }
+  const designer = { id:'d',name:'Daniel',email:'d@example.org',role:'Diseñador' }
+  const people = [actor,mari,vero,designer,{ ...mari,id:'duplicada',email:ana.email.toUpperCase() }]
+  const subscriptions = [actor,mari,vero,designer].map(({ email }) => ({ email,subscription:{ endpoint:'https://example.org/' + email } }))
+  const push = t.mock.method(webpush,'sendNotification',async () => {})
+  const store = memoryStore({ 'push-subscriptions':subscriptions })
+  const task = { id:'t',title:'Portada',status:'doing',people:['d'] }
+  let state = { people,tasks:[task] }
+  const team = createTeam(null,() => state,{},store)
+  const inbox = user => team.handle({ method:'GET' },null,'/api/inbox',user,json)
+  const save = (editLink,author = actor) => {
+    const previous = state
+    state = { people,tasks:[{ ...task,editLink,resourceLink:'https://example.org/recursos' }] }
+    team.workspaceChanged(previous,state,author)
+  }
+  save('')
+  save('javascript:alert(1)')
+  assert.equal(push.mock.callCount(),0)
+  save('https://example.org')
+  save('https://example.org/')
+  assert.deepEqual(push.mock.calls.map(call => call.arguments[0]),subscriptions.slice(1,3).map(item => item.subscription))
+  save('https://example.org/nueva',mari)
+  save('')
+  assert.equal(push.mock.callCount(),4)
+  for (const user of [mari,vero]) {
+    const { items,unread } = await inbox(user)
+    assert.equal(unread,2)
+    assert.equal(items[0].card.kind,'Revisión')
+    assert.equal(items[0].card.task,'t')
+    assert.equal(items[0].tag,'task-t')
+    assert.match(items[0].body,/Mari actualizó el enlace de revisión/)
+    assert.match(items[1].body,/Mariana añadió el enlace de revisión/)
+  }
+  for (const user of [actor,designer]) assert.equal((await inbox(user)).unread,0)
+})
+
+test('Una tarea nueva con revisión avisa una vez y el cierre simultáneo conserva ambos motivos',async () => {
+  const user = { ...sol,id:'v',name:'Veronica' }
+  const task = { id:'t',title:'Video',people:['v'],status:'doing',editLink:'https://example.org/v1' }
+  const state = { people:[user],tasks:[task] }
+  const team = createTeam(null,() => state,{},memoryStore({}))
+  const inbox = () => team.handle({ method:'GET' },null,'/api/inbox',user,json)
+  team.workspaceChanged({ people:[user],tasks:[] },state,ana)
+  assert.equal((await inbox()).unread,1)
+  team.workspaceChanged(state,{ ...state,tasks:[{ ...task,editLink:'https://example.org/v2',status:'done' }] },ana)
+  const { items,unread } = await inbox()
+  assert.equal(unread,2)
+  assert.match(items[0].body,/Completada.*actualizó el enlace de revisión/)
+})
+
 test('El resumen de varios cierres llega a ambas aunque no sean responsables',async t => {
   const actor = { id:'a',name:'Mariana',email:'mariana@example.org' }
   const people = [actor,{ ...ana,id:'b',name:'María' },{ ...sol,id:'c',name:'Verónica' }]

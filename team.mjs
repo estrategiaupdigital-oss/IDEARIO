@@ -6,8 +6,16 @@ import { createFcm } from './fcm.mjs'
 const statusLabels = { todo:'Por hacer', doing:'En progreso', review:'En revisión', done:'Completada' }
 const plain = value => String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim()
 const isDesigner = person => /disen|design/.test(plain(person?.role))
-// Estos perfiles reciben también la confirmación de sus propias tareas.
-const completionRecipient = person => /^(?:maria|mari|veronica)(?:\s|$)/.test(plain(person?.name))
+// Las revisoras reciben enlaces y confirmaciones de cierre incluso sin estar asignadas.
+const isReviewer = person => /^(?:maria|mari|veronica)(?:\s|$)/.test(plain(person?.name))
+function reviewLink(task) {
+  if (typeof task?.editLink !== 'string' || !task.editLink.trim()) return ''
+  try {
+    const url = new URL(task.editLink)
+    if (url.protocol === 'https:' || url.protocol === 'http:') return url.href
+  } catch {}
+  return ''
+}
 const assigneeIds = task => Array.isArray(task?.people) ? task.people : task?.person ? [task.person] : []
 // Los comentarios generales de una tarea sin asignar siguen en la bandeja del equipo.
 export function clientRecipientIds(entry,task) {
@@ -174,7 +182,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
         if (mentioned) return mentioned.some(person => ids.has(person.id))
         if (!assigneeIds(task).length) return true
       }
-      if (item.card.kind === 'Completada' && profiles.some(completionRecipient)) return true
+      if (['Completada','Revisión'].includes(item.card.kind) && profiles.some(isReviewer)) return true
       return assigneeIds(task).some(id => ids.has(id))
     })
     return { items,unread:items.filter(item => !item.read).length }
@@ -239,26 +247,35 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
     const actorName = actor?.name || actorUser?.name || 'Alguien del equipo'
     const designerActor = isDesigner(actor)
     const people = next.people
+    const reviewers = people.filter(isReviewer)
     const byId = new Map(people.map(person => [person.id,person]))
     const before = new Map(previous.tasks.map(task => [task.id,task]))
     let reassigned = false
     const outbox = new Map() // Un único aviso por cuenta, aunque haya varias tarjetas del mismo perfil.
     const actorEmail = plain(actorUser?.email)
-    const add = (person,task,line,completion = false) => {
+    const add = (person,task,line,kind) => {
       const email = plain(person?.email)
-      if (!email || (email === actorEmail && !(completion && completionRecipient(person)))) return
+      if (!email || (email === actorEmail && !(kind && isReviewer(person)))) return
       if (!outbox.has(email)) outbox.set(email,{ person,items:new Map() })
       const items = outbox.get(email).items
       if (!items.has(task.id)) items.set(task.id,{ task,lines:[] })
       const entry = items.get(task.id)
       if (entry.lines.includes(line)) return
-      if (completion) {
-        entry.completed = true
+      if (kind) {
+        entry[kind] = true
         entry.lines.unshift(line)
       } else entry.lines.push(line)
     }
     for (const task of next.tasks) {
       const old = before.get(task.id)
+      if (task.editLink !== old?.editLink && !task.deleted && !task.deletedAt) {
+        const link = reviewLink(task)
+        const previousLink = reviewLink(old)
+        if (link && link !== previousLink) {
+          const line = `${actorName} ${previousLink ? 'actualizó' : 'añadió'} el enlace de revisión`
+          for (const person of reviewers) add(person,task,line,'review')
+        }
+      }
       const current = assigneeIds(task).map(id => byId.get(id)).filter(Boolean)
       const previousIds = new Set(old ? assigneeIds(old) : [])
       if (old && (previousIds.size !== current.length || current.some(person => !previousIds.has(person.id)))) reassigned = true
@@ -290,7 +307,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
       if (statusChanged && task.status === 'done' && old.status !== 'done') {
         log.completed[task.id] = Date.now()
         for (const person of people) {
-          if (current.includes(person) || completionRecipient(person)) add(person,task,`✅ Completada por ${actorName}`,true)
+          if (current.includes(person) || isReviewer(person)) add(person,task,`✅ Completada por ${actorName}`,'completed')
         }
       } else if (statusChanged && task.status !== 'done') {
         delete log.completed[task.id]
@@ -305,15 +322,16 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
       const entries = [...items.values()]
       let payload
       if (entries.length === 1) {
-        const { task,lines,completed } = entries[0]
+        const { task,lines,completed,review } = entries[0]
         const body = lines.join(' · ')
         payload = { title:task.title || 'Tarea',body,url:'/#brands',tag:'task-' + task.id,
-          card:taskCard(next,task,completed ? 'Completada' : 'Tarea',body) }
+          card:taskCard(next,task,completed ? 'Completada' : review ? 'Revisión' : 'Tarea',body) }
       } else {
         const completed = entries.filter(entry => entry.completed)
-        const names = entries.map(entry => (entry.completed ? '✅ ' : '') + (entry.task.title || 'Tarea'))
+        const reviews = entries.filter(entry => entry.review).length
+        const names = entries.map(entry => (entry.completed ? '✅ ' : '') + (entry.review ? 'Para revisión: ' : '') + (entry.task.title || 'Tarea'))
         const count = completed.length === 1 ? '1 tarea completada' : completed.length + ' tareas completadas'
-        const body = completed.length ? `${count} por ${actorName} · ${list(names)}` : list(names)
+        const body = [completed.length && `${count} por ${actorName}`,reviews && (reviews === 1 ? '1 enlace de revisión' : `${reviews} enlaces de revisión`),list(names)].filter(Boolean).join(' · ')
         payload = { title:`${entries.length} tareas con novedades`,body,url:'/#brands',tag:'tasks',
           card:plainCard('Tareas',body) }
       }

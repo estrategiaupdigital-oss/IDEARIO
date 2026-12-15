@@ -3762,7 +3762,11 @@ function openInlineEdit(button) {
 }
 
 function taskLinkField(task,key) {
-  return field(taskFieldLabel(key),key,task?.[key],'type="url" placeholder="https://…"')
+  const label = taskFieldLabel(key)
+  return `<div class="link-editor">
+    ${field(label,key,task?.[key],'type="url" placeholder="https://…"')}
+    <button type="button" class="link-trash" data-clear-link="${key}" aria-label="Quitar enlace de ${esc(label)}" title="Quitar enlace">${menuIcon('trash')}</button>
+  </div>`
 }
 
 function validTaskLink(value) {
@@ -3804,17 +3808,52 @@ function taskLink(url,label) {
   return `<a class="task-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(url)}" aria-label="Abrir ${esc(label)} en ${esc(name)}">${logo}<span>${esc(name)}</span></a>`
 }
 
+function linkTrash(key,index = '') {
+  const label = esc(taskFieldLabel(key))
+  return `<button type="button" class="link-trash" data-action="remove-link" data-index="${index}" aria-label="Eliminar enlace de ${label}" title="Eliminar enlace">${menuIcon('trash')}</button>`
+}
+
+async function removeTaskLink(button) {
+  const cell = button.closest('[data-task-field]')
+  const key = cell.dataset.taskField
+  const taskId = cell.querySelector('[data-inline-task]').dataset.inlineTask
+  const url = button.previousElementSibling.href
+  if (!confirm(`¿Eliminar este enlace de «${taskFieldLabel(key)}»? Se conservará la tarea.`)) return
+  const table = cell.closest('.table-wrap')
+  const index = [...app.querySelectorAll('.table-wrap')].indexOf(table)
+  const scrollLeft = table.scrollLeft
+  const saved = await change(data => {
+    const task = nameBy(data.tasks,taskId)
+    const lines = String(task?.[key] || '').split('\n')
+    const line = Number(button.dataset.index)
+    if (!task || safeHttpUrl(lines[line]?.trim()) !== url) {
+      throw Object.assign(Error('El enlace ya cambió. Revisa la tarea antes de eliminarlo.'),{ spanish:true })
+    }
+    lines.splice(line,1)
+    task[key] = lines.join('\n')
+  })
+  if (!saved) return
+  const updated = app.querySelectorAll('.table-wrap')[index]
+  if (updated) {
+    updated.scrollLeft = scrollLeft
+    updated.querySelector(`[data-inline-task="${CSS.escape(taskId)}"][data-inline-field="${key}"]`)?.focus({ preventScroll:true })
+  }
+  notify('Enlace eliminado.')
+}
+
 function taskLinkCell(task,key) {
   const url = task[key] && safeHttpUrl(task[key])
-  return taskCell(task,key,url ? menuIcon('edit') : '—',url ? 'task-link-cell' : '',url ? taskLink(url,taskFieldLabel(key)) : '')
+  return taskCell(task,key,url ? menuIcon('edit') : '—',url ? 'task-link-cell' : '',url ? taskLink(url,taskFieldLabel(key)) + linkTrash(key) : '')
 }
 
 function renderBrandTaskRow(task,index) {
   const today = localDay()
-  const resourceLines = (task.references || '').split('\n').map(line => line.trim()).filter(Boolean)
-  const resources = resourceLines.length ? `<ul class="brand-references">${resourceLines.map(line => {
+  const resourceLines = (task.references || '').split('\n')
+  const resources = task.references?.trim() ? `<ul class="brand-references">${resourceLines.map((text,index) => {
+    const line = text.trim()
+    if (!line) return ''
     const url = safeHttpUrl(line)
-    return `<li>${url ? taskLink(url,taskFieldLabel('references')) : esc(line)}</li>`
+    return `<li>${url ? taskLink(url,taskFieldLabel('references')) + linkTrash('references',index) : esc(line)}</li>`
   }).join('')}</ul>` : ''
   return `<tr role="row">
     <td role="cell" data-task-field="rowNumber" data-task-label="${esc(taskFieldLabel('rowNumber','N.º'))} ">${index + 1}</td>
@@ -4982,6 +5021,7 @@ const actions = {
   'edit-field-labels': editFieldLabels,
   'task-options': openTaskOptions,
   'remove-task': key => { const task = nameBy(state.tasks,key); if (task) confirmRemoveTask(task) },
+  'remove-link': (_,button) => removeTaskLink(button),
   'edit-task': key => { const task = nameBy(state.tasks,key); if (task) editTask(task) },
   'new-project': () => editEntity('projects'),
   'edit-project': key => editEntity('projects',nameBy(state.projects,key)),
@@ -5239,6 +5279,13 @@ document.addEventListener('click', event => {
     return
   }
 
+  const clearLink = event.target.closest('[data-clear-link]')
+  if (clearLink) {
+    const input = clearLink.form.elements[clearLink.dataset.clearLink]
+    input.value = ''
+    input.focus()
+    return
+  }
   const cellButton = event.target.closest('[data-inline-task]')
   if (cellButton) {
     if (inlineEdit?.button === cellButton && inlineEdit.form.hasAttribute('popover') && !hasInlineDraft()) closeInlineEdit()
