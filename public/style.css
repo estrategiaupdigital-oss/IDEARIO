@@ -1312,7 +1312,7 @@ button[aria-current=page]>.menu-icon::before::before{
   .brand-month-group .brand-table{padding:5px}
   .brand-month-group .task-cell[data-task-field]{max-width:none;min-width:0;white-space:normal}
   .brand-month-group td[data-task-field=rowNumber]{grid-column:1/-1;order:-2;width:auto;min-width:0;padding:0 2px;text-align:left;font-size:11px}
-  .brand-month-group td[data-task-field=rowNumber]::before{content:"N.º "}
+  .brand-month-group td[data-task-field=rowNumber]::before{content:attr(data-task-label)}
   .brand-task-people{min-width:0}
 }
 
@@ -1762,9 +1762,9 @@ button[aria-current=page]>.menu-icon::before::before{
   .task-list-table .task-pill{font-size:11px}
   .task-list-table .task-details{min-height:28px;min-width:30px}
   /* Etiquetas cortas para que quepan en tres columnas */
-  .task-list-table .task-cell[data-task-field=due]::before{content:"Entrega"}
-  .task-list-table .task-cell[data-task-field=publishOn]::before{content:"Publicación"}
-  .task-list-table .task-cell[data-task-field=references]::before{content:"Referentes"}
+  .task-list-table .task-cell[data-task-field=due]::before{content:attr(data-task-short)}
+  .task-list-table .task-cell[data-task-field=publishOn]::before{content:attr(data-task-short)}
+  .task-list-table .task-cell[data-task-field=references]::before{content:attr(data-task-short)}
 }
 
 /* ===== Tablet (pantallas táctiles medianas) ===== */
@@ -4259,7 +4259,7 @@ dialog.color-sheet::backdrop{background:#0008}
   .brand-tools-toggle[aria-expanded=false]+#brand-tools,
   .brand-toolbar:has(.brand-tools-toggle[aria-expanded=false]) #brand-actions{display:none}
   :root #app #contenido .brand-month-group .brand-table tbody tr>td:not(:has(.inline-task-form)){background:transparent}
-  :root #app #contenido .brand-month-group .brand-table td[data-task-field=notes]::before{content:"Observaciones"}
+  :root #app #contenido .brand-month-group .brand-table td[data-task-field=notes]::before{content:attr(data-task-short)}
 }
 
 /* Asistente: conversación, accesos a la agenda y editor. */

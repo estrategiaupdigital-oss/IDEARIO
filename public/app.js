@@ -784,9 +784,9 @@ async function refresh() {
     if (!response.ok) throw Error()
     if (offlineReady()) storeOffline(offlineWorkspace,response.clone().body)
     latest = await response.json()
-    workspaceTag = response.headers.get('ETag') || ''
   }
   if (inlineEdit) return
+  if (latest && !saving && latest.revision >= (state?.revision ?? -1)) workspaceTag = response.headers.get('ETag') || ''
   if (latest && (state?.revision ?? -1) < latest.revision && !saving) {
     const firstView = !state
     state = latest
@@ -2147,13 +2147,17 @@ function taskPeople(task) {
 }
 
 
-function renderWeeklyBrands(now, today, openBrands) {
-  const monday = new Date(now)
-  monday.setDate(now.getDate() - (now.getDay() + 6) % 7)
-  const sunday = new Date(monday)
-  sunday.setDate(monday.getDate() + 6)
-  const start = localDay(monday)
-  const end = localDay(sunday)
+function homeTasks(today) {
+  const start = weekStart(today)
+  return state.tasks.filter(task => {
+    const day = task.due || task.publishOn
+    return !task.deleted && !task.deletedAt && (!day || day >= start)
+  })
+}
+
+function renderWeeklyBrands(today, openBrands, tasks = homeTasks(today)) {
+  const start = weekStart(today)
+  const end = calendarShift(start,6)
   const groups = new Map()
   const brandsByProject = new Map()
   for (const project of state.projects) {
@@ -2161,9 +2165,8 @@ function renderWeeklyBrands(now, today, openBrands) {
     if (!groups.has(key)) groups.set(key, { name: project.brand?.trim() || 'Sin marca', tasks: [] })
     brandsByProject.set(project.id,key)
   }
-  for (const task of state.tasks) {
-    const inWeek = task.due >= start && task.due <= end
-    if (!inWeek && !isOverdue(task,today)) continue
+  for (const task of tasks) {
+    if (!task.due || task.due > end) continue
     const key = brandsByProject.get(task.project) || ''
     if (!groups.has(key)) groups.set(key, { name: 'Sin marca', tasks: [] })
     groups.get(key).tasks.push(task)
@@ -2177,7 +2180,7 @@ function renderWeeklyBrands(now, today, openBrands) {
   })
   return `<section class="dashboard-panel weekly-brands" aria-labelledby="weekly-title">
     <div class="dashboard-task-head"><div><h2 id="weekly-title">Pendientes semanales</h2>
-      <p>${dateLabel(start)} – ${dateLabel(end)} · Incluye vencidas de semanas anteriores</p></div>
+      <p>${dateLabel(start)} – ${dateLabel(end)}</p></div>
       <button class="btn" data-action="nav" data-id="brands" aria-label="Ver marcas">Ver marcas ${menuIcon('chevron')}</button>
     </div>
     ${rows.length ? `<div class="week-ledger">
@@ -2197,8 +2200,7 @@ app.addEventListener('click',event => {
   weekSort.field = field
   const section = button.closest('.weekly-brands')
   const expanded = new Set([...section.querySelectorAll('.brand-week[open]')].map(el => el.dataset.brandKey))
-  const now = new Date()
-  section.outerHTML = renderWeeklyBrands(now,localDay(now),expanded)
+  section.outerHTML = renderWeeklyBrands(localDay(),expanded)
   flushDeferredRows(app.querySelector('.weekly-brands'))
   app.querySelector(`[data-sort-week="${field}"]`).focus({ preventScroll:true })
 })
@@ -2303,7 +2305,7 @@ function renderSummary(openBrands) {
   const now = new Date()
   const today = localDay(now)
   renderedDay = today
-  const tasks = state.tasks
+  const tasks = homeTasks(today)
   const matching = Object.fromEntries(metrics.map(([key]) => [
     key, tasks.filter(task => key === 'late' ? isOverdue(task,today) : task.status === key)
   ]))
@@ -2370,7 +2372,7 @@ function renderSummary(openBrands) {
       ${renderHomeBrandUsage(today)}
     </div>
     <div class="home-extra">
-      ${renderWeeklyBrands(now,today,openBrands)}
+      ${renderWeeklyBrands(today,openBrands,tasks)}
       <div class="home-extra-side">
         <section class="dashboard-panel dashboard-publishing"><h2>Próxima publicación</h2>
           ${nextPublication ? `<button class="dashboard-publish-task" type="button" data-action="edit-task" data-id="${esc(nextPublication.id)}">
@@ -2389,7 +2391,7 @@ function renderSummary(openBrands) {
     </div>
     <section class="dashboard-task-section" id="summary-tasks" aria-label="Detalle de tareas">
       <div class="dashboard-task-head"><div><h2>Detalle de tareas</h2><p aria-live="polite">${filtered.length} ${filtered.length === 1 ? 'tarea' : 'tareas'} · ${metrics.find(([key]) => key === summaryFilter)?.[1] || 'Todas'}</p></div>
-      <div class="dashboard-task-actions"><button class="btn" data-action="summary-filter" data-id="all" aria-pressed="${summaryFilter === 'all'}">Todas</button><button class="btn" data-action="nav" data-id="brands">Ver marcas</button></div></div>
+      <div class="dashboard-task-actions"><button class="btn" data-action="edit-field-labels">Editar nombres</button><button class="btn" data-action="summary-filter" data-id="all" aria-pressed="${summaryFilter === 'all'}">Todas</button><button class="btn" data-action="nav" data-id="brands">Ver marcas</button></div></div>
       ${renderList(filtered,today)}
     </section>
   </div>`
@@ -3115,8 +3117,8 @@ const collapsedMonths = new Set()
 const brandColumns = [
   ['rowNumber','N.º'],
   ['people','Responsables'], ['title','Nombre de la tarea'], ['status','Estado'], ['due','Fecha de entrega'],
-  ['publishOn','Fecha de publicación'], ['format','Formato'], ['postType','Tipo de publicación'], ['copy','Texto o copy'],
-  ['notes','Observaciones de la pieza'], ['references','Recursos referentes']
+  ['publishOn','Fecha de publicación'], ['format','Formato'], ['postType','Caption'], ['copy','Texto o copy'],
+  ['notes','Observaciones de la pieza'], ['references','Recursos referentes'], ['editLink','Link de edición']
 ]
 
 const searchKey = value => String(value || '').normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('es')
@@ -3163,7 +3165,7 @@ function renderBrandTaskGroups(tasks,brand,month) {
       </div>
       <div class="table-wrap task-list-table brand-table" tabindex="0" role="region" aria-label="Tabla de tareas por marca: ${esc(label)}">
         <table role="table">
-          <thead role="rowgroup"><tr role="row">${brandColumns.map(([field,label]) => `<th role="columnheader" scope="col" data-task-field="${field}">${label}</th>`).join('')}</tr></thead>
+          <thead role="rowgroup"><tr role="row">${brandColumns.map(([field,label]) => `<th role="columnheader" scope="col" data-task-field="${field}">${esc(taskFieldLabel(field,label))}</th>`).join('')}</tr></thead>
           <tbody role="rowgroup">${deferRows(groupTasks,renderBrandTaskRow,!open)}</tbody>
         </table>
       </div>
@@ -3290,6 +3292,7 @@ function renderBrandTasks(brand) {
         </div>
         <div class="brand-toolbar-actions" id="brand-actions">
           <button class="btn" data-action="duplicate-month" ${monthPattern.test(month) && monthlyTasks.length ? '' : 'disabled'}>Duplicar mes</button>
+          <button class="btn" data-action="edit-field-labels">Editar nombres</button>
           <button class="btn" data-action="edit-formats">Editar formatos</button>
           <button class="btn" data-action="edit-task-colors">Colores de etiquetas</button>
         </div>
@@ -3303,17 +3306,40 @@ const inlineFields = {
   title:'Nombre de la tarea', due:'Fecha de entrega', publishOn:'Fecha de publicación',
   status:'Estado', format:'Formato', copy:'Texto o copy', references:'Recursos referentes',
   people:'Responsables', project:'Proyecto', priority:'Prioridad',
-  postType:'Tipo de publicación', notes:'Observaciones de la pieza'
+  postType:'Caption', notes:'Observaciones de la pieza', editLink:'Link de edición'
 }
+const summaryColumns = { title:'Tarea',status:'Estado',people:'Responsable',project:'Proyecto',due:'Fecha',priority:'Prioridad',
+  postType:inlineFields.postType,editLink:inlineFields.editLink }
+const shortTaskLabels = { due:'Entrega',publishOn:'Publicación',references:'Referentes',notes:'Observaciones' }
+const taskFieldLabel = (key, fallback = inlineFields[key]) => state.taskFieldLabels?.[key] || fallback
+
+function editFieldLabels() {
+  const defaults = { ...inlineFields,description:'Descripción',planningMonth:'Mes del tablero',rowNumber:'N.º' }
+  const fields = route === 'home' ? { ...defaults,...summaryColumns } : defaults
+  const inputs = Object.entries(fields).map(([key,label]) =>
+    field(label,key,taskFieldLabel(key,label),`maxlength="48" placeholder="${esc(label)}"`))
+  editForm('Editar nombres',`<div class="task-editor-grid">${inputs.join('')}</div>`,values => {
+    const changed = Object.keys(fields).filter(key => values[key] !== taskFieldLabel(key,fields[key]))
+    if (!changed.length) return true
+    return change(data => {
+      const labels = data.taskFieldLabels ??= {}
+      for (const key of changed) {
+        if (!values[key] || values[key] === fields[key]) delete labels[key]
+        else labels[key] = values[key]
+      }
+    })
+  },null,'Guardar nombres')
+}
+
 const taskLabelFields = ['status','format','project','priority']
 // Textos largos: se muestran resumidos en la tabla y se leen o editan en una ventana flotante.
-const taskTextFields = ['copy','notes','references']
+const taskTextFields = ['copy','notes','references','editLink','postType']
 const priorities = [['Baja','Baja'],['Media','Media'],['Alta','Alta']]
 let inlineEdit
 
 function taskCell(task, key, content, extra = '', separate = '') {
-  const label = 'Editar ' + inlineFields[key].toLocaleLowerCase('es') + (key === 'people' ? ': ' + assigneeNames(task) : '')
-  return `<td role="cell" data-task-field="${key}" data-task-label="${esc(inlineFields[key])}" class="task-cell ${extra}"><div class="task-cell-view">
+  const label = 'Editar ' + taskFieldLabel(key).toLocaleLowerCase('es') + (key === 'people' ? ': ' + assigneeNames(task) : '')
+  return `<td role="cell" data-task-field="${key}" data-task-label="${esc(taskFieldLabel(key))}"${shortTaskLabels[key] ? ` data-task-short="${esc(taskFieldLabel(key,shortTaskLabels[key]))}"` : ''} class="task-cell ${extra}"><div class="task-cell-view">
     <button class="cell-trigger" type="button" data-inline-task="${esc(task.id)}" data-inline-field="${key}" title="${esc(label)}" aria-label="${esc(label)}" ${taskLabelFields.includes(key) || taskTextFields.includes(key) ? 'aria-haspopup="dialog" aria-expanded="false"' : ''}>${content}</button>
     ${separate}
   </div></td>`
@@ -3325,16 +3351,17 @@ const taskStatus = task => taskPill('status',nameBy(statusOptions(state),task.st
 const taskFormat = task => taskPill('format',{ id:task.format || '',name:task.format || 'Sin formato' })
 
 function inlineControl(task, key) {
-  const label = inlineFields[key]
+  const label = taskFieldLabel(key)
   switch (key) {
     case 'people':
-      return `<fieldset class="task-assignees"><legend>${label}</legend>
+      return `<fieldset class="task-assignees"><legend>${esc(label)}</legend>
         ${state.people.map(person => `<label class="assignee-pick"><input type="checkbox" name="people" value="${esc(person.id)}" ${assigneeIds(task).includes(person.id) ? 'checked' : ''}>${avatar(person,true)}<span>${esc(person.name)}</span></label>`).join('') || '<small>Añade integrantes en Equipo.</small>'}
       </fieldset>`
     case 'status':
     case 'format':
     case 'project':
     case 'priority': return taskChoices(key,task,undefined,true)
+    case 'editLink': return editLinkField(task)
     case 'copy':
     case 'notes':
     case 'references': return area(label,key,task[key])
@@ -3507,7 +3534,7 @@ function openInlineEdit(button) {
   if (floating) {
     form.setAttribute('popover','manual')
     form.setAttribute('role','dialog')
-    form.setAttribute('aria-label','Editar ' + inlineFields[key].toLocaleLowerCase('es'))
+    form.setAttribute('aria-label','Editar ' + taskFieldLabel(key).toLocaleLowerCase('es'))
   }
   const autoSave = key === 'title'
   form.innerHTML = (textPanel ? `<small class="task-text-task">${esc(task.title)}</small>` : '') + inlineControl(task,key) + (autoSave ? '' :
@@ -3566,6 +3593,7 @@ function openInlineEdit(button) {
       notify('Escribe un nombre para la tarea.')
       return
     }
+    if (key === 'editLink' && !validEditLink(value)) return
     if (JSON.stringify(value) === edit.initial) {
       closeInlineEdit(!leaving)
       return
@@ -3604,6 +3632,22 @@ function openInlineEdit(button) {
   if (focusTarget.matches('[data-date-toggle]')) toggleDatePicker(focusTarget)
 }
 
+function editLinkField(task) {
+  return field(taskFieldLabel('editLink'),'editLink',task?.editLink,'type="url" placeholder="https://…"')
+}
+
+function validEditLink(value) {
+  if (!value || safeHttpUrl(value)) return true
+  notify('Usa un enlace que empiece por https:// o http://.','error')
+  return false
+}
+
+function editLinkCell(task) {
+  const url = task.editLink && safeHttpUrl(task.editLink)
+  const link = url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(url)}">Abrir</a>` : ''
+  return taskCell(task,'editLink',url ? menuIcon('edit') : '—','',link)
+}
+
 function renderBrandTaskRow(task,index) {
   const today = localDay()
   const resourceLines = (task.references || '').split('\n').map(line => line.trim()).filter(Boolean)
@@ -3612,7 +3656,7 @@ function renderBrandTaskRow(task,index) {
     return `<li>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(line)}</a>` : esc(line)}</li>`
   }).join('')}</ul>` : ''
   return `<tr role="row">
-    <td role="cell" data-task-field="rowNumber">${index + 1}</td>
+    <td role="cell" data-task-field="rowNumber" data-task-label="${esc(taskFieldLabel('rowNumber','N.º'))} ">${index + 1}</td>
     ${taskCell(task,'people',taskPeople(task))}
     ${taskCell(task,'title',esc(task.title),'task-title-cell',taskDetails(task))}
     ${taskCell(task,'status',taskStatus(task))}
@@ -3623,6 +3667,7 @@ function renderBrandTaskRow(task,index) {
     ${taskCell(task,'copy',task.copy ? `<span class="cell-clamp">${esc(task.copy)}</span>` : '—','brand-copy')}
     ${taskCell(task,'notes',task.notes ? `<span class="cell-clamp">${esc(task.notes)}</span>` : '—','brand-copy')}
     ${taskCell(task,'references',resources ? 'Editar recursos' : '—','resource-cell',resources)}
+    ${editLinkCell(task)}
   </tr>`
 }
 
@@ -3694,7 +3739,7 @@ function flushDeferredRows(root = app) {
   schedule()
 }
 function renderList(tasks, today, lazy = false) {
-  return `<div class="table-wrap task-list-table"><table role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Tarea</th><th scope="col" role="columnheader">Estado</th><th scope="col" role="columnheader">Responsable</th><th scope="col" role="columnheader">Proyecto</th><th scope="col" role="columnheader">Fecha</th><th scope="col" role="columnheader">Prioridad</th></tr></thead><tbody role="rowgroup">
+  return `<div class="table-wrap task-list-table"><table role="table"><thead role="rowgroup"><tr role="row">${Object.entries(summaryColumns).map(([key,label]) => `<th scope="col" role="columnheader">${esc(taskFieldLabel(key,label))}</th>`).join('')}</tr></thead><tbody role="rowgroup">
   ${deferRows(tasks,task => {
     const late = today && isOverdue(task,today)
     return `<tr role="row">
@@ -3704,6 +3749,8 @@ function renderList(tasks, today, lazy = false) {
       ${taskCell(task,'project',projectTag(task))}
       ${taskCell(task,'due',dateLabel(task.due) + (late ? ' <span class="late-label">Vencida</span>' : ''),late ? 'late-date' : '')}
       ${taskCell(task,'priority',priorityTag(task))}
+      ${taskCell(task,'postType',esc(task.postType || '—'))}
+      ${editLinkCell(task)}
     </tr>`
   },lazy)}
   </tbody></table>${tasks.length ? '' : '<p class="empty">No hay tareas con estos filtros.</p>'}</div>`
@@ -3883,9 +3930,9 @@ function openDialog(title, body, icon) {
   else animateEntrance(modal,{ y:13,scale:.98,duration:240 })
   syncCovered()
 }
-const field = (label, name, value = '', extra = '') => `<label>${label}<input name="${name}" value="${esc(value)}" ${extra}></label>`
+const field = (label, name, value = '', extra = '') => `<label>${esc(label)}<input name="${name}" value="${esc(value)}" ${extra}></label>`
 const select = (label, name, list, value) => `<label>${label}<select name="${name}" aria-label="${esc(label)}">${options(list,value)}</select></label>`
-const area = (label, name, value = '', extra = '') => `<label>${label}<textarea name="${name}" rows="4" ${extra}>${esc(value)}</textarea></label>`
+const area = (label, name, value = '', extra = '') => `<label>${esc(label)}<textarea name="${name}" rows="4" ${extra}>${esc(value)}</textarea></label>`
 function editForm(title, body, save, remove, submitLabel = remove ? 'Guardar cambios' : 'Crear', destructive = false) {
   openDialog(title, `<form class="workspace-form">
     <div class="workspace-form-body">${body}</div>
@@ -3982,7 +4029,7 @@ function taskChoices(key, task, initialStatus, inline = false, projects = entiti
   if (!choices.length) choices.push({ id:'',name:'Sin proyecto' })
   const chosen = nameBy(choices,selected) || choices[0]
   const pickerId = inline ? '' : 'task-picker-' + id()
-  const label = inlineFields[key]
+  const label = esc(taskFieldLabel(key))
   const noun = isStatus ? 'estado' : 'formato'
   return `<div class="task-choices">
     <span class="task-choice-label">${label}</span>
@@ -4165,7 +4212,7 @@ function editTask(task, initialStatus, presetDue, taskBrand = currentBrand()) {
     : route === 'timeline' && monthPattern.test(timelineMonth) ? timelineMonth
     : localDay().slice(0,7)
   const form = editForm(task ? 'Editar tarea' : 'Nueva tarea',`<div class="task-editor-body">
-    ${field('Nombre de la tarea','title',task?.title,'required maxlength="150" placeholder="¿Qué hay que hacer?"')}
+    ${field(taskFieldLabel('title'),'title',task?.title,'required maxlength="150" placeholder="¿Qué hay que hacer?"')}
     <fieldset class="task-editor-section"><legend>${menuIcon('projects')}Organización</legend>
       <div class="task-editor-grid">
         ${taskChoices('project',{ project:selectedProject },undefined,false,projectChoices)}
@@ -4176,29 +4223,31 @@ function editTask(task, initialStatus, presetDue, taskBrand = currentBrand()) {
     </fieldset>
     <fieldset class="task-editor-section"><legend>${menuIcon('calendar')}Fechas</legend>
       <div class="task-editor-grid task-editor-dates">
-        ${dateField('Fecha de entrega','due',task?.due || presetDue)}
-        ${dateField('Fecha de publicación','publishOn',task?.publishOn)}
-        ${field('Mes del tablero','planningMonth',planningMonth,'type="month" pattern="[0-9]{4}-(0[1-9]|1[0-2])"')}
+        ${dateField(taskFieldLabel('due'),'due',task?.due || presetDue)}
+        ${dateField(taskFieldLabel('publishOn'),'publishOn',task?.publishOn)}
+        ${field(taskFieldLabel('planningMonth','Mes del tablero'),'planningMonth',planningMonth,'type="month" pattern="[0-9]{4}-(0[1-9]|1[0-2])"')}
       </div>
     </fieldset>
-    <fieldset class="task-editor-section"><legend>${menuIcon('people')}Responsables</legend>
+    <fieldset class="task-editor-section"><legend>${menuIcon('people')}${esc(taskFieldLabel('people'))}</legend>
       <div class="task-assignees">
         ${state.people.map(person => `<label class="assignee-pick"><input type="checkbox" name="people" value="${esc(person.id)}" ${selectedPeople.includes(person.id) ? 'checked' : ''}>${avatar(person,true)}<span>${esc(person.name)}</span></label>`).join('') || '<small>Añade integrantes en Equipo.</small>'}
       </div>
     </fieldset>
-    <details class="task-editor-details" ${task?.description || task?.copy || task?.references ? 'open' : ''}>
+    <details class="task-editor-details" ${task?.description || task?.copy || task?.references || task?.postType || task?.editLink ? 'open' : ''}>
       <summary>${menuIcon('page')}Descripción y recursos${menuIcon('chevron')}</summary>
       <div class="task-editor-detail-fields">
-        ${area('Descripción','description',task?.description)}
-        ${field('Tipo de publicación','postType',task?.postType,'maxlength="60" placeholder="Ej.: Orgánica, Pauta, Campaña"')}
-        ${area('Texto o copy','copy',task?.copy)}
-        ${area('Observaciones de la pieza','notes',task?.notes)}
-        ${area('Recursos referentes','references',task?.references,'placeholder="Un enlace o recurso por línea"')}
+        ${area(taskFieldLabel('description','Descripción'),'description',task?.description)}
+        ${field(taskFieldLabel('postType'),'postType',task?.postType,'maxlength="60"')}
+        ${editLinkField(task)}
+        ${area(taskFieldLabel('copy'),'copy',task?.copy)}
+        ${area(taskFieldLabel('notes'),'notes',task?.notes)}
+        ${area(taskFieldLabel('references'),'references',task?.references,'placeholder="Un enlace o recurso por línea"')}
       </div>
     </details>
   </div>`,
     (values,form) => {
       const fields = new FormData(form)
+      if (!validEditLink(values.editLink)) return false
       const people = fields.getAll('people')
       const { status, statusNew, statusStage, format, formatNew, ...taskValues } = values
       return change(data => {
@@ -4769,6 +4818,7 @@ const actions = {
   'brand-cover-upload': () => app.querySelector('#brandCover').click(),
   'brand-cover-remove': removeBrandCover,
   'brand-cover-adjust': adjustBrandCover,
+  'edit-field-labels': editFieldLabels,
   'task-options': openTaskOptions,
   'remove-task': key => { const task = nameBy(state.tasks,key); if (task) confirmRemoveTask(task) },
   'edit-task': key => { const task = nameBy(state.tasks,key); if (task) editTask(task) },
@@ -5016,7 +5066,7 @@ document.addEventListener('click', event => {
     if (add) setTaskChoiceExtra(add,false)
     if (button) {
       button.querySelector('.task-pill').replaceWith(pill.cloneNode(true))
-      button.setAttribute('aria-label',inlineFields[input.name] + ': ' + pill.textContent.trim())
+      button.setAttribute('aria-label',taskFieldLabel(input.name) + ': ' + pill.textContent.trim())
       list.hidePopover()
       button.focus({ preventScroll:true })
     }
