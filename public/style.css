@@ -2690,7 +2690,7 @@ dialog:has(.connection-status){width:min(640px,94vw);max-width:min(640px,94vw)}
   background:var(--surface);color:var(--ink);box-shadow:0 22px 50px rgb(0 0 0/.25)}
 .tab-menu:popover-open{display:grid;gap:2px}
 .tab-menu-label{margin:10px 12px 4px;font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--muted)}
-.tab-menu-list{display:grid;gap:2px}
+.tab-menu-list{display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
 .tab-menu-item{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:6px 12px;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer}
 .tab-menu-item:hover,.tab-menu-item:focus-visible,.tab-menu-item[aria-current]{background:var(--raised)}
 .tab-menu-item>span:not(.tab-menu-logo):not(.menu-icon){flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2698,9 +2698,6 @@ dialog:has(.connection-status){width:min(640px,94vw);max-width:min(640px,94vw)}
 .tab-menu-item .menu-icon{color:var(--muted)}
 .tab-menu-logo{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;overflow:hidden;background:color-mix(in srgb,var(--accent) 22%,var(--raised));font-size:10px;font-weight:800}
 .tab-menu-logo img{width:100%;height:100%;object-fit:cover}
-.tab-menu-months{display:flex;flex-wrap:wrap;gap:4px;padding:0 12px 6px 50px}
-.tab-menu-months button{padding:3px 10px;border:1px solid var(--line);border-radius:99px;background:none;color:var(--muted);font:inherit;font-size:11.5px;cursor:pointer;text-transform:capitalize}
-.tab-menu-months button:hover{border-color:var(--accent);color:var(--ink)}
 .tab-menu-new{color:var(--accent-ink,var(--accent));font-weight:600;border-top:1px solid var(--line);border-radius:0 0 12px 12px;margin-top:4px}
 .tab-menu-new .menu-icon{color:inherit}
 .tab-menu-empty{margin:6px 12px;color:var(--muted);font-size:13px}
@@ -4482,21 +4479,33 @@ dialog.color-sheet::backdrop{background:#0008}
   }
   :root #app #contenido .brand-week .task-list-table.table-wrap{border-width:1px 0 0;border-radius:0}
   :root #app #contenido .task-list-table table{
-    display:table;border-collapse:separate;border-spacing:0;width:100%;min-width:750px;table-layout:auto
+    display:table;border-collapse:separate;border-spacing:0;width:100%;min-width:1060px;table-layout:fixed
   }
-  :root #app #contenido .brand-table table{min-width:1120px}
+  :root #app #contenido .task-list-table th[data-task-field=title]{width:18%}
+  :root #app #contenido .task-list-table th[data-task-field=people]{width:14%}
+  :root #app #contenido .task-list-table th[data-task-field=status]{width:118px}
+  :root #app #contenido .task-list-table th:is([data-task-field=editLink],[data-task-field=resourceLink]){width:118px}
+  :root #app #contenido .brand-table table{min-width:1360px}
+  :root #app #contenido .brand-table th[data-task-field=rowNumber]{width:42px}
+  :root #app #contenido .brand-table th[data-task-field=title]{width:12%}
+  :root #app #contenido .brand-table th[data-task-field=people]{width:10%}
+  :root #app #contenido .brand-table th[data-task-field=due]{width:85px}
+  :root #app #contenido .brand-table th[data-task-field=publishOn]{width:94px}
+  :root #app #contenido .brand-table th[data-task-field=format]{width:104px}
+  :root #app #contenido .brand-table th[data-task-field=notes]{width:8%}
+  :root #app #contenido .brand-table th[data-task-field=references]{width:128px}
   :root #app #contenido .task-list-table thead{display:table-header-group;position:static;width:auto;height:auto;clip-path:none;overflow:visible}
   :root #app #contenido .task-list-table tbody{display:table-row-group}
   :root #app #contenido .task-list-table tr:not([hidden]){
     display:table-row;padding:0;margin:0;border:none;background:var(--surface);font-size:13px
   }
   :root #app #contenido .task-list-table table thead th{
-    padding:11px 12px;font-size:12px;font-weight:600;line-height:1.35;white-space:normal;background:var(--raised);
+    padding:11px 6px;font-size:12px;font-weight:600;line-height:1.35;white-space:normal;background:var(--raised);
     color:var(--muted);border:0;border-bottom:1px solid var(--task-line);border-radius:0
   }
   :root #app #contenido .task-list-table table tbody tr:nth-child(n)>td{
     display:table-cell;vertical-align:middle;border:0;border-radius:0;background:transparent;
-    padding:7px 12px;height:48px;line-height:1.4
+    padding:7px 7px;height:48px;line-height:1.4
   }
   :root #app #contenido .task-list-table table tbody tr:not(:last-child)>td{border-bottom:1px solid var(--task-line)}
   :root #app #contenido .task-list-table table tr>:is(th,td):nth-child(n+2){border-left:1px solid var(--task-line)}
@@ -4506,7 +4515,7 @@ dialog.color-sheet::backdrop{background:#0008}
     padding:3px 4px;margin:0 -4px;min-height:30px;line-height:1.4;font-size:13px
   }
   :root #app #contenido .task-list-table .task-cell .cell-trigger:has(.task-pill){padding:0;margin:0}
-  :root #app #contenido .task-list-table .task-cell .task-pill{max-width:min(165px,100%);font-size:12px}
+  :root #app #contenido .task-list-table .task-cell .task-pill{max-width:100%;font-size:12px}
   :root #app #contenido .task-list-table .task-title-cell{min-width:164px;max-width:350px}
   :root #app #contenido .task-list-table .task-title-cell .cell-trigger{flex:1}
   :root #app #contenido .task-list-table .task-cell-view{align-items:center;gap:8px}
@@ -4530,11 +4539,52 @@ dialog.color-sheet::backdrop{background:#0008}
   :root #app #contenido .task-list-table.brand-table tbody tr{contain-intrinsic-block-size:auto 181px}
 }
 @media(min-width:701px) and (max-width:920px){
-  :root #app #contenido .task-list-table:not(.brand-table) table{min-width:0;table-layout:fixed}
-  :root #app #contenido .task-list-table:not(.brand-table) thead th:first-child{width:24%}
   :root #app #contenido .task-list-table:not(.brand-table) table tbody tr:nth-child(n)>td{padding-inline:6px;min-width:0;white-space:normal}
   :root #app #contenido .task-list-table:not(.brand-table) .task-cell .task-pill{font-size:11px;padding-inline:4px;gap:3px}
   :root #app #contenido .task-list-table:not(.brand-table) .brand-task-people>span:last-child{display:none}
+}
+/* Contenido de las celdas de tareas */
+:root #app #contenido .task-list-table .task-cell-view{min-width:0;max-width:100%}
+:root #app #contenido .task-list-table .task-details{flex:none}
+:root #app #contenido .task-list-table :is(.task-title-cell,[data-task-field=postType]) .cell-trigger,
+:root #app #contenido .task-list-table .cell-clamp,
+:root #app #contenido .task-list-table th .cell-trigger{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere;white-space:normal
+}
+:root #app #contenido .task-list-table th .cell-trigger{margin:0;padding:0;line-height:1.35;overflow-wrap:normal}
+:root #app #contenido .task-list-table .task-link-cell .task-cell-view{align-items:center;flex-direction:row-reverse;justify-content:flex-end;gap:4px}
+:root #app #contenido .task-list-table .task-link-cell .cell-trigger{
+  flex:none;display:inline-grid;place-items:center;width:24px;min-width:24px;padding:0;margin:0;color:var(--muted)
+}
+:root #app #contenido .task-list-table .task-link-cell .cell-trigger .menu-icon{width:14px;height:14px}
+:root #app #contenido .task-list-table .brand-references{
+  min-width:0;max-width:100%;max-height:44px;overflow:auto;line-height:20px;overflow-wrap:anywhere;scrollbar-width:thin
+}
+:root #app .task-link{
+  display:inline-flex;align-items:center;gap:5px;vertical-align:middle;min-width:0;max-width:100%;
+  font-size:12px;font-weight:650;line-height:20px;color:var(--accent-ink);text-decoration:none
+}
+:root #app .task-link:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:3px}
+:root #app .task-link>svg{width:15px;height:15px;flex:none;fill:currentColor}
+:root #app .task-link>.menu-icon{width:15px;height:15px;flex:none;color:inherit}
+:root #app .task-link>span:last-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(min-width:701px){
+  :root #app #contenido .task-list-table .task-cell .cell-trigger{max-width:100%}
+  :root #app #contenido .task-list-table .task-cell[data-task-field=due] .cell-trigger{white-space:normal}
+}
+@media(max-width:700px){
+  :root #app #contenido .task-list-table table tbody tr:not([hidden]){grid-template-columns:repeat(6,minmax(0,1fr))}
+  :root #app #contenido .task-list-table .task-cell:not(.task-title-cell){grid-column:span 2}
+  :root #app #contenido .task-list-table .task-cell .cell-trigger{max-width:100%;min-width:0;margin-inline:0}
+  :root #app #contenido .task-list-table td.task-cell:is([data-task-field=editLink],[data-task-field=resourceLink]),
+  :root #app #contenido .brand-table tr:has(.brand-references) td.brand-copy{grid-column:span 3}
+  :root #app #contenido .brand-table td.resource-cell.task-link-cell{grid-column:1/-1}
+  :root #app #contenido .brand-table .brand-references{display:flex;gap:12px;overflow-y:hidden}
+  :root #app #contenido .brand-table .brand-references li{flex:none;max-width:100%;margin:0;align-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  :root #app #contenido .task-list-table td.task-cell:has(.inline-task-form:not([popover])){grid-column:1/-1}
+  :root #app #contenido .task-list-table .task-link-cell .cell-trigger{min-width:30px;min-height:32px}
+  :root #app #contenido .task-list-table .task-link-cell a{min-height:30px}
 }
 /* Cronograma: la tarjeta agrupa contexto, fechas y acciones en una sola columna. */
 :root #app #contenido .timeline-board{

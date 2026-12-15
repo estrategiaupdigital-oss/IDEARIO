@@ -946,7 +946,6 @@ function go(next, { showSidebar = false, month, person = '', source } = {}) {
   if (month) chooseMonth(month)
   if (next === 'brands' || next.startsWith('brands/')) brandsMenuOpen = true
   const brand = currentBrand()
-  if (brand) expandedBrandMenus.set(brand.key,true)
   mobileMenu = showSidebar
   if (navigated) brandToolsOpen = false
   projectFilter = ''
@@ -1584,13 +1583,11 @@ function topBrandsMenu() {
     <div class="tab-menu-label">TUS MARCAS</div>
     <div class="tab-menu-list">${entries.map(([key,name]) => {
       const tasks = tasksForBrand(state,key)
-      const months = [...new Set([...tasks.map(monthOf),...savedBrandMonths(state,key)].filter(month => monthPattern.test(month)))].sort().slice(-4)
       const photo = workspaceImage(state.brandProfiles?.find(entry => entry.key === key)?.photo)
       return `<div class="tab-menu-brand">
         <button type="button" class="tab-menu-item" data-action="nav" data-id="${esc(brandRoute(key))}" ${activeKey === key ? 'aria-current="page"' : ''}>
           <span class="tab-menu-logo">${photo ? `<img decoding="async" src="${esc(photo)}" alt="">` : esc(initials(name))}</span><span>${esc(name)}</span><small>${tasks.length}</small>
         </button>
-        ${months.length ? `<div class="tab-menu-months">${months.map(month => `<button type="button" data-action="brand-menu-month" data-id="${esc(JSON.stringify([key,month]))}">${esc(monthLabel(month).split(' de ')[0])}</button>`).join('')}</div>` : ''}
       </div>`
     }).join('') || '<p class="tab-menu-empty">Aún no hay marcas.</p>'}</div>
     <button type="button" class="tab-menu-item tab-menu-new" data-action="new-sidebar-brand">${menuIcon('add')}<span>Nueva marca</span></button>
@@ -1668,7 +1665,7 @@ function brandNavigation(activeBrand) {
     <ul id="sidebar-brand-list" class="sidebar-brand-list" ${brandsMenuOpen ? '' : 'hidden'}>
       ${brandsMenuOpen ? entries.map(([key,name],index) => {
         const active = activeBrand?.key === key
-        const expanded = expandedBrandMenus.get(key) ?? active
+        const expanded = expandedBrandMenus.get(key) ?? false
         const planned = tasksForBrand(state,key).map(monthOf)
         const months = new Set([...planned,...savedBrandMonths(state,key)].filter(month => monthPattern.test(month)))
         const undated = planned.includes('')
@@ -3315,7 +3312,7 @@ const taskFieldLabel = (key, fallback = inlineFields[key]) => state.taskFieldLab
 
 function taskHeader(key,label) {
   const name = esc(taskFieldLabel(key,label))
-  return `<button type="button" class="cell-trigger" data-action="edit-field-labels" data-id="${key}" aria-haspopup="dialog" title="Editar nombre de columna" aria-label="Editar nombre de columna: ${name}">${name}</button>`
+  return `<button type="button" class="cell-trigger" data-action="edit-field-labels" data-id="${key}" aria-haspopup="dialog" title="${name} · Editar nombre de columna" aria-label="Editar nombre de columna: ${name}">${name}</button>`
 }
 
 function editFieldLabels(column) {
@@ -3652,10 +3649,42 @@ function validTaskLink(value) {
   return false
 }
 
+const linkServices = {
+  'github.com':['GitHub','github'], 'github.io':['GitHub','github'],
+  'drive.google.com':['Drive','googledrive'], 'drive.google':['Drive','googledrive'],
+  'photos.google.com':['Fotos','googlephotos'], 'photos.app.goo.gl':['Fotos','googlephotos'],
+  'forms.gle':['Forms','googleforms'], 'google.com':['Google','google'],
+  'canva.com':['Canva','canva'], 'figma.com':['Figma','figma'],
+  'dropbox.com':['Dropbox','dropbox'], 'dropboxusercontent.com':['Dropbox','dropbox'],
+  '1drv.ms':['OneDrive','onedrive'], 'onedrive.live.com':['OneDrive','onedrive'],
+  'sharepoint.com':['SharePoint','sharepoint'], 'adobe.com':['Adobe','adobe'],
+  'wetransfer.com':['WeTransfer','wetransfer'], 'we.tl':['WeTransfer','wetransfer'],
+  'notion.so':['Notion','notion'], 'notion.site':['Notion','notion'],
+  'youtube.com':['YouTube','youtube'], 'youtu.be':['YouTube','youtube'],
+  'instagram.com':['Instagram','instagram'], 'facebook.com':['Facebook','facebook'],
+  'tiktok.com':['TikTok','tiktok'], 'pinterest.com':['Pinterest','pinterest'], 'pin.it':['Pinterest','pinterest'],
+  'behance.net':['Behance','behance'], 'trello.com':['Trello','trello'],
+  'wa.me':['WhatsApp','whatsapp'], 'whatsapp.com':['WhatsApp','whatsapp']
+}
+const googleFiles = {
+  spreadsheets:['Sheets','googlesheets'], presentation:['Slides','googleslides'], forms:['Forms','googleforms']
+}
+function taskLink(url,label) {
+  const { hostname,pathname } = new URL(url)
+  const host = hostname.replace(/^www\./,'').replace(/\.$/,'')
+  let domain = host
+  while (domain.includes('.') && !Object.hasOwn(linkServices,domain)) domain = domain.slice(domain.indexOf('.') + 1)
+  const kind = pathname.split('/')[1]
+  const [name,icon] = host === 'docs.google.com'
+    ? (Object.hasOwn(googleFiles,kind) ? googleFiles[kind] : ['Docs','googledocs'])
+    : Object.hasOwn(linkServices,domain) ? linkServices[domain] : [host,null]
+  const logo = icon ? `<svg aria-hidden="true" viewBox="0 0 24 24"><use href="#service-${icon}"/></svg>` : menuIcon('link')
+  return `<a class="task-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(url)}" aria-label="Abrir ${esc(label)} en ${esc(name)}">${logo}<span>${esc(name)}</span></a>`
+}
+
 function taskLinkCell(task,key) {
   const url = task[key] && safeHttpUrl(task[key])
-  const link = url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(url)}" aria-label="Abrir ${esc(taskFieldLabel(key))}">Abrir</a>` : ''
-  return taskCell(task,key,url ? menuIcon('edit') : '—','',link)
+  return taskCell(task,key,url ? menuIcon('edit') : '—',url ? 'task-link-cell' : '',url ? taskLink(url,taskFieldLabel(key)) : '')
 }
 
 function renderBrandTaskRow(task,index) {
@@ -3663,7 +3692,7 @@ function renderBrandTaskRow(task,index) {
   const resourceLines = (task.references || '').split('\n').map(line => line.trim()).filter(Boolean)
   const resources = resourceLines.length ? `<ul class="brand-references">${resourceLines.map(line => {
     const url = safeHttpUrl(line)
-    return `<li>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(line)}</a>` : esc(line)}</li>`
+    return `<li>${url ? taskLink(url,taskFieldLabel('references')) : esc(line)}</li>`
   }).join('')}</ul>` : ''
   return `<tr role="row">
     <td role="cell" data-task-field="rowNumber" data-task-label="${esc(taskFieldLabel('rowNumber','N.º'))} ">${index + 1}</td>
@@ -3676,7 +3705,7 @@ function renderBrandTaskRow(task,index) {
     ${taskCell(task,'postType',esc(task.postType || '—'))}
     ${taskCell(task,'copy',task.copy ? `<span class="cell-clamp">${esc(task.copy)}</span>` : '—','brand-copy')}
     ${taskCell(task,'notes',task.notes ? `<span class="cell-clamp">${esc(task.notes)}</span>` : '—','brand-copy')}
-    ${taskCell(task,'references',resources ? 'Editar recursos' : '—','resource-cell',resources)}
+    ${taskCell(task,'references',resources ? menuIcon('edit') : '—',resources ? 'resource-cell task-link-cell' : 'resource-cell',resources)}
     ${taskLinkFields.map(key => taskLinkCell(task,key)).join('')}
   </tr>`
 }
@@ -3749,7 +3778,7 @@ function flushDeferredRows(root = app) {
   schedule()
 }
 function renderList(tasks, today, lazy = false) {
-  return `<div class="table-wrap task-list-table"><table role="table"><thead role="rowgroup"><tr role="row">${Object.entries(summaryColumns).map(([key,label]) => `<th scope="col" role="columnheader">${taskHeader(key,label)}</th>`).join('')}</tr></thead><tbody role="rowgroup">
+  return `<div class="table-wrap task-list-table"><table role="table"><thead role="rowgroup"><tr role="row">${Object.entries(summaryColumns).map(([key,label]) => `<th scope="col" role="columnheader" data-task-field="${key}">${taskHeader(key,label)}</th>`).join('')}</tr></thead><tbody role="rowgroup">
   ${deferRows(tasks,task => {
     const late = today && isOverdue(task,today)
     return `<tr role="row">
@@ -6560,9 +6589,10 @@ let clientScheduleRequest = 0
 function clientReferences(value) {
   const lines = String(value || '').split(/\n+/).map(line => line.trim()).filter(Boolean)
   if (!lines.length) return '—'
-  return `<ul class="client-refs">${lines.map(line => /^https?:\/\/\S+$/i.test(line)
-    ? `<li><a href="${esc(line)}" target="_blank" rel="noopener noreferrer">${esc(line.replace(/^https?:\/\/(www\.)?/i,'').slice(0,40))}</a></li>`
-    : `<li>${esc(line)}</li>`).join('')}</ul>`
+  return `<ul class="client-refs">${lines.map(line => {
+    const url = safeHttpUrl(line)
+    return `<li>${url ? taskLink(url,'recurso') : esc(line)}</li>`
+  }).join('')}</ul>`
 }
 
 async function renderClientSchedule(key) {
