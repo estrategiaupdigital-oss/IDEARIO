@@ -2889,21 +2889,13 @@ dialog:has(.connection-status){width:min(640px,94vw);max-width:min(640px,94vw)}
 :root:not(#a):not(#b) .content .projects-list progress::-webkit-progress-value{background:var(--accent);border-radius:99px;box-shadow:0 0 10px var(--accent)}
 :root:not(#a):not(#b) .content .projects-list progress::-moz-progress-bar{background:var(--accent);border-radius:99px}
 :root:not(#a):not(#b) .content .toggle>button:is(.selected,[aria-pressed=true]){color:var(--surface)}
-/* Tablero de marca: tabla tipo "historial" de la referencia */
+/* Grupos mensuales del tablero de marca */
 :root:not(#a):not(#b) .content .brand-month-group{background:transparent;border:0;border-radius:20px;padding:0}
 :root:not(#a):not(#b) .content .brand-month-group>summary{padding:10px 6px;border-radius:14px;font-weight:600}
 :root:not(#a):not(#b) .content .brand-table{border:0;border-radius:18px;background:transparent}
-:root:not(#a):not(#b) .content .brand-table table{border-collapse:separate;border-spacing:0 4px}
-:root:not(#a):not(#b) .content .brand-table thead th{background:transparent;border:0;color:var(--muted);font-weight:500;font-size:11.5px}
-:root:not(#a):not(#b) .content .brand-table tbody tr>*{border:0;background:var(--surface)}
-:root:not(#a):not(#b) .content .brand-table tbody tr:nth-child(odd)>*{background:color-mix(in srgb,var(--raised) 55%,var(--surface))}
-:root:not(#a):not(#b) .content .brand-table tbody tr>*:first-child{border-radius:14px 0 0 14px}
-:root:not(#a):not(#b) .content .brand-table tbody tr>*:last-child{border-radius:0 14px 14px 0}
-:root:not(#a):not(#b) .content .brand-table tbody tr:hover>*{background:var(--raised)}
-:root:not(#a):not(#b) .content .brand-table :is(.task-pill,.label-pill,[class*=pill]){border-radius:999px}
 :root:not(#a):not(#b) .content .brand-workspace{padding:18px}
 :root:not(#a):not(#b) .content .brand-board-head h2{font-size:22px;font-weight:500}
-:root:not(#a):not(#b) .content .brand-table.task-list-table.table-wrap{border:0;background:transparent}
+
 /* Tarjeta del robot: el robot queda dentro de su recuadro y no tapa el texto */
 :root:not(#a):not(#b) .home-v3 .fx-robot{gap:12px}
 :root:not(#a):not(#b) .home-v3 .fx-robot .assistant-home-body{display:flex;justify-content:center;position:relative;z-index:2}
@@ -4205,8 +4197,284 @@ dialog.color-sheet::backdrop{background:#0008}
   .brand-tools-toggle[aria-expanded=true]{background:var(--accent-soft);color:var(--accent-ink)}
   .brand-tools-toggle[aria-expanded=false]+#brand-tools,
   .brand-toolbar:has(.brand-tools-toggle[aria-expanded=false]) #brand-actions{display:none}
-  :root #app #contenido .task-list-table tbody tr{contain-intrinsic-block-size:auto 105px}
-  :root #app #contenido .task-list-table.brand-table tbody tr{contain-intrinsic-block-size:auto 160px}
   :root #app #contenido .brand-month-group .brand-table tbody tr>td:not(:has(.inline-task-form)){background:transparent}
   :root #app #contenido .brand-month-group .brand-table td[data-task-field=notes]::before{content:"Observaciones"}
+}
+
+/* Asistente: conversación, accesos a la agenda y editor. */
+:root #assistant-shell #assistant-panel{
+  --chat-screen:100dvh;--chat-bottom:0px;--chat-gap:16px;
+  right:20px;bottom:94px;width:min(420px,calc(100vw - 32px));height:510px;
+  max-height:calc(var(--chat-screen) - 112px);border:1px solid var(--line);border-radius:24px;
+  background:var(--surface);color:var(--ink);box-shadow:0 16px 64px #0003,0 2px 10px #0001
+}
+:root .home-view #assistant-shell #assistant-panel{bottom:20px;max-height:calc(var(--chat-screen) - 40px)}
+#assistant-panel .assistant-panel-head{
+  flex:none;gap:12px;padding:15px var(--chat-gap) 12px;
+  background:linear-gradient(165deg,color-mix(in srgb,var(--accent) 9%,var(--surface)),var(--surface) 76%)
+}
+#assistant-panel .assistant-panel-art{width:48px;height:46px}
+#assistant-panel .assistant-panel-head h2{font-size:17px;letter-spacing:-.035em;font-weight:750}
+#assistant-panel #assistant-connection{display:flex;align-items:center;gap:6px;font-size:12px}
+#assistant-connection::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--muted)}
+#assistant-panel[data-connection=connected] #assistant-connection::before{background:#26b478}
+#assistant-panel:is([data-connection=invalid],[data-connection=quota]) #assistant-connection::before{background:var(--danger)}
+#assistant-panel [data-assistant=close]{width:38px;height:38px;flex:none;border-radius:50%;background:var(--raised);color:var(--muted)}
+#assistant-panel .assistant-tabs{align-items:center;flex:none;gap:5px;padding:0 var(--chat-gap) 10px;border-bottom:1px solid var(--line)}
+#assistant-shell #assistant-panel .assistant-tabs>.btn{
+  flex:1;min-height:38px;min-width:0;gap:6px;padding:4px 8px;border:0;border-radius:11px;font-size:13px;background:none;color:var(--muted)
+}
+#assistant-panel .assistant-dot-slot:empty{display:none}
+#assistant-shell #assistant-panel .assistant-tabs>.btn[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-ink)}
+#assistant-panel :is(.assistant-tabs,.assistant-prompts) .menu-icon{width:16px;height:16px;color:inherit}
+#assistant-panel #assistant-chat{position:relative;flex:1}
+#assistant-panel #assistant-messages{
+  position:relative;min-height:0;max-height:none;flex:1;gap:12px;padding:16px var(--chat-gap);overflow-anchor:none;scrollbar-width:thin
+}
+.chat-intro{margin:auto;text-align:center;max-width:270px;display:grid;justify-items:center;gap:7px;text-wrap:balance}
+.chat-intro .chat-spark{display:grid;place-items:center;width:44px;height:44px;border-radius:15px;background:var(--accent-soft);color:var(--accent-ink);margin-bottom:5px}
+.chat-intro .chat-spark .menu-icon{width:24px;height:24px;color:inherit}
+.chat-intro small{color:var(--muted);font-size:12px;line-height:1.4}
+.chat-intro strong{font-size:21px;letter-spacing:-.04em}
+.chat-intro p{font-size:14px;line-height:1.5;color:var(--muted);margin:0}
+#assistant-messages .assistant-message{
+  flex:none;border-radius:16px 16px 16px 5px;max-width:93%;font-size:14px;line-height:1.55;
+  background:var(--raised);color:var(--ink);padding:11px 14px;white-space:normal;min-width:0
+}
+.chat-copy{white-space:pre-wrap;overflow-wrap:anywhere}
+#assistant-messages .assistant-user{background:var(--accent);color:var(--on-accent);border-radius:16px 16px 5px 16px}
+#assistant-messages .assistant-message:has(.assistant-list){width:100%;max-width:100%;padding:12px}
+#assistant-messages .assistant-list{margin-top:8px}
+#assistant-shell #assistant-messages .assistant-task{gap:8px;padding:10px}
+#assistant-panel .assistant-task .notice-copy{min-width:0;overflow-wrap:anywhere}
+#assistant-panel .assistant-task .menu-icon{flex:none}
+#assistant-messages .chat-more{display:block;color:var(--accent-ink);font-weight:700;font-size:13px;background:none;border:0;margin-top:6px;padding:6px;cursor:pointer}
+#assistant-chat .chat-jump{
+  position:absolute;left:calc(50% - 18px);bottom:126px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);
+  box-shadow:0 2px 8px #0002;background:var(--surface);color:var(--ink);cursor:pointer;font-size:20px
+}
+.chat-wait{display:flex;gap:4px}
+.chat-wait i{width:6px;height:6px;border-radius:50%;background:var(--muted)}
+@media(prefers-reduced-motion:no-preference){
+  .chat-wait i{animation:chat-wait 1s ease-in-out infinite}
+  .chat-wait i:nth-child(2){animation-delay:.13s}
+  .chat-wait i:nth-child(3){animation-delay:.26s}
+}
+@keyframes chat-wait{0%,70%,100%{transform:translateY(0);opacity:.5}35%{transform:translateY(-3px);opacity:1}}
+#assistant-panel .assistant-prompts{flex:none;display:flex;flex-wrap:nowrap;gap:6px;padding:8px var(--chat-gap) 10px}
+.assistant-prompts button{
+  display:flex;align-items:center;justify-content:center;flex:auto;min-width:0;min-height:38px;
+  gap:5px;padding:5px 6px;border:1px solid var(--line);border-radius:12px;cursor:pointer;
+  color:var(--ink);background:var(--surface);font-size:12px;font-weight:600
+}
+.assistant-prompts button strong{background:var(--raised);padding:2px 5px;border-radius:6px;font-size:11px;font-variant-numeric:tabular-nums}
+.assistant-prompts button:hover{border-color:var(--accent-ink)}
+#assistant-panel #assistant-composer{
+  flex:none;margin:0 var(--chat-gap) var(--chat-gap);padding:6px;gap:6px;align-items:end;min-width:0;
+  border:1px solid var(--line);border-radius:18px;background:var(--raised)
+}
+#assistant-panel #assistant-composer:focus-within{border-color:var(--accent-ink);box-shadow:0 0 0 2px var(--accent-soft)}
+#assistant-shell #assistant-composer #assistant-input{
+  padding:9px 6px;flex:1;min-width:0;min-height:40px;max-height:min(106px,24dvh);border:0;resize:none;
+  field-sizing:content;font-size:15px;line-height:22px;outline:none;background:transparent;color:var(--ink);box-shadow:none
+}
+#assistant-input::placeholder{color:var(--muted)}
+#assistant-shell #assistant-composer button.btn{
+  display:grid;place-items:center;padding:0;flex:none;width:40px;height:40px;min-height:40px;
+  border-radius:13px;background:var(--accent);color:var(--on-accent);border:none;box-shadow:none
+}
+#assistant-composer button .menu-icon{width:21px;height:21px;color:inherit}
+#assistant-composer button:disabled,.assistant-prompts button:disabled{opacity:.5;cursor:default}
+#assistant-panel #assistant-alerts{padding:14px var(--chat-gap);flex:1;scrollbar-width:thin}
+#assistant-panel #assistant-alerts h3{display:flex;gap:6px;align-items:center;margin:18px 0 7px;font-size:14px}
+#assistant-panel #assistant-alerts h3 span{background:var(--accent-soft);border-radius:6px;padding:2px 6px}
+#assistant-alerts .assistant-empty{margin:0 0 8px}
+#assistant-shell #assistant-alerts .assistant-task{background:var(--raised)}
+@media(max-width:700px),(max-height:550px){
+  :root #assistant-shell #assistant-panel,:root .home-view #assistant-shell #assistant-panel{
+    --chat-gap:12px;right:max(8px,env(safe-area-inset-right));bottom:calc(8px + var(--chat-bottom) + env(safe-area-inset-bottom));
+    width:min(440px,calc(100vw - 16px));height:530px;max-height:calc(var(--chat-screen) - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));border-radius:20px
+  }
+  #assistant-panel .assistant-panel-head{padding-block:10px}
+  #assistant-panel .assistant-panel-art{width:40px;height:40px}
+  #assistant-shell #assistant-composer #assistant-input{font-size:16px}
+}
+@media(max-width:390px){
+  #assistant-panel .assistant-prompts .menu-icon{display:none}
+  #assistant-panel .assistant-prompts{gap:4px}
+  .assistant-prompts button{padding:4px;gap:3px;font-size:11.5px}
+}
+@media(max-height:460px){
+  #assistant-panel .assistant-panel-head{padding-block:4px}
+  #assistant-panel .assistant-tabs{padding-bottom:3px}
+  #assistant-panel .assistant-prompts{padding-block:4px}
+  #assistant-panel #assistant-messages{padding-block:6px}
+  .chat-intro .chat-spark,.chat-intro small{display:none}
+  .chat-intro strong{font-size:17px}
+  .chat-intro p{font-size:12px}
+}
+
+
+/* Resumen de la semana. Cada marca se abre sobre su propia lista editable. */
+:root #app #contenido .home-extra{grid-template-columns:minmax(0,1fr);gap:14px}
+:root #app #contenido .home-extra-side{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+:root #app #contenido .home-extra .weekly-brands{padding:0;min-width:0;margin:0;border-radius:18px}
+.weekly-brands .dashboard-task-head{padding:18px 18px 14px;align-items:center;margin:0}
+.weekly-brands .dashboard-task-head p{margin:4px 0 0;font-size:12px}
+.weekly-brands .dashboard-task-head .btn .menu-icon{width:14px;height:14px}
+.weekly-brands>p{margin:0;padding:16px}
+.week-ledger{
+  --columns:minmax(140px,1.55fr) minmax(92px,.9fr) minmax(114px,1fr) minmax(90px,1fr) minmax(106px,1fr) minmax(75px,.7fr);
+  --grid-line:color-mix(in srgb,var(--line) 70%,transparent);
+  border-top:1px solid var(--line);font-variant-numeric:tabular-nums
+}
+.week-ledger .week-grid{display:grid;grid-template-columns:var(--columns);align-items:stretch;color:var(--ink);font-size:13px;padding:0 6px}
+.week-ledger .week-grid>*{min-width:0;display:flex;align-items:center;gap:7px;padding:10px 12px}
+.week-grid>*+*{border-left:1px solid var(--grid-line)}
+.week-ledger .week-head{background:var(--raised)}
+.week-ledger .week-head button{
+  border:0;background:none;cursor:pointer;justify-content:space-between;color:var(--muted);font-weight:600;
+  font-size:12px;text-align:left;min-height:42px;padding-right:6px;gap:3px
+}
+.week-head button .menu-icon{color:inherit;opacity:.68;width:14px;height:14px;flex:none}
+.week-ledger .week-head button:is(:hover,[aria-pressed=true]){color:var(--ink)}
+.week-ledger .week-head [aria-pressed=true] .menu-icon{opacity:1;color:var(--accent-ink)}
+:root #app #contenido .week-ledger .brand-week{margin:0;border:0;border-top:1px solid var(--grid-line);border-radius:0;background:none;box-shadow:none}
+:root #app #contenido .week-ledger .brand-week summary{display:grid;list-style:none;border-radius:0;min-height:54px}
+.week-ledger .brand-week summary::-webkit-details-marker{display:none}
+.week-ledger .brand-week summary:hover,.week-ledger .brand-week[open] summary{background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.week-ledger .brand-week:last-child:not([open]) summary{border-radius:0 0 17px 17px}
+.week-ledger .week-grid .menu-icon{width:15px;height:15px;flex:none;color:inherit}
+.week-ledger .week-brand .menu-icon{color:var(--muted);transition:transform .18s}
+.week-ledger [open] .week-brand .menu-icon{transform:rotate(90deg)}
+.week-brand strong{font-weight:650;overflow-wrap:anywhere;line-height:1.35}
+.week-logo{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:8px;background:var(--accent-soft);color:var(--accent-ink);font-size:11px;font-weight:750;overflow:hidden}
+.week-logo img{width:100%;height:100%;object-fit:cover}
+.week-ledger .week-pending{gap:4px;font-weight:700}
+.week-pending small{font-size:12px;font-weight:500;color:var(--muted)}
+.week-date,.week-team{color:var(--muted);font-size:12px}
+.week-date.late,.week-health.late{color:var(--week-late)}
+.week-ledger{--week-late:#ff9891;--week-good:#61d7ae;--week-review:#c3a3ff}
+:root[data-theme=light] .week-ledger{--week-late:#b32c2c;--week-good:#087554;--week-review:#7040be}
+.week-team .stack{display:flex;align-items:center}
+.week-team .avatar.small{width:26px;height:26px;border:2px solid var(--surface);font-size:9px}
+.week-team .stack>*+*{margin-left:-7px}
+.week-team .stack small{font-size:11px;margin-left:3px}
+.week-health{font-size:12px;color:var(--week-good);font-weight:650}
+.week-health.review{color:var(--week-review)}
+.week-health.neutral{color:var(--muted)}
+.week-progress{font-size:13px;font-weight:600}
+.week-progress i{
+  width:18px;height:18px;flex:none;border-radius:50%;
+  background:conic-gradient(var(--accent-ink) var(--progress),color-mix(in srgb,var(--ink) 15%,transparent) 0);
+  mask:radial-gradient(circle,transparent 4.8px,#000 5.5px)
+}
+.week-ledger .brand-week-counts{margin:0;padding:10px 16px;gap:6px 15px;border-top:1px solid var(--grid-line)}
+.week-ledger .brand-week-counts>span{padding:0;background:none;font-size:12px}
+.week-ledger .brand-week-empty{padding:8px 18px}
+@media(max-width:779px){
+  .week-ledger .week-grid{grid-template-columns:minmax(0,1fr) auto auto;gap:7px 12px;padding:13px 14px}
+  .week-ledger .week-head{display:none}
+  .week-ledger .week-grid>*{border:0;padding:0;gap:5px}
+  .week-brand{grid-column:1/3;grid-row:1}
+  .week-ledger .week-grid .week-progress{grid-column:3;grid-row:1;justify-self:end}
+  .week-ledger .week-pending{grid-column:1;grid-row:2;font-size:12px}
+  .week-ledger .week-pending::after{content:attr(data-unit);color:var(--muted);font-weight:500}
+  .week-ledger .week-date{grid-column:2;grid-row:2}
+  .week-ledger .week-health{grid-column:3;grid-row:2;justify-self:end}
+  .week-ledger .week-grid .week-team{display:none}
+  .weekly-brands .dashboard-task-head{padding:14px;flex-direction:row;flex-wrap:nowrap;justify-content:space-between}
+  .weekly-brands .dashboard-task-head .btn{font-size:0;gap:0;flex:none;width:42px}
+  .weekly-brands .dashboard-task-head .btn .menu-icon{width:18px;height:18px}
+}
+@media(max-width:700px){
+  :root #app #contenido .home-extra-side{grid-template-columns:minmax(0,1fr);gap:10px}
+  .weekly-brands .dashboard-task-head{margin:0}
+  .week-ledger .week-grid{gap:9px 6px;padding:12px 10px}
+  .week-ledger .week-grid .week-pending::after{font-size:11px}
+  .week-ledger .week-grid :is(.week-date,.week-health){white-space:nowrap}
+  .week-ledger .week-grid .week-pending{flex-wrap:wrap;gap:3px}
+  .week-ledger .week-grid .week-health{font-size:11px}
+  .week-ledger .week-grid .week-date .menu-icon{display:none}
+  .week-ledger .brand-week>.task-list-table{margin:0 8px 8px}
+}
+
+/* Tablas compactas de tareas y marcas. */
+:root #app #contenido .task-list-table{
+  --task-line:color-mix(in srgb,var(--line) 68%,transparent);
+  --label-weight:54%;
+  color:var(--ink);background:var(--surface)
+}
+:root[data-theme=light] #app #contenido .task-list-table{--label-weight:36%}
+:root #app #contenido .task-list-table .task-pill{
+  color:color-mix(in srgb,var(--task-pill-fill) var(--label-weight),var(--ink));
+  background:color-mix(in srgb,var(--task-pill-fill) 12%,var(--surface));font-weight:650;gap:5px;
+  border-radius:7px;line-height:1.3;padding:4px 7px;max-width:100%
+}
+:root #app #contenido .task-list-table .task-pill .menu-icon{color:inherit}
+:root #app #contenido .task-list-table .task-pill.is-empty{background:var(--raised);color:var(--muted)}
+:root #app #contenido .task-list-table .task-title-cell .cell-trigger{color:var(--ink);font-weight:650}
+:root #app #contenido .task-list-table .task-title-cell .cell-trigger:is(:hover,:focus-visible){color:var(--accent-ink)}
+:root #app #contenido .task-list-table .brand-task-people{min-width:0;max-width:100%;gap:7px}
+:root #app #contenido .task-list-table .brand-task-people .stack{flex:none}
+:root #app #contenido .task-list-table .brand-task-people>span:last-child{max-width:135px}
+@media(min-width:701px){
+  :root #app #contenido .task-list-table.table-wrap{
+    border:1px solid var(--line);border-radius:14px;overflow:auto;margin:0;scrollbar-width:thin
+  }
+  :root #app #contenido .brand-week .task-list-table.table-wrap{border-width:1px 0 0;border-radius:0}
+  :root #app #contenido .task-list-table table{
+    display:table;border-collapse:separate;border-spacing:0;width:100%;min-width:750px;table-layout:auto
+  }
+  :root #app #contenido .brand-table table{min-width:1120px}
+  :root #app #contenido .task-list-table thead{display:table-header-group;position:static;width:auto;height:auto;clip-path:none;overflow:visible}
+  :root #app #contenido .task-list-table tbody{display:table-row-group}
+  :root #app #contenido .task-list-table tr:not([hidden]){
+    display:table-row;padding:0;margin:0;border:none;background:var(--surface);font-size:13px
+  }
+  :root #app #contenido .task-list-table table thead th{
+    padding:11px 12px;font-size:12px;font-weight:600;line-height:1.35;white-space:normal;background:var(--raised);
+    color:var(--muted);border:0;border-bottom:1px solid var(--task-line);border-radius:0
+  }
+  :root #app #contenido .task-list-table table tbody tr:nth-child(n)>td{
+    display:table-cell;vertical-align:middle;border:0;border-radius:0;background:transparent;
+    padding:7px 12px;height:48px;line-height:1.4
+  }
+  :root #app #contenido .task-list-table table tbody tr:not(:last-child)>td{border-bottom:1px solid var(--task-line)}
+  :root #app #contenido .task-list-table table tr>:is(th,td):nth-child(n+2){border-left:1px solid var(--task-line)}
+  :root #app #contenido .task-list-table table tbody tr:is(:hover,:focus-within)>td{background:color-mix(in srgb,var(--accent) 5%,var(--surface))}
+  :root #app #contenido .task-list-table .task-cell::before{display:none}
+  :root #app #contenido .task-list-table .task-cell .cell-trigger{
+    padding:3px 4px;margin:0 -4px;min-height:30px;line-height:1.4;font-size:13px
+  }
+  :root #app #contenido .task-list-table .task-cell .cell-trigger:has(.task-pill){padding:0;margin:0}
+  :root #app #contenido .task-list-table .task-cell .task-pill{max-width:min(165px,100%);font-size:12px}
+  :root #app #contenido .task-list-table .task-title-cell{min-width:164px;max-width:350px}
+  :root #app #contenido .task-list-table .task-title-cell .cell-trigger{flex:1}
+  :root #app #contenido .task-list-table .task-cell-view{align-items:center;gap:8px}
+  :root #app #contenido .task-list-table .resource-cell .task-cell-view{align-items:start}
+  :root #app #contenido .task-list-table .task-details{min-width:30px;min-height:30px;width:30px;height:30px;color:var(--muted)}
+  :root #app #contenido .task-list-table .brand-task-people .avatar.small{width:23px;height:23px;font-size:9px}
+  :root #app #contenido .task-list-table td[data-task-field=due]{white-space:nowrap}
+  :root #app #contenido .task-list-table .brand-task-people>span:last-child{max-width:clamp(84px,8vw,150px)}
+}
+@media(max-width:700px){
+  :root #app #contenido .task-list-table.table-wrap{background:transparent}
+  :root #app #contenido .task-list-table table tbody tr:not([hidden]){
+    border-radius:13px;gap:6px 8px;padding:9px 10px;background:var(--surface);margin-bottom:8px
+  }
+  :root #app #contenido .task-list-table .task-title-cell{border-bottom:1px solid var(--task-line)}
+  :root #app #contenido .task-list-table .task-cell .task-pill{padding:4px 5px;gap:3px;font-size:11px}
+  :root #app #contenido .task-list-table .brand-task-people .avatar.small:not(:first-child){display:none}
+  :root #app #contenido .task-list-table .brand-task-people>span:last-child{max-width:100%;min-width:0}
+  :root #app #contenido .task-list-table .brand-task-people{gap:3px}
+  :root #app #contenido .task-list-table tbody tr{contain-intrinsic-block-size:auto 120px}
+  :root #app #contenido .task-list-table.brand-table tbody tr{contain-intrinsic-block-size:auto 181px}
+}
+@media(min-width:701px) and (max-width:920px){
+  :root #app #contenido .task-list-table:not(.brand-table) table{min-width:0;table-layout:fixed}
+  :root #app #contenido .task-list-table:not(.brand-table) thead th:first-child{width:24%}
+  :root #app #contenido .task-list-table:not(.brand-table) table tbody tr:nth-child(n)>td{padding-inline:6px;min-width:0;white-space:normal}
+  :root #app #contenido .task-list-table:not(.brand-table) .task-cell .task-pill{font-size:11px;padding-inline:4px;gap:3px}
+  :root #app #contenido .task-list-table:not(.brand-table) .brand-task-people>span:last-child{display:none}
 }

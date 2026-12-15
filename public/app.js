@@ -973,6 +973,8 @@ const initials = name => name.trim().split(/\s+/).slice(0, 2).map(word => word[0
 const avatar = (person, small = false) => person
   ? `<span class="avatar ${esc(person.color)} ${small ? 'small' : ''} ${workspaceImage(person.photo) ? 'has-photo' : ''}" title="${esc(person.name)}">${workspaceImage(person.photo) ? `<img decoding="async" src="${esc(workspaceImage(person.photo))}" alt="">` : esc(initials(person.name))}</span>` : ''
 const iconShapes = {
+  sort:'<path d="m8 9 4-4 4 4m-8 6 4 4 4-4"/>',
+  spark:'<path d="M10 3c0 6-2 9-8 10 6 1 8 4 8 9 1-5 3-8 9-9-6-1-8-4-9-10ZM19 2v6m-3-3h6"/>',
   readAll:'<path d="m1 12 5 5L17 6M9 13l4 4L23 7"/>',
   bolt:'<path d="M13.5 2 4 14h6.5L10 22l10-13h-7z"/>',
   house:'<path d="m3 11 9-8 9 8M5.5 9v10a1 1 0 0 0 1 1H10v-5h4v5h3.5a1 1 0 0 0 1-1V9"/>',
@@ -1967,6 +1969,62 @@ app.addEventListener('submit',async event => {
   notify('Tarea creada.')
 })
 
+const weekFields = { brand:'Marca',pending:'Pendientes',due:'Próxima entrega',team:'Equipo',health:'Estado',progress:'Avance' }
+const weekSort = { field:'brand',direction:1 }
+function weekHead() {
+  return Object.entries(weekFields).map(([key,label]) => {
+    const active = key === weekSort.field
+    const icon = active ? (weekSort.direction === 1 ? 'up' : 'down') : 'sort'
+    return `<button type="button" data-sort-week="${key}" aria-pressed="${active}" aria-label="Ordenar por ${label}${active ? (weekSort.direction === 1 ? ', ascendente' : ', descendente') : ''}">${label}${menuIcon(icon)}</button>`
+  }).join('')
+}
+
+function weeklyGroup(key,group,today) {
+  const tasks = group.tasks.sort((a,b) => a.due.localeCompare(b.due))
+  const counts = Object.fromEntries(metrics.map(([id]) => [id,0]))
+  const ids = new Set()
+  let due = ''
+  for (const task of tasks) {
+    if (Object.hasOwn(counts,task.status)) counts[task.status]++
+    if (isOverdue(task,today)) counts.late++
+    if (!due && task.status !== 'done') due = task.due
+    for (const id of assigneeIds(task)) ids.add(id)
+  }
+  const people = state.people.filter(person => ids.has(person.id))
+  const pending = tasks.length - counts.done
+  const progress = tasks.length ? Math.round(100 * counts.done / tasks.length) : -1
+  const [tone,health] = counts.late ? ['late','Con retraso']
+    : !tasks.length ? ['neutral','Sin entregas'] : !pending ? ['done','Completada']
+    : counts.review ? ['review','En revisión'] : ['doing','Al día']
+  return { key,brand:group.name,tasks,counts,people,team:people.length,pending,progress,due,tone,health }
+}
+
+function weekRow(row,today,open) {
+  const { key,brand,tasks,counts,people,pending,progress,due,tone,health } = row
+  const photo = workspaceImage(state.brandProfiles?.find(item => item.key === key)?.photo)
+  const names = people.map(p => p.name).join(', ')
+  return `<details class="brand-week" data-brand-key="${esc(key)}" ${open ? 'open' : ''}>
+    <summary class="week-grid">
+      <span class="week-brand">${menuIcon('chevron')}<span class="week-logo" aria-hidden="true">${photo ? `<img src="${esc(photo)}" alt="" loading="lazy" decoding="async">` : esc(initials(brand))}</span><strong>${esc(brand)}</strong></span>
+      <span class="week-pending" data-unit="${pending === 1 ? 'pendiente' : 'pendientes'}">${pending} <small>de ${tasks.length}</small><span class="sr-only"> pendientes</span></span>
+      <span class="week-date ${counts.late ? 'late' : ''}">${due ? menuIcon('calendar') + (due === today ? 'Hoy' : esc(dateLabel(due))) : '—'}</span>
+      <span class="week-team" title="${esc(names)}">${people.length ? `<span class="sr-only">${esc(names)}</span><span class="stack" aria-hidden="true">${people.slice(0,3).map(person => avatar(person,true)).join('')}${people.length > 3 ? `<small>+${people.length-3}</small>` : ''}</span>` : '—'}</span>
+      <span class="week-health ${tone}">${menuIcon(tone === 'done' ? 'check' : tone === 'late' ? 'alert' : tone === 'review' ? 'review' : 'clock')}${health}</span>
+      <span class="week-progress">${progress < 0 ? '—' : `<i style="--progress:${progress}%" aria-hidden="true"></i>${progress}%`}</span>
+    </summary>
+    ${tasks.length ? `<div class="brand-week-counts">${metrics.map(([id,label]) => `<span${counts[id] ? '' : ' class="is-zero"'}><strong>${label}</strong> ${counts[id]}</span>`).join('')}</div>${renderList(tasks,today,!open)}` : '<p class="brand-week-empty">Sin entregas para este período.</p>'}
+  </details>`
+}
+
+function taskPeople(task) {
+  const people = assignees(task)
+  if (!people.length) return 'Sin asignar'
+  const names = esc(people.map(person => person.name).join(', '))
+  const label = people.length > 1 ? esc(people[0].name.split(' ')[0]) + ' +' + (people.length - 1) : names
+  return `<span class="brand-task-people" title="${names}"><span class="stack" aria-hidden="true">${people.slice(0,3).map(person => avatar(person,true)).join('')}</span><span>${label}</span></span>`
+}
+
+
 function renderWeeklyBrands(now, today, openBrands) {
   const monday = new Date(now)
   monday.setDate(now.getDate() - (now.getDay() + 6) % 7)
@@ -1988,31 +2046,41 @@ function renderWeeklyBrands(now, today, openBrands) {
     if (!groups.has(key)) groups.set(key, { name: 'Sin marca', tasks: [] })
     groups.get(key).tasks.push(task)
   }
-  const entries = [...groups].sort(([a],[b]) => a && b ? a.localeCompare(b,'es') : Number(!a) - Number(!b))
+  const rows = [...groups].map(([key,group]) => weeklyGroup(key,group,today))
+  const { field,direction } = weekSort
+  rows.sort((a,b) => {
+    if (field === 'due' && Boolean(a.due) !== Boolean(b.due)) return a.due ? -1 : 1
+    const delta = typeof a[field] === 'number' ? a[field]-b[field] : a[field].localeCompare(b[field],'es')
+    return direction * delta || a.brand.localeCompare(b.brand,'es')
+  })
   return `<section class="dashboard-panel weekly-brands" aria-labelledby="weekly-title">
-    <div class="dashboard-task-head"><div><h2 id="weekly-title">Resumen semanal por marca</h2>
-      <p>${dateLabel(start)} – ${dateLabel(end)} · Entregas de la semana y tareas vencidas de semanas anteriores</p></div>
-      <button class="btn" data-action="nav" data-id="brands">Gestionar marcas</button>
+    <div class="dashboard-task-head"><div><h2 id="weekly-title">Pendientes semanales</h2>
+      <p>${dateLabel(start)} – ${dateLabel(end)} · Incluye vencidas de semanas anteriores</p></div>
+      <button class="btn" data-action="nav" data-id="brands" aria-label="Ver marcas">Ver marcas ${menuIcon('chevron')}</button>
     </div>
-    ${entries.length ? entries.map(([key, group]) => {
-      const counts = Object.fromEntries(metrics.map(([id]) => [
-        id, group.tasks.filter(task => id === 'late' ? isOverdue(task,today) : task.status === id).length
-      ]))
-      const status = counts.late ? ['late','Con retraso']
-        : !group.tasks.length ? ['neutral','Sin entregas']
-        : counts.done === group.tasks.length ? ['done','Completada']
-        : counts.review ? ['review','En revisión'] : ['doing','Al día']
-      const tasks = group.tasks.sort((a,b) => a.due.localeCompare(b.due))
-      return `<details class="brand-week" data-brand-key="${esc(key)}" ${openBrands.has(key) ? 'open' : ''}>
-        <summary>
-          <span class="brand-week-name"><strong>${esc(group.name)}</strong><span class="brand-health ${status[0]}">${status[1]}</span></span>
-          <span class="brand-week-counts">${metrics.map(([id,label]) => `<span${counts[id] ? '' : ' class="is-zero"'}><strong>${counts[id]}</strong> ${label}</span>`).join('')}</span>
-        </summary>
-        ${tasks.length ? renderList(tasks,today,!openBrands.has(key)) : '<p class="brand-week-empty">Esta marca no tiene entregas registradas para el período.</p>'}
-      </details>`
-    }).join('') : '<p>Añade un proyecto y asígnale una marca para empezar.</p>'}
+    ${rows.length ? `<div class="week-ledger">
+      <div class="week-grid week-head">${weekHead()}</div>
+      ${rows.map(row => weekRow(row,today,openBrands.has(row.key))).join('')}
+    </div>` : '<p>Añade un proyecto y asígnale una marca para empezar.</p>'}
   </section>`
 }
+
+app.addEventListener('click',event => {
+  const button = event.target.closest('[data-sort-week]')
+  if (!button) return
+  if (hasInlineDraft()) return notify('Guarda o cancela la edición antes de ordenar.')
+  if (inlineEdit) closeInlineEdit(false)
+  const field = button.dataset.sortWeek
+  weekSort.direction = weekSort.field === field ? -weekSort.direction : 1
+  weekSort.field = field
+  const section = button.closest('.weekly-brands')
+  const expanded = new Set([...section.querySelectorAll('.brand-week[open]')].map(el => el.dataset.brandKey))
+  const now = new Date()
+  section.outerHTML = renderWeeklyBrands(now,localDay(now),expanded)
+  flushDeferredRows(app.querySelector('.weekly-brands'))
+  app.querySelector(`[data-sort-week="${field}"]`).focus({ preventScroll:true })
+})
+
 
 // ===== Inicio nuevo: gráfica del mes, calendario pequeño, dona y marcas =====
 const homeTones = ['purple','sky','pink','green','gold','cyan','orchid','red']
@@ -3067,7 +3135,7 @@ const priorities = [['Baja','Baja'],['Media','Media'],['Alta','Alta']]
 let inlineEdit
 
 function taskCell(task, key, content, extra = '', separate = '') {
-  const label = 'Editar ' + inlineFields[key].toLocaleLowerCase('es')
+  const label = 'Editar ' + inlineFields[key].toLocaleLowerCase('es') + (key === 'people' ? ': ' + assigneeNames(task) : '')
   return `<td role="cell" data-task-field="${key}" data-task-label="${esc(inlineFields[key])}" class="task-cell ${extra}"><div class="task-cell-view">
     <button class="cell-trigger" type="button" data-inline-task="${esc(task.id)}" data-inline-field="${key}" title="${esc(label)}" aria-label="${esc(label)}" ${taskLabelFields.includes(key) || taskTextFields.includes(key) ? 'aria-haspopup="dialog" aria-expanded="false"' : ''}>${content}</button>
     ${separate}
@@ -3366,13 +3434,9 @@ function renderBrandTaskRow(task,index) {
     const url = safeHttpUrl(line)
     return `<li>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(line)}</a>` : esc(line)}</li>`
   }).join('')}</ul>` : ''
-  const people = assignees(task)
-  const responsible = people.length
-    ? `<span class="brand-task-people"><span class="stack" aria-hidden="true">${people.slice(0,3).map(person => avatar(person,true)).join('')}</span><span>${esc(assigneeNames(task))}</span></span>`
-    : 'Sin asignar'
   return `<tr role="row">
     <td role="cell" data-task-field="rowNumber">${index + 1}</td>
-    ${taskCell(task,'people',responsible)}
+    ${taskCell(task,'people',taskPeople(task))}
     ${taskCell(task,'title',esc(task.title),'task-title-cell',taskDetails(task))}
     ${taskCell(task,'status',taskStatus(task))}
     ${taskCell(task,'due',dateLabel(task.due),isOverdue(task,today) ? 'delivery-late' : '')}
@@ -3459,7 +3523,7 @@ function renderList(tasks, today, lazy = false) {
     return `<tr role="row">
       ${taskCell(task,'title',esc(task.title),'task-title-cell',taskDetails(task))}
       ${taskCell(task,'status',taskStatus(task))}
-      ${taskCell(task,'people',esc(assigneeNames(task)))}
+      ${taskCell(task,'people',taskPeople(task))}
       ${taskCell(task,'project',projectTag(task))}
       ${taskCell(task,'due',dateLabel(task.due) + (late ? ' <span class="late-label">Vencida</span>' : ''),late ? 'late-date' : '')}
       ${taskCell(task,'priority',priorityTag(task))}
@@ -3726,7 +3790,7 @@ function taskPillStyle(key,option) {
 function taskPill(key,option) {
   const icon = key === 'status' ? metrics.find(([stage]) => stage === option.stage)?.[2] || 'clock'
     : { format:'page',project:'projects',priority:'alert' }[key]
-  return `<span class="task-pill" style="${taskPillStyle(key,option)}" title="${esc(option.name)}">${menuIcon(icon)}<span>${esc(option.name)}</span></span>`
+  return `<span class="task-pill${option.id ? '' : ' is-empty'}" style="${taskPillStyle(key,option)}" title="${esc(option.name)}">${menuIcon(icon)}<span>${esc(option.name)}</span></span>`
 }
 
 function taskChoices(key, task, initialStatus, inline = false, projects = entities(state.projects,'Sin proyecto')) {
@@ -5216,6 +5280,8 @@ function renderAssistantShell(announce = false) {
   if (!state) return
   const snapshot = assistantSnapshot()
   const count = snapshot.overdue.length + snapshot.today.length + snapshot.ready.length
+  if (!assistantPanel.hidden) updateChatTools(snapshot)
+  assistantPanel.dataset.connection = assistantConnectionState || 'local'
   const badge = assistantBubble.querySelector('#assistant-badge')
   badge.textContent = count > 99 ? '99+' : String(count)
   badge.hidden = count === 0
@@ -5252,41 +5318,102 @@ function showAssistant(page, launcher) {
   assistantAlerts.hidden = page !== 'alerts'
   assistantPanel.querySelector('[data-assistant="chat"]').setAttribute('aria-pressed',String(page === 'chat'))
   assistantPanel.querySelector('[data-assistant="alerts"]').setAttribute('aria-pressed',String(page === 'alerts'))
-  if (page === 'alerts') renderAssistantAlerts(assistantSnapshot())
+  if (window.visualViewport) fitAssistant()
   renderAssistantShell()
   if (page === 'chat') {
     if (!assistantHistory.length) renderAssistantConversation()
-    assistantInput.focus({ preventScroll:true })
+    else {
+      syncComposer()
+      updateChatJump()
+    }
+    if (!touchScreen.matches) assistantInput.focus({ preventScroll:true })
   }
   else assistantAlerts.querySelector('#assistant-person')?.focus({ preventScroll:true })
   reactAssistant(assistantBusy ? 'thinking' : launcher ? 'greet' : page === 'alerts' ? 'alert' : 'listen')
 }
 
-let assistantWelcome = '¡Hola! Puedo ayudarte con las entregas y los recordatorios.'
-function renderAssistantConversation() {
-  if (state && !assistantHistory.length) {
-    const { today,overdue,ready } = assistantSnapshot()
-    const focus = ready.length ? 'Hay recordatorios activos en Avisos.' :
-      overdue.length ? 'Hay tareas vencidas. ¿Las revisamos?' :
-      today.length ? 'Tenemos entregas para hoy. ¿Las vemos?' : '¿Quieres revisar las entregas de mañana?'
-    assistantWelcome = `¡Hola! ${focus} También puedes pedirme «saluda», «baila» o «guiña un ojo».`
+const promptLabels = { today:'Hoy', tomorrow:'Mañana', overdue:'Vencidas' }
+const promptQuestions = { today:'¿Qué debemos entregar hoy?', tomorrow:'¿Qué entregas hay mañana?', overdue:'¿Qué tareas están vencidas?' }
+
+function updateChatTools(snapshot) {
+  const prompts = assistantChat.querySelector('.assistant-prompts')
+  if (!prompts.querySelector('strong')) {
+    prompts.innerHTML = Object.entries(promptLabels).map(([id,label]) =>
+      `<button type="button" data-assistant="${id}">${menuIcon(id === 'overdue' ? 'alert' : id === 'today' ? 'calendar' : 'clock')}${label}<strong></strong></button>`).join('')
   }
-  if (assistantProvider === 'gemini' && assistantAvailable) {
-    assistantWelcome = '¡Hola! Puedes hacerme preguntas con Gemini. Solo se envía la conversación. Para ver tus tareas usa los botones de entregas o la pestaña Avisos.'
+  for (const button of prompts.children) {
+    const key = button.dataset.assistant
+    const count = snapshot[key].length
+    if (button.querySelector('strong').textContent !== String(count)) {
+      button.querySelector('strong').textContent = count
+      button.setAttribute('aria-label',`${promptLabels[key]}, ${count} ${count === 1 ? 'entrega' : 'entregas'}`)
+    }
+    button.disabled = assistantBusy
   }
-  assistantMessages.innerHTML = `<p class="assistant-message assistant-reply">${esc(assistantWelcome)}</p>` +
-    assistantHistory.map(message => `<p class="assistant-message ${message.role === 'user' ? 'assistant-user' : 'assistant-reply'}">${esc(message.content)}</p>`).join('') +
-    (assistantBusy ? '<p class="assistant-message assistant-reply">Pensando…</p>' : '')
-  assistantMessages.scrollTop = assistantMessages.scrollHeight
+}
+
+function chatMessage(message,index) {
+  const mine = message.role === 'user'
+  const text = mine ? esc(message.content) : esc(message.content).replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>')
+  const tasks = message.tasks?.map(id => nameBy(state.tasks,id)).filter(Boolean)
+  const retry = message.failed && index === assistantHistory.length - 1
+  return `<div class="assistant-message ${mine ? 'assistant-user' : 'assistant-reply'}"><div class="chat-copy">${text}</div>${tasks?.length ? assistantTaskRows(tasks,'') : ''}${message.more ? '<button type="button" class="chat-more" data-assistant="alerts">Ver todos los avisos</button>' : ''}${retry ? '<button type="button" class="chat-more" data-assistant="retry">Reintentar</button>' : ''}</div>`
+}
+
+function renderAssistantConversation(keepPosition = false) {
+  const log = assistantMessages
+  const previous = log.scrollTop
+  const reading = keepPosition && log.scrollHeight - log.clientHeight - previous > 48
+  const welcome = assistantAvailable ? 'Hazme una pregunta o elige qué entregas quieres revisar.' :
+    'Consulta entregas, revisa tareas vencidas o crea un recordatorio en Avisos.'
+  log.innerHTML = (assistantHistory.length ? assistantHistory.map(chatMessage).join('') :
+    `<div class="chat-intro"><span class="chat-spark">${menuIcon('spark')}</span><strong>¿En qué te ayudo?</strong><p>${welcome}</p>${assistantProvider === 'gemini' && assistantAvailable ? '<small>Los accesos de agenda no envían tus tareas a Gemini.</small>' : ''}</div>`) +
+    (assistantBusy ? '<div class="assistant-message assistant-reply chat-wait"><i></i><i></i><i></i><span class="sr-only">Preparando la respuesta</span></div>' : '')
+  if (state) updateChatTools(assistantSnapshot())
+  syncComposer()
+  if (reading) log.scrollTop = previous
+  else if (!assistantBusy && assistantHistory.length && log.lastElementChild) {
+    const last = log.lastElementChild
+    log.scrollTop = Math.min(log.scrollHeight - log.clientHeight,last.offsetTop - 10)
+  } else log.scrollTop = log.scrollHeight
+  updateChatJump()
+}
+
+function updateChatJump() {
+  const log = assistantMessages
+  const jump = assistantChat.querySelector('.chat-jump')
+  if (jump) jump.hidden = log.scrollHeight - log.clientHeight - log.scrollTop < 60
+}
+assistantMessages.addEventListener('scroll',updateChatJump,{ passive:true })
+
+function syncComposer() {
+  assistantComposer.querySelector('button').disabled = assistantBusy || !assistantInput.value.trim()
+  if (window.CSS?.supports('field-sizing','content')) return
+  assistantInput.style.height = 'auto'
+  if (assistantInput.value) assistantInput.style.height = assistantInput.scrollHeight + 'px'
 }
 
 function assistantLocalReply(kind) {
-  const snapshot = assistantSnapshot()
-  const tasks = snapshot[kind]
+  const tasks = assistantSnapshot()[kind]
   const label = { today:'Entregas de hoy', tomorrow:'Entregas de mañana', overdue:'Tareas vencidas' }[kind]
-  if (!tasks.length) return label + ': ninguna.'
-  return `${label} (${tasks.length}):\n` + tasks.slice(0,10).map(task => `• ${task.title} — ${assigneeNames(task)} (${dateLabel(task.due)})`).join('\n') +
-    (tasks.length > 10 ? '\nConsulta la pestaña Avisos para ver todas.' : '')
+  return {
+    content:tasks.length ? `${label} (${tasks.length})` : `${label}: ninguna.`,
+    tasks:tasks.slice(0,5).map(task => task.id),
+    more:tasks.length > 5
+  }
+}
+
+// El teclado virtual puede reducir el área visible sin cambiar el tamaño de la página.
+function fitAssistant() {
+  if (assistantPanel.hidden) return
+  const viewport = window.visualViewport
+  const bottom = Math.max(0,innerHeight - viewport.height - viewport.offsetTop)
+  assistantPanel.style.setProperty('--chat-bottom',Math.round(bottom) + 'px')
+  assistantPanel.style.setProperty('--chat-screen',Math.round(viewport.height) + 'px')
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize',fitAssistant,{ passive:true })
+  window.visualViewport.addEventListener('scroll',fitAssistant,{ passive:true })
 }
 
 // Órdenes de animación locales. Solo se aceptan frases completas.
@@ -5317,12 +5444,12 @@ async function sendAssistantMessage(content, shortcut) {
   assistantHistory.push(question)
   let reply
   let failed = false
-  if (kind && local) reply = assistantLocalReply(kind)
+  const agendaReply = kind && local ? assistantLocalReply(kind) : null
+  if (agendaReply) reply = agendaReply.content
   else if (!assistantAvailable) reply = 'Puedes preguntarme por las entregas de hoy, las de mañana o las vencidas. También puedes programar recordatorios en Avisos.'
   else {
     assistantBusy = true
     reactAssistant('thinking')
-    assistantComposer.querySelector('button').disabled = true
     renderAssistantConversation()
     try {
       const messages = assistantHistory.filter(message => !message.local).slice(-11).map(({ role,content }) => ({ role,content:content.slice(0,2400) }))
@@ -5341,13 +5468,12 @@ async function sendAssistantMessage(content, shortcut) {
       reply = 'No pude conectar con el chat. Inténtalo de nuevo.'
     } finally {
       assistantBusy = false
-      assistantComposer.querySelector('button').disabled = false
     }
   }
   if (failed) question.local = true
-  assistantHistory.push({ role:'assistant',local:question.local,content:reply || 'No recibí una respuesta del chat.' })
+  assistantHistory.push({ role:'assistant',local:question.local,failed,content:reply || 'No recibí una respuesta del chat.',...agendaReply })
   if (assistantHistory.length > 24) assistantHistory.splice(0,assistantHistory.length - 24)
-  renderAssistantConversation()
+  renderAssistantConversation(!local)
   reactAssistant(failed ? 'alert' : 'reply')
 }
 
@@ -5393,8 +5519,11 @@ document.addEventListener('click', async event => {
   if (action === 'toggle' || action === 'open-chat') showAssistant('chat',button)
   if (action === 'open-alerts') showAssistant('alerts',button)
   if (action === 'chat' || action === 'alerts') showAssistant(action)
-  if (action === 'today' || action === 'overdue') {
-    sendAssistantMessage(action === 'today' ? '¿Qué debemos entregar hoy?' : '¿Qué tareas están vencidas?',action)
+  if (Object.hasOwn(promptQuestions,action)) sendAssistantMessage(promptQuestions[action],action)
+  if (action === 'latest') assistantMessages.scrollTop = assistantMessages.scrollHeight
+  if (action === 'retry' && !assistantBusy && assistantHistory.at(-1)?.failed) {
+    const [question] = assistantHistory.splice(-2)
+    sendAssistantMessage(question.content)
   }
   if (action === 'new-reminder') newAssistantReminder()
   if (action === 'complete-reminder') {
@@ -5416,7 +5545,13 @@ assistantAlerts.addEventListener('change', event => {
   renderAssistantShell()
   reactAssistant('listen')
 })
+assistantInput.addEventListener('keydown',event => {
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing || touchScreen.matches) return
+  event.preventDefault()
+  assistantComposer.requestSubmit()
+})
 assistantInput.addEventListener('input', () => {
+  syncComposer()
   if (assistantBusy || !assistantInput.value.trim()) return
   if (assistantMotion !== 'listen') reactAssistant('listen')
   clearTimeout(assistantMotionTimer)
@@ -5428,6 +5563,8 @@ assistantComposer.addEventListener('submit', event => {
   const content = assistantInput.value.trim()
   if (!content) return
   assistantInput.value = ''
+  syncComposer()
+  assistantInput.focus({ preventScroll:true })
   sendAssistantMessage(content)
 })
 document.addEventListener('keydown', event => {
@@ -5437,6 +5574,9 @@ document.addEventListener('keydown', event => {
   }
 })
 document.querySelector('[data-assistant="close"]').innerHTML = menuIcon('close')
+assistantComposer.querySelector('button').innerHTML = menuIcon('up')
+assistantPanel.querySelector('[data-assistant="chat"]').insertAdjacentHTML('afterbegin',menuIcon('chat'))
+assistantPanel.querySelector('[data-assistant="alerts"]').insertAdjacentHTML('afterbegin',menuIcon('bell'))
 renderAssistantConversation()
 let workspaceSession = { mode:'preview',role:'guest' }
 const loginEnabled = () => ['local','google'].includes(workspaceSession.mode)

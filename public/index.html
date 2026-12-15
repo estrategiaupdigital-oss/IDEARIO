@@ -63,14 +63,12 @@ try{var n=navigator,c=n.connection;if((n.deviceMemory&&n.deviceMemory<=3)||(n.ha
     </nav>
     <div id="assistant-chat">
       <div id="assistant-messages" role="log" aria-label="Conversación" aria-live="polite"></div>
-      <div class="assistant-prompts">
-        <button type="button" class="btn" data-assistant="today">Entregas de hoy</button>
-        <button type="button" class="btn" data-assistant="overdue">Tareas vencidas</button>
-      </div>
+      <button class="chat-jump" type="button" data-assistant="latest" aria-label="Ir al último mensaje" hidden>↓</button>
+      <div class="assistant-prompts" role="group" aria-label="Consultar entregas"></div>
       <form id="assistant-composer">
         <label class="assistant-sr" for="assistant-input">Mensaje para el asistente</label>
-        <input id="assistant-input" name="message" maxlength="2000" autocomplete="off" required placeholder="Escribe un mensaje…">
-        <button class="btn primary" type="submit">Enviar</button>
+        <textarea id="assistant-input" name="message" rows="1" maxlength="2000" autocomplete="off" required placeholder="Escribe un mensaje…"></textarea>
+        <button class="btn primary" type="submit" aria-label="Enviar mensaje" title="Enviar mensaje">Enviar</button>
       </form>
     </div>
     <div id="assistant-alerts" hidden></div>
