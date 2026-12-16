@@ -4527,7 +4527,7 @@ dialog.color-sheet::backdrop{background:#0008}
 .task-editor-tabs [aria-selected=true] .menu-icon{color:var(--accent-ink)}
 .task-editor-body [role=tabpanel]:not([hidden]){display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 #task-resources:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-#task-resources>label:has([name=description],[name=postType],[name=references]){grid-column:1/-1}
+#task-resources>label:has([name=description],[name=postType]){grid-column:1/-1}
 @media(min-width:601px){
   .task-editor-body [role=tabpanel]{min-height:445px;align-content:start}
   #task-resources:not([hidden]){gap:10px 12px}
@@ -5150,21 +5150,37 @@ dialog.color-sheet::backdrop{background:#0008}
 .task-outline-panel{display:grid;gap:16px;margin:0 12px 12px;padding:16px 16px 14px;border-top:1px solid var(--line);animation:outline-open .2s ease-out}
 @keyframes outline-open{from{opacity:0;transform:translateY(-4px)}}
 .task-outline-title{display:grid;gap:6px;font-size:12px;font-weight:700;color:var(--muted)}
-:root:not(#a):not(#b) .task-outline-title input{min-height:44px;font-size:16px;font-weight:700}
+:root:not(#a):not(#b) .task-outline-title textarea{width:100%;min-height:44px;font-size:16px;font-weight:700;resize:vertical;field-sizing:content;line-height:1.45}
 .task-outline-cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px}
 .task-outline-texts,.task-outline-meta{display:grid;align-content:start;gap:12px;min-width:0}
 .task-outline-meta{padding-left:24px;border-left:1px solid var(--line)}
-.task-outline-cols h3{display:flex;align-items:center;gap:7px;margin:0;color:var(--muted);font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
-.task-outline-cols h3 .menu-icon{width:15px;height:15px}
-.task-outline-field{display:grid;gap:6px;font-size:12.5px;font-weight:700;color:var(--muted)}
-:root:not(#a):not(#b) .task-outline-field :is(textarea,input){width:100%;min-height:42px;color:var(--ink);font-size:14px;font-weight:500;line-height:1.5}
-:root:not(#a):not(#b) .task-outline-field textarea{resize:vertical;field-sizing:content;min-height:72px;max-height:320px}
-.task-outline-link{display:grid;gap:4px}
+.task-outline-cols h3,.task-resource-group h3{display:flex;align-items:center;gap:7px;margin:0;color:var(--muted);font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.task-outline-cols h3 .menu-icon,.task-resource-group h3 .menu-icon{width:15px;height:15px}
+.task-outline-field,.task-outline-panel .task-resource-group label{display:grid;min-width:0;gap:6px;font-size:12.5px;font-weight:700;color:var(--muted)}
+:root:not(#a):not(#b) :is(.task-outline-field,.task-outline-panel .task-resource-group) :is(textarea,input){width:100%;min-height:42px;color:var(--ink);font-size:14px;font-weight:500;line-height:1.5}
+:root:not(#a):not(#b) :is(.task-outline-field,.task-outline-panel .task-resource-group) textarea{resize:vertical;field-sizing:content;min-height:72px;max-height:320px}
+:root:not(#a):not(#b) .task-outline-field textarea[name=postType]{min-height:42px}
+.task-resource-group{
+  grid-column:1/-1;display:grid;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px;
+  border-top:1px solid var(--line);padding-top:15px
+}
+.task-resource-group h3,#task-resources .task-resource-group>.field-stack:first-of-type{grid-column:1/-1}
+.task-outline-panel .task-resource-group{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);column-gap:24px}
+.task-outline-panel .task-resource-group>.field-stack:first-of-type{grid-row:span 2}
+:root #app #contenido .task-outline-panel .task-resource-group textarea{min-height:132px}
+.task-outline-panel .task-resource-group .link-trash{height:42px}
+@media(max-width:700px){
+  .task-resource-group,.task-outline-panel .task-resource-group{grid-template-columns:minmax(0,1fr)}
+  .task-outline-panel .task-resource-group>.field-stack:first-of-type{grid-row:auto}
+  :root #app #contenido .task-outline-panel .task-resource-group textarea{min-height:80px}
+  .dock-nav .task-outline-foot{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  .task-outline-panel :is(textarea,input,button){scroll-margin-block:76px 150px}
+}
 .task-outline-visit{justify-self:start;display:inline-flex;align-items:center;gap:5px;color:var(--accent-ink);font-size:12.5px;font-weight:700;text-decoration:none}
 .task-outline-visit .menu-icon{width:14px;height:14px}
 .task-outline-visit:hover{text-decoration:underline}
 .task-outline-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.task-outline-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.task-outline-dates{display:grid;align-items:end;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .task-outline-people-pick{min-width:0;margin:0;padding:0;border:0}
 .task-outline-people-pick legend{margin-bottom:8px;padding:0;font-size:12.5px;font-weight:700;color:var(--muted)}
 .task-outline-people-pick .task-assignees{display:flex;flex-wrap:wrap;gap:6px}
@@ -5192,9 +5208,6 @@ dialog.color-sheet::backdrop{background:#0008}
 }
 @media(prefers-reduced-motion:reduce){.task-outline-panel{animation:none}}
 :root.lite .task-outline-panel{animation:none}
-.task-outline-link .link-editor>label{display:grid;gap:6px;min-width:0;font-size:12.5px;font-weight:700;color:var(--muted)}
-:root:not(#a):not(#b) .task-outline-link .link-editor input{width:100%;min-height:42px;color:var(--ink);font-size:14px;font-weight:500}
-.task-outline-link .link-editor .link-trash{height:42px}
 /* Selector visual de prioridad también dentro de la fila abierta. */
 .task-outline-panel .task-priority{position:relative}
 :root .task-outline-panel .priority-options label{position:relative;display:grid;place-items:center;flex:none;width:35px;height:40px;cursor:pointer}
@@ -5213,7 +5226,6 @@ dialog.color-sheet::backdrop{background:#0008}
 :root:not(#a) .link-preview .task-link>span:last-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 /* Campo + logos de sus links: una sola celda de la cuadrícula */
 .field-stack{display:grid;align-content:start;min-width:0}
-#task-resources>.field-stack:has([name=references]){grid-column:1/-1}
 /* Lista de Marcas: fecha de entrega y de publicación, una debajo de la otra */
 .task-outline-when{display:grid;grid-template-columns:auto auto;align-content:center;justify-content:center;gap:3px 8px;min-width:0}
 .task-outline-when .task-outline-date{display:contents}

@@ -3479,22 +3479,23 @@ function renderOutlinePanel(task) {
     shown.status = option?.stage || task.status
     shown.statusOption = option && option.id !== option.stage ? option.id : ''
   }
-  const text = (key,extra = '',fallback) => `<label class="task-outline-field">${esc(taskFieldLabel(key,fallback))}
-    <textarea name="${key}" rows="${Math.min(10,Math.max(3,String(value(key)).split('\n').length + 1))}" ${extra}>${esc(value(key))}</textarea></label>
-    ${linkPreview(key,value(key))}`
-  const link = key => `<div class="task-outline-link">${taskLinkField(shown,key)}${linkPreview(key,value(key))}</div>`
+  const text = (key,fallback) => `<div class="field-stack">
+    <label class="task-outline-field">${esc(taskFieldLabel(key,fallback))}
+      <textarea name="${key}" rows="${Math.min(10,Math.max(3,String(value(key)).split('\n').length + 1))}">${esc(value(key))}</textarea>
+    </label>${linkPreview(key,value(key))}
+  </div>`
   return `<form class="task-outline-panel" id="outline-${esc(task.id)}" data-outline-form="${esc(task.id)}" ${draft ? 'data-dirty="1"' : ''} novalidate>
     <label class="task-outline-title">${esc(taskFieldLabel('title'))}
-      <input name="title" value="${esc(value('title'))}" maxlength="150" required autocomplete="off"></label>
+      <textarea name="title" rows="2" maxlength="150" required autocomplete="off">${esc(value('title'))}</textarea></label>
     <div class="task-outline-cols">
-      <section class="task-outline-texts" aria-label="Textos y enlaces">
-        <h3>${menuIcon('page')}Textos y enlaces</h3>
-        <label class="task-outline-field">${esc(taskFieldLabel('postType'))}<input name="postType" value="${esc(value('postType'))}" maxlength="60" autocomplete="off"></label>
+      <section class="task-outline-texts" aria-label="Contenido">
+        <h3>${menuIcon('page')}Contenido</h3>
+        ${text('description','Descripción')}
+        <label class="task-outline-field">${esc(taskFieldLabel('postType'))}
+          <textarea name="postType" rows="2" maxlength="60" autocomplete="off">${esc(value('postType'))}</textarea>
+        </label>
         ${text('copy')}
         ${text('notes')}
-        ${text('references','placeholder="Un enlace o recurso por línea"')}
-        ${taskLinkFields.map(link).join('')}
-        ${text('description','','Descripción')}
       </section>
       <section class="task-outline-meta" aria-label="Estado, fechas y responsables">
         <h3>${menuIcon('check')}Estado y fechas</h3>
@@ -3514,6 +3515,7 @@ function renderOutlinePanel(task) {
         </fieldset>
       </section>
     </div>
+    ${taskResourceFields(shown)}
     <footer class="task-outline-foot">
       <button type="button" class="btn" data-outline-cancel>Cancelar</button>
       <button type="submit" class="btn primary">Guardar cambios</button>
@@ -3537,7 +3539,7 @@ function toggleOutline(id) {
   openOutline = openOutline === id ? '' : id
   render()
   const item = app.querySelector(`[data-outline="${CSS.escape(id)}"]`)
-  if (openOutline) item?.querySelector('.task-outline-panel textarea[name="copy"], .task-outline-panel input[name="title"]')?.focus({ preventScroll:true })
+  if (openOutline && !mobileLayout.matches) item?.querySelector('.task-outline-panel [name="title"]')?.focus({ preventScroll:true })
   else item?.querySelector('.task-outline-open')?.focus({ preventScroll:true })
   item?.scrollIntoView({ block:'nearest',behavior:reducedMotion.matches ? 'auto' : 'smooth' })
 }
@@ -3545,6 +3547,7 @@ async function saveOutline(form) {
   const id = form.dataset.outlineForm
   const fields = new FormData(form)
   const values = Object.fromEntries([...fields].filter(([key]) => key !== 'people').map(([key,value]) => [key,String(value).trim()]))
+  for (const key of ['title','postType']) values[key] = values[key].replace(/[\r\n]+/g,' ')
   if (!values.title) {
     form.elements.namedItem('title').focus()
     notify('Escribe el nombre de la tarea.','warning')
@@ -4086,6 +4089,17 @@ function openInlineEdit(button) {
   // En la ventana de texto el cursor queda al final, listo para seguir escribiendo.
   if (textPanel && focusTarget.matches('textarea')) focusTarget.setSelectionRange(focusTarget.value.length,focusTarget.value.length)
   if (focusTarget.matches('[data-date-toggle]')) toggleDatePicker(focusTarget)
+}
+
+function taskResourceFields(task) {
+  return `<section class="task-resource-group" aria-label="Recursos y enlaces">
+    <h3>${menuIcon('link')}Recursos y enlaces</h3>
+    <div class="field-stack">
+      ${area(taskFieldLabel('references'),'references',task?.references,'placeholder="Un enlace o recurso por línea"')}
+      ${linkPreview('references',task?.references)}
+    </div>
+    ${taskLinkFields.map(key => `<div class="field-stack">${taskLinkField(task,key)}${linkPreview(key,task?.[key])}</div>`).join('')}
+  </section>`
 }
 
 function taskLinkField(task,key) {
@@ -4936,10 +4950,9 @@ function editTask(task, initialStatus, presetDue, taskBrand = currentBrand()) {
     <div id="task-resources" role="tabpanel" aria-labelledby="task-resources-tab" hidden>
       ${area(taskFieldLabel('description','Descripción'),'description',task?.description)}
       ${field(taskFieldLabel('postType'),'postType',task?.postType,'maxlength="60"')}
-      ${taskLinkFields.map(key => `<div class="field-stack">${taskLinkField(task,key)}${linkPreview(key,task?.[key])}</div>`).join('')}
       <div class="field-stack">${area(taskFieldLabel('copy'),'copy',task?.copy)}${linkPreview('copy',task?.copy)}</div>
       <div class="field-stack">${area(taskFieldLabel('notes'),'notes',task?.notes)}${linkPreview('notes',task?.notes)}</div>
-      <div class="field-stack">${area(taskFieldLabel('references'),'references',task?.references,'placeholder="Un enlace o recurso por línea"')}${linkPreview('references',task?.references)}</div>
+      ${taskResourceFields(task)}
     </div>
   </div>`,
     (values,form) => {
