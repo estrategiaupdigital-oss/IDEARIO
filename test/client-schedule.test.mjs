@@ -14,6 +14,7 @@ function portal() {
   const state = {
     people:[{ id:'p1',name:'Ana',email:'privado@example.org' },{ id:'p2',name:'Sara' }],
     projects:[{ id:'p',name:'Sitio web',brand:'Casa Viva' },{ id:'b',name:'Campaña privada',brand:'Otra' }],
+    taskLabelColors:{ 'status:published':'#3366ff','format:reel':'#acdf42','status:todo':'secreto','format:privado':'#cdef12' },
     taskFieldLabels:{ editLink:'Revisión',internal:'secreto' },taskStatusNames:{ todo:'Pendientes' },
     taskPriorityNames:{ Alta:'Urgente' },taskStatuses:[{ id:'published',name:'Publicado' }],
     tasks:[task,{ id:'two',project:'p',status:'todo',due:'2027-01-15' },{ id:'three',project:'p',person:'p2' },
@@ -45,6 +46,7 @@ test('El código incluye todos los meses y las tareas sin fecha solo de la marca
   assert.equal(schedule.status,200)
   assert.deepEqual(schedule.tasks.map(task => task.id),['one','two','three'])
   assert.equal(schedule.tasks[1].status,'Pendientes')
+  assert.equal(schedule.tasks[1].statusColor,undefined)
   assert.deepEqual(schedule.tasks[2].people,['Sara'])
   assert.equal((await api.byCode('otra')).status,403)
 })
@@ -59,6 +61,8 @@ test('El enlace mensual conserva el mes del tablero, las columnas y los permisos
   assert.equal(task.month,'2026-12')
   assert.equal(task.status,'Publicado')
   assert.equal(task.stage,'done')
+  assert.equal(task.statusColor,'#3366ff')
+  assert.equal(task.formatColor,'#acdf42')
   assert.equal(task.priority,'Urgente')
   assert.equal(result.fields.editLink,'Revisión')
   assert.equal(result.fields.postType,'Caption')
@@ -66,7 +70,7 @@ test('El enlace mensual conserva el mes del tablero, las columnas y los permisos
   assert.equal(task.project,'Sitio web')
   assert.equal(task.editLink,'https://example.org/video')
   assert.equal(task.resourceLink,'https://example.org/assets')
-  assert.doesNotMatch(JSON.stringify(result),/privado@|secreto|Campaña privada/)
+  assert.doesNotMatch(JSON.stringify(result),/privado@|secreto|Campaña privada|#cdef12/)
   const { observations,...fromCode } = (await api.byCode()).tasks[0]
   assert.deepEqual(fromCode,task)
   assert.equal((await api.shared({ task:'one',field:'editLink',value:'' })).status,403)

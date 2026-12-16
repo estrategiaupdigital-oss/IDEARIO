@@ -3119,9 +3119,9 @@ function removeBrandTable(brand,month) {
   const confirmed = new Set(tasks.map(task => task.id))
   const hidden = route === brandRoute(brand.key) ? tasks.length - filteredBrandTasks(tasks).length : 0
   const count = tasks.length === 1 ? 'su única tarea' : 'sus ' + tasks.length + ' tareas'
-  editForm('Eliminar tabla',`<div class="table-delete-confirm">
+  editForm('Eliminar lista',`<div class="table-delete-confirm">
     <strong>${esc(brand.name)} · ${esc(label)}</strong>
-    <p>Se eliminará esta tabla${tasks.length ? ' junto con ' + count : ' vacía'} para todo el equipo. Esta acción no se puede deshacer.</p>
+    <p>Se eliminará esta lista${tasks.length ? ' junto con ' + count : ' vacía'} para todo el equipo. Esta acción no se puede deshacer.</p>
     ${hidden ? `<p class="table-delete-warning">${hidden === 1 ? 'Se incluye 1 tarea oculta' : 'Se incluyen ' + hidden + ' tareas ocultas'} por los filtros actuales.</p>` : ''}
   </div>`,async () => {
     const saved = await change(data => {
@@ -3129,17 +3129,17 @@ function removeBrandTable(brand,month) {
       // Si hay un conflicto, no borrar tareas que no estaban en la confirmación.
       const current = tableTasks(data)
       if (current.length !== confirmed.size || current.some(task => !confirmed.has(task.id))) {
-        throw Object.assign(Error('La tabla cambió. Cancela y vuelve a revisar las tareas antes de eliminarla.'),{ spanish:true })
+        throw Object.assign(Error('La lista cambió. Cancela y vuelve a revisar las tareas antes de eliminarla.'),{ spanish:true })
       }
       data.tasks = data.tasks.filter(task => !confirmed.has(task.id))
       forgetBrandMonth(data,brand.key,month)
     })
     if (saved) {
       if (route === brandRoute(brand.key) && brandMonth() === month) go(route,{ month:'all' })
-      notify('Tabla eliminada.')
+      notify('Lista eliminada.')
     }
     return saved
-  },null,'Eliminar tabla',true)
+  },null,'Eliminar lista',true)
 }
 
 function removeBrandEntry(brand,month) {
@@ -3374,18 +3374,9 @@ let brandSearch = ''
 let brandStatusFilter = ''
 let brandSort = 'original'
 let brandToolsOpen = false
-// Vista de las tareas de una marca: «Lista» (filas compactas que se abren) o «Tabla» (la vista anterior).
-let brandLayout = (() => { try { return localStorage.getItem('nexo-brand-layout') === 'table' ? 'table' : 'list' } catch { return 'list' } })()
 let openOutline = ''
 const outlineDrafts = new Map()
 const collapsedMonths = new Set()
-const brandColumns = [
-  ['rowNumber','N.º'],
-  ['people','Responsables'], ['title','Nombre de la tarea'], ['status','Estado'], ['due','Fecha de entrega'],
-  ['publishOn','Fecha de publicación'], ['format','Formato'], ['postType','Caption'], ['copy','Texto o copy'],
-  ['notes','Observaciones de la pieza'], ['references','Recursos referentes'], ['editLink','Link de edición'], ['resourceLink','Link de recursos']
-]
-
 const searchKey = value => String(value || '').normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('es')
 function filteredBrandTasks(monthlyTasks) {
   const query = searchKey(brandSearch.trim())
@@ -3426,14 +3417,9 @@ function renderBrandTaskGroups(tasks,brand,month) {
       <div class="brand-month-share">
         ${monthPattern.test(key) && brand.key ? shareMonthButton(brand.key,key) : ''}
         <button type="button" class="btn brand-delete-table" data-action="remove-brand-table"
-          data-id="${esc(JSON.stringify([brand.key,key || 'undated']))}" aria-label="Eliminar tabla de ${esc(brand.name)} · ${esc(label)}">${menuIcon('trash')}Eliminar tabla</button>
+          data-id="${esc(JSON.stringify([brand.key,key || 'undated']))}" aria-label="Eliminar lista de ${esc(brand.name)} · ${esc(label)}">${menuIcon('trash')}Eliminar lista</button>
       </div>
-      ${brandLayout === 'list' ? renderTaskOutline(groupTasks,label) : `<div class="table-wrap task-list-table brand-table" tabindex="0" role="region" aria-label="Tabla de tareas por marca: ${esc(label)}">
-        <table role="table">
-          <thead role="rowgroup"><tr role="row">${brandColumns.map(([field,label]) => `<th role="columnheader" scope="col" data-task-field="${field}">${taskHeader(field,label)}</th>`).join('')}</tr></thead>
-          <tbody role="rowgroup">${deferRows(groupTasks,renderBrandTaskRow,!open)}</tbody>
-        </table>
-      </div>`}
+      ${renderTaskOutline(groupTasks,label)}
     </details>`
   }).join('')
 }
@@ -3706,13 +3692,11 @@ function renderBrandTasks(brand) {
       </div>
     </div>
     <div class="brand-board-head">
-      <div><h2>Tareas</h2><p aria-live="polite"><span class="brand-board-count">${brandTaskCount(tasks)}</span> · ${brandLayout === 'list' ? 'Toca «Abrir» para ver y editar una tarea.' : 'Selecciona una celda para editar.'}</p></div>
+      <div><h2>Tareas</h2><p aria-live="polite"><span class="brand-board-count">${brandTaskCount(tasks)}</span> · Toca «Abrir» para ver y editar una tarea.</p></div>
     </div>
     <div class="brand-workspace">
       <nav class="brand-views" aria-label="Vistas de la marca">
-        ${[['list','Lista','page'],['table','Tabla','menu']].map(([id,label,icon]) => brandLayout === id
-          ? `<span class="brand-view-current" aria-current="page">${menuIcon(icon)} ${label}</span>`
-          : `<button type="button" data-action="brand-layout" data-id="${id}">${menuIcon(icon)} ${label}</button>`).join('')}
+        <span class="brand-view-current" aria-current="page">${menuIcon('page')} Lista</span>
         <button type="button" data-action="brand-timeline" data-id="${esc(brand.key)}">${menuIcon('timeline')} Cronograma</button>
       </nav>
       <div class="brand-toolbar">
@@ -4198,31 +4182,6 @@ async function removeTaskLink(button) {
 function taskLinkCell(task,key) {
   const url = task[key] && safeHttpUrl(task[key])
   return taskCell(task,key,url ? menuIcon('edit') : '—',url ? 'task-link-cell' : '',url ? taskLink(url,taskFieldLabel(key)) + linkTrash(key) : '')
-}
-
-function renderBrandTaskRow(task,index) {
-  const today = localDay()
-  const resourceLines = (task.references || '').split('\n')
-  const resources = task.references?.trim() ? `<ul class="brand-references">${resourceLines.map((text,index) => {
-    const line = text.trim()
-    if (!line) return ''
-    const url = safeHttpUrl(line)
-    return `<li>${url ? taskLink(url,taskFieldLabel('references')) + linkTrash('references',index) : esc(line)}</li>`
-  }).join('')}</ul>` : ''
-  return `<tr role="row">
-    <td role="cell" data-task-field="rowNumber" data-task-label="${esc(taskFieldLabel('rowNumber','N.º'))} ">${index + 1}</td>
-    ${taskCell(task,'people',taskPeople(task))}
-    ${taskCell(task,'title',esc(task.title),'task-title-cell',taskDetails(task))}
-    ${taskCell(task,'status',taskStatus(task))}
-    ${taskCell(task,'due',dateLabel(task.due),isOverdue(task,today) ? 'delivery-late' : '')}
-    ${taskCell(task,'publishOn',dateLabel(task.publishOn))}
-    ${taskCell(task,'format',taskFormat(task))}
-    ${taskCell(task,'postType',esc(task.postType || '—'))}
-    ${taskCell(task,'copy',task.copy ? `<span class="cell-clamp">${esc(task.copy)}</span>` : '—','brand-copy')}
-    ${taskCell(task,'notes',task.notes ? `<span class="cell-clamp">${esc(task.notes)}</span>` : '—','brand-copy')}
-    ${taskCell(task,'references',resources ? menuIcon('edit') : '—',resources ? 'resource-cell task-link-cell' : 'resource-cell',resources)}
-    ${taskLinkFields.map(key => taskLinkCell(task,key)).join('')}
-  </tr>`
 }
 
 const projectTag = task => {
@@ -4910,7 +4869,7 @@ function editTask(task, initialStatus, presetDue, taskBrand = currentBrand()) {
   const selectedProject = task?.project ?? (projectFilter || (brand?.key ? projects[0]?.id : ''))
   const selectedPeople = task ? assigneeIds(task) : personFilter ? [personFilter] : []
   // Una tarea nueva siempre queda en un mes del tablero (el que se está viendo o el actual),
-  // para que aparezca en la tabla del mes y en el cronograma compartido con el cliente.
+  // para que aparezca en la lista del mes y en el cronograma compartido con el cliente.
   const planningMonth = task ? task.planningMonth
     : brand && monthPattern.test(brandMonth()) ? brandMonth()
     : presetDue ? presetDue.slice(0,7)
@@ -5544,14 +5503,6 @@ const actions = {
     go(key,{ person:personFilter,source })
   },
   'brand-timeline': key => { timelineBrandKey = key; go('timeline') },
-  'brand-layout': layout => {
-    if (outlineBusy() && !confirm('Tienes cambios sin guardar en una tarea. ¿Descartarlos?')) return
-    brandLayout = layout === 'table' ? 'table' : 'list'
-    try { localStorage.setItem('nexo-brand-layout',brandLayout) } catch {}
-    openOutline = ''
-    outlineDrafts.clear()
-    render()
-  },
   'duplicate-month': () => editBrandMonth(currentBrand(),brandMonth()),
   'summary-filter': key => {
     summaryFilter = key
@@ -6941,7 +6892,7 @@ async function editBrandAccess() {
     return
   }
   openDialog('Acceso a ' + name,`<div class="access-editor">
-    <p>Genera un código y un QR para que el cliente vea el cronograma y la tabla completa de la marca, incluidos los responsables y enlaces, y pueda comentar.</p>
+    <p>Genera un código y un QR para que el cliente vea el cronograma y la lista completa de tareas de la marca, incluidos los responsables y enlaces, y pueda comentar.</p>
     <p class="access-expiration"></p>
     <div class="access-actions">
       <button class="btn primary" type="button" data-generate-code disabled>Generar código y QR</button>
@@ -7505,7 +7456,7 @@ async function shareMonth(brand,month) {
         </fieldset>
         <label class="check"><input type="checkbox" name="comments" ${share.comments ? 'checked' : ''}> Permitir comentarios, sugerencias y solicitudes de cambios</label>
         <label>Fecha de vencimiento (opcional)<input type="date" name="expires" value="${esc(share.expires)}"></label>
-        <p class="month-help">El cliente verá el cronograma y la tabla de este mes de la marca, incluidos los responsables y enlaces. No podrá borrar tareas.</p>
+        <p class="month-help">El cliente verá el cronograma y la lista de tareas de este mes, incluidos los responsables y enlaces. No podrá borrar tareas.</p>
         <div class="share-settings-actions">
           <a class="btn" href="${esc(share.link)}" target="_blank" rel="noopener">${menuIcon('external')} Abrir página</a>
           <button class="btn danger" type="button" data-share="revoke">Revocar enlace</button>

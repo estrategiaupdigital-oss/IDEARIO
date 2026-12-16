@@ -17,8 +17,34 @@ const monthName = month => monthFormat.format(date(month + '-01'))
 const pill = task => `<span class="cs-pill cs-${task.stage}">${esc(task.status)}</span>`
 const icon = path => `<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`
 const datesIcon = icon('M4 5h16v16H4z M4 10h16 M8 3v4 M16 3v4 M8 14h2 M14 14h2 M8 17h2')
-const tableIcon = icon('M3 4h18v16H3z M3 9h18 M3 14h18 M9 9v11')
+const listIcon = icon('M5 3h14v18H5z M9 8h6 M9 12h6 M9 16h3')
 const arrow = icon('M5 12h14 M13 6l6 6-6 6')
+
+const linkIcon = icon('M10 13l4-4 M8 10l-3 3a4 4 0 0 0 6 6l3-3 M10 8l3-3a4 4 0 0 1 6 6l-3 3')
+const statusIcons = {
+  todo:icon('M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M12 7v5l3 2'),
+  doing:icon('M12 3a9 9 0 1 0 9 9h-9z M16 3.9a9 9 0 0 1 4.1 4.1'),
+  review:icon('M2 12Q12-3 22 12Q12 27 2 12 M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0'),
+  done:icon('M4 4h16v16H4z M8 12l3 3 5-6')
+}
+function listPill(label,color,symbol) {
+  let style = ''
+  if (/^#[\da-f]{6}$/i.test(color)) {
+    const [r,g,b] = [1,3,5].map(start => {
+      const c = parseInt(color.slice(start,start+2),16)/255
+      return c <= .04045 ? c/12.92 : ((c+.055)/1.055)**2.4
+    })
+    const ink = .2126*r + .7152*g + .0722*b > .179 ? '#000' : '#fff'
+    style = ` style="background:${color};color:${ink}"`
+  }
+  return `<span class="cs-pill"${style} title="${esc(label)}">${symbol}<span>${esc(label)}</span></span>`
+}
+const statusTag = task => listPill(task.status,task.statusColor || {todo:'#8b5cf6',doing:'#38bdf8',review:'#ec4899',done:'#22c55e'}[task.stage],statusIcons[task.stage])
+const formatTag = task => {
+  const colors = { reel:'#22d3ee',carrusel:'#d946ef',historia:'#ec4899',imagen:'#facc15' }
+  const color = task.formatColor || (task.format && (colors[task.format.toLowerCase()] || '#8b5cf6'))
+  return listPill(task.format || 'Sin formato',color,listIcon)
+}
 
 function links(value,label,renderLink) {
   return String(value || '').split(/\n+/).map(line => line.trim()).filter(Boolean).map(line => {
@@ -26,39 +52,63 @@ function links(value,label,renderLink) {
       const url = new URL(line)
       if (url.protocol === 'https:' || url.protocol === 'http:') {
         if (renderLink) return renderLink(url.href,label)
-        return `<a href="${esc(url.href)}" title="${esc(url.href)}" target="_blank" rel="noopener noreferrer">${esc(url.hostname.replace(/^www\./,''))} ↗</a>`
+        const host = url.hostname.replace(/^www\./,'')
+        const drive = host === 'drive.google.com'
+        const logo = drive ? icon('M9 3h6l7 12-3 6H5l-3-6z M9 3l7 12 M15 3L5 21 M8.5 15H22') : linkIcon
+        return `<a class="cs-link" href="${esc(url.href)}" title="${esc(url.href)}" target="_blank" rel="noopener noreferrer">${logo}<span>${drive ? 'Drive' : esc(host)}</span></a>`
       }
     } catch {}
     return esc(line)
   }).join('<br>') || '—'
 }
 
-function taskTable(tasks,fields,actions) {
-  const columns = ['rowNumber','title','status','people','due','publishOn','format','postType','copy','notes','references','editLink','resourceLink','project','priority','comments']
-  const label = key => esc(key === 'comments' ? 'Comentarios' : fields[key])
-  function cell(task,key,i) {
-    switch (key) {
-      case 'rowNumber': return i+1
-      case 'status': return pill(task)
-      case 'people': return esc(task.people.join(', ') || 'Sin asignar')
-      case 'due': case 'publishOn': return task[key] ? esc(dayName(task[key]) + ' ' + task[key].slice(0,4)) : 'Sin fecha'
-      case 'references': case 'editLink': case 'resourceLink': return links(task[key],fields[key],actions.link)
-      case 'comments': return actions.comments(task)
-      case 'format': return task.format ? `<span class="cs-pill">${esc(task.format)}</span>` : '—'
-      case 'title': case 'postType': case 'notes': case 'copy':
-        if (actions.field) return actions.field(task,key,esc(task[key]))
-        if (key === 'notes') return actions.notes(task)
-        if (task[key].length > 100 || task[key].split('\n').length > 3) {
-          return `<div class="cs-preview">${esc(task[key])}</div><button type="button" data-expand aria-expanded="false">Ver todo</button>`
-        }
-    }
+function taskList(tasks,fields,actions) {
+  const now = today()
+  return `<ol class="cs-list" aria-label="Tareas">${tasks.map((task,index) => {
+    const toggle = `type="button" data-toggle="${index}" aria-controls="cs-details-${index}" aria-expanded="false"`
+    const names = task.people.join(', ') || 'Sin asignar'
+    const people = task.people.slice(0,3).map(name => {
+      const initials = name.trim().split(/\s+/).slice(0,2).map(part => part.charAt(0)).join('')
+      return `<i aria-hidden="true">${esc(initials.toUpperCase())}</i>`
+    }).join('')
+    const late = task.due && task.due < now && task.stage !== 'done'
+    return `<li class="cs-item" data-item="${index}">
+      <div class="cs-row">
+        <span class="cs-index">${index+1}</span>
+        <button class="cs-title" ${toggle} title="${esc(task.title)}">${esc(task.title || 'Sin nombre')}</button>
+        <div class="cs-tags">${statusTag(task)}${formatTag(task)}</div>
+        <div class="cs-due">
+          <small>Entrega</small><b class="${late ? 'cs-late' : ''}">${dayName(task.due)}</b>
+          <small>Publicación</small><b>${dayName(task.publishOn)}</b>
+        </div>
+        <div class="cs-people" title="${esc(names)}">${people}<span>${esc(task.people.length > 1 ? task.people[0].split(' ')[0] + ' +' + (task.people.length-1) : names)}</span></div>
+        <div class="cs-review-link">${task.editLink ? links(task.editLink,fields.editLink,actions.link) : 'Sin link'}</div>
+        <button class="cs-open" ${toggle}><span>Abrir</span>${icon('M6 9l6 6 6-6')}</button>
+      </div>
+      <div class="cs-details" id="cs-details-${index}" hidden></div>
+    </li>`
+  }).join('')}</ol>`
+}
+
+function taskDetails(task,fields,actions) {
+  function content(key) {
+    if (['references','editLink','resourceLink'].includes(key)) return links(task[key],fields[key],actions.link)
+    if (key === 'people') return esc(task.people.join(', ') || 'Sin asignar')
+    if (key === 'status') return statusTag(task)
+    if (key === 'format') return formatTag(task)
+    if (key === 'due' || key === 'publishOn') return task[key] ? esc(dayName(task[key]) + ' ' + task[key].slice(0,4)) : 'Sin fecha'
+    if (key === 'notes' && actions.notes) return actions.notes(task)
+    if (actions.field && ['title','postType','copy','notes'].includes(key)) return actions.field(task,key,esc(task[key]))
     return esc(task[key] || '—')
   }
-  return `<div class="cs-scroll" role="region" aria-label="Tabla de tareas" tabindex="0">
-    <table class="cs-table" role="table">
-      <thead role="rowgroup"><tr role="row">${columns.map(key => `<th role="columnheader" scope="col" data-col="${key}">${label(key)}</th>`).join('')}</tr></thead>
-      <tbody role="rowgroup">${tasks.map((task,i) => `<tr role="row" tabindex="-1">${columns.map(key => `<td role="${key === 'title' ? 'rowheader' : 'cell'}" data-col="${key}"><span class="cs-label" aria-hidden="true">${label(key)}</span><div>${cell(task,key,i)}</div></td>`).join('')}</tr>`).join('')}</tbody>
-    </table></div>`
+  const field = key => `<div class="cs-field" data-key="${key}"><dt>${esc(fields[key])}</dt><dd>${content(key)}</dd></div>`
+  return `<div class="cs-detail-grid">
+    <section><h3>${listIcon}Contenido</h3><dl>${['title','postType','copy','notes'].map(field).join('')}</dl></section>
+    <section class="cs-meta"><h3>${datesIcon}Estado y fechas</h3><dl>${['status','format','due','publishOn','project','priority','people'].map(field).join('')}</dl>
+      ${actions.comments(task)}
+    </section>
+    <section class="cs-resources"><h3>${linkIcon}Recursos y enlaces</h3><dl>${['references','editLink','resourceLink'].map(field).join('')}</dl></section>
+  </div>`
 }
 
 function calendar(events,day) {
@@ -110,23 +160,50 @@ function board(tasks,actions,stages) {
 }
 
 export function createSchedule() {
-  let view = 'calendar',month = '',day = '',brand
+  let view = 'list',month = '',day = '',brand,expanded
+  const drafts = new Map()
   const root = document.createElement('div')
   root.className = 'client-plan'
   return function mount(container,data,actions) {
     if (brand !== data.brand) {
       brand = data.brand
+      expanded = null
+      drafts.clear()
       root.replaceChildren()
       day = month = ''
     }
-    const drafts = new Map()
+    if (!data.tasks.some(task => task.id === expanded)) expanded = null
     const months = [...new Set(data.tasks.map(task => task.month || 'undated'))].sort()
     if (!months.includes(month)) month = ''
     container.append(root)
     let tasks,events
+    function rememberDraft() {
+      const form = root.querySelector('[data-client-observe]')
+      if (!form) return
+      const text = form.elements.text.value
+      if (text) drafts.set(form.dataset.clientObserve,text)
+      else drafts.delete(form.dataset.clientObserve)
+    }
+    function setOpen(index,open) {
+      const row = root.querySelector(`[data-item="${index}"]`)
+      const task = tasks[index]
+      const panel = row.querySelector('.cs-details')
+      row.querySelectorAll('[data-toggle]').forEach(button => button.setAttribute('aria-expanded',String(open)))
+      row.querySelector('.cs-open span').textContent = open ? 'Cerrar' : 'Abrir'
+      panel.hidden = !open
+      if (!open) {
+        panel.replaceChildren()
+        return
+      }
+      panel.innerHTML = taskDetails(task,data.fields,actions)
+      const form = panel.querySelector('[data-client-observe]')
+      if (form && drafts.has(task.id)) {
+        form.elements.text.value = drafts.get(task.id)
+        form.closest('details').open = true
+      }
+    }
     function draw() {
-      for (const form of root.querySelectorAll('[data-client-observe]')) drafts.set(form.dataset.clientObserve,form.elements.text.value)
-      const left = root.querySelector('.cs-scroll')?.scrollLeft || 0
+      rememberDraft()
       tasks = data.tasks.filter(task => !month || (task.month || 'undated') === month)
       const done = tasks.filter(task => task.stage === 'done').length
       const percent = tasks.length ? Math.round(done*100/tasks.length) : 0
@@ -145,34 +222,15 @@ export function createSchedule() {
       }
       root.innerHTML = `<div class="cs-tools">
         <div class="cs-tabs" role="group" aria-label="Vista de las tareas">
+          <button type="button" data-view-mode="list" aria-pressed="${view === 'list'}">${listIcon}Lista</button>
           <button type="button" data-view-mode="calendar" aria-pressed="${view === 'calendar'}">${datesIcon}Cronograma</button>
-          <button type="button" data-view-mode="table" aria-pressed="${view === 'table'}">${tableIcon}Tabla de tareas</button>
         </div>
         ${!data.month && months.length ? `<select aria-label="Mes del tablero"><option value="">Todos los meses</option>${months.map(key => `<option value="${esc(key)}" ${month === key ? 'selected' : ''}>${key === 'undated' ? 'Sin mes' : monthName(key)}</option>`).join('')}</select>` : ''}
         <div class="cs-progress"><span>${tasks.length} ${tasks.length === 1 ? 'tarea' : 'tareas'} · ${done} ${done === 1 ? 'completada' : 'completadas'}</span><progress value="${percent}" max="100" aria-label="Avance"></progress><b>${percent}%</b></div>
-        ${view === 'table' && tasks.length ? `<div class="cs-columns">
-          <button type="button" data-columns="-1" aria-label="Columnas anteriores" title="Columnas anteriores">${icon('M15 6l-6 6 6 6')}</button>
-          <button type="button" data-columns="1" aria-label="Columnas siguientes" title="Columnas siguientes">${icon('M9 6l6 6-6 6')}</button>
-        </div>` : ''}
       </div>
-      ${!tasks.length ? '<p class="cs-empty">Aún no hay tareas en este cronograma.</p>' : view === 'table' ? taskTable(tasks,data.fields,actions) : `<div class="cs-calendar-wrap">${calendar(events,day)}</div>${board(tasks,actions,data.stages)}`}`
-      for (const form of root.querySelectorAll('[data-client-observe]')) {
-        const draft = drafts.get(form.dataset.clientObserve)
-        if (draft) {
-          form.elements.text.value = draft
-          form.closest('details').open = true
-        }
-      }
-      const scroll = root.querySelector('.cs-scroll')
-      if (scroll) {
-        scroll.scrollLeft = left
-        const [prev,next] = root.querySelectorAll('[data-columns]')
-        scroll.onscroll = () => {
-          prev.disabled = scroll.scrollLeft < 1
-          next.disabled = scroll.scrollLeft + scroll.clientWidth >= scroll.scrollWidth - 1
-        }
-        requestAnimationFrame(scroll.onscroll)
-      }
+      ${!tasks.length ? '<p class="cs-empty">Aún no hay tareas en este cronograma.</p>' : view === 'list' ? taskList(tasks,data.fields,actions) : `<div class="cs-calendar-wrap">${calendar(events,day)}</div>${board(tasks,actions,data.stages)}`}`
+      const index = tasks.findIndex(task => task.id === expanded)
+      if (view === 'list' && index >= 0) setOpen(index,true)
     }
     root.onchange = event => {
       if (!event.target.matches('.cs-tools select')) return
@@ -182,17 +240,17 @@ export function createSchedule() {
       root.querySelector('select')?.focus({ preventScroll:true })
     }
     root.onclick = event => {
-      const shift = event.target.closest('[data-columns]')
-      if (shift) {
-        const scroll = root.querySelector('.cs-scroll')
-        scroll.scrollBy({ left:(scroll.clientWidth-230)*Number(shift.dataset.columns),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
-        return
-      }
-      const expand = event.target.closest('[data-expand]')
-      if (expand) {
-        const show = expand.getAttribute('aria-expanded') === 'false'
-        expand.setAttribute('aria-expanded',String(show))
-        expand.textContent = show ? 'Ver menos' : 'Ver todo'
+      const toggle = event.target.closest('[data-toggle]')
+      if (toggle) {
+        const index = Number(toggle.dataset.toggle)
+        const previous = tasks.findIndex(task => task.id === expanded)
+        rememberDraft()
+        if (previous >= 0) setOpen(previous,false)
+        expanded = previous === index ? null : tasks[index].id
+        if (expanded !== null) setOpen(index,true)
+        const row = toggle.closest('.cs-row')
+        const rect = row.getBoundingClientRect()
+        if (rect.top < 0 || (expanded !== null && rect.bottom + 180 > innerHeight)) row.scrollIntoView({ block:'start' })
         return
       }
       const button = event.target.closest('[data-view-mode],[data-row],[data-day],[data-month]')
@@ -205,12 +263,14 @@ export function createSchedule() {
         root.querySelector('.current')?.scrollIntoView({ block:'nearest' })
         return
       }
-      view = target.viewMode || 'table'
+      if (target.viewMode === view) return
+      if (target.row !== undefined) expanded = tasks[target.row].id
+      view = target.viewMode || 'list'
       draw()
-      const row = root.querySelectorAll('tbody tr')[target.row]
-      const focus = row || root.querySelector('[data-view-mode][aria-pressed=true]')
+      const row = target.row !== undefined && root.querySelector(`[data-item="${target.row}"]`)
+      const focus = row ? row.querySelector('.cs-open') : root.querySelector('[data-view-mode][aria-pressed=true]')
       focus.focus({ preventScroll:true })
-      if (row) row.scrollIntoView({ block:row.offsetHeight > innerHeight / 2 ? 'start' : 'center',inline:'nearest' })
+      if (row) row.scrollIntoView({ block:'start' })
     }
     draw()
   }

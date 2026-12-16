@@ -12,6 +12,10 @@ export function monthOf(task) {
   return /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : ''
 }
 export function clientSchedule(state,tasks) {
+  const labelColor = key => {
+    const color = state.taskLabelColors?.[key]
+    return typeof color === 'string' && /^#[\da-f]{6}$/i.test(color) ? color : undefined
+  }
   const people = new Map((state.people || []).map(person => [person.id,person.name]))
   const projects = new Map(state.projects.map(project => [project.id,project.name]))
   const fields = Object.fromEntries(Object.entries(labels).map(([key,label]) => [key,state.taskFieldLabels?.[key] || label]))
@@ -22,6 +26,8 @@ export function clientSchedule(state,tasks) {
     return {
       id:task.id,title:task.title || '',stage,month:monthOf(task),
       status:state.taskStatuses?.find(option => option.id === task.statusOption)?.name || stages[stage],
+      statusColor:labelColor('status:' + (task.statusOption || stage)),
+      formatColor:task.format ? labelColor('format:' + task.format.normalize('NFC').toLocaleLowerCase('es')) : undefined,
       people:ids.map(id => people.get(id)).filter(Boolean),project:projects.get(task.project) || '',
       priority:state.taskPriorityNames?.[task.priority] || task.priority || '',due:task.due || '',publishOn:task.publishOn || '',format:task.format || '',
       postType:task.postType || '',copy:task.copy || '',notes:task.notes || '',references:task.references || '',
