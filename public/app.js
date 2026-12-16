@@ -3503,6 +3503,12 @@ function renderTaskOutline(tasks,label) {
 
 // El borrador interno no forma parte de los campos que guarda la tarea.
 const noteDrafts = new Map()
+function noteText(text) {
+  let html = esc(text)
+  const names = state.people.map(person => person.name).filter(Boolean).sort((a,b) => b.length - a.length)
+  for (const name of names) html = html.split('@' + esc(name)).join(`<mark class="note-mention">@${esc(name)}</mark>`)
+  return html
+}
 const teamNotesPanel = task => `<team-notes data-task="${esc(task.id)}" role="region" aria-label="Observación de tarea"></team-notes>`
 customElements.define('team-notes',class extends HTMLElement {
   connectedCallback() {
@@ -3515,7 +3521,8 @@ customElements.define('team-notes',class extends HTMLElement {
       <div class="notes-composer">
         <div class="notes-reply" hidden><span></span><button type="button" data-note="cancel" aria-label="Cancelar respuesta">${menuIcon('close')}</button></div>
         <div class="notes-entry">
-          <textarea rows="1" maxlength="1200" aria-label="Observación interna" placeholder="Escribe una observación…"></textarea>
+          <textarea rows="1" maxlength="1200" aria-label="Observación interna" placeholder="Escribe una observación… Usa @ para mencionar"></textarea>
+          <div class="notes-mentions" role="listbox" aria-label="Mencionar a" hidden></div>
           <button type="button" data-note="send" aria-label="Enviar observación" title="Enviar observación (Ctrl + Enter)">${menuIcon('send')}</button>
         </div>
       </div>`
@@ -3537,8 +3544,28 @@ customElements.define('team-notes',class extends HTMLElement {
       this.remember()
     }
     this.input.onchange = event => event.stopPropagation()
+    this.mentions = this.querySelector('.notes-mentions')
+    this.input.addEventListener('input',() => this.suggest())
+    this.input.addEventListener('blur',() => setTimeout(() => this.suggest(true),150))
+    this.mentions.onmousedown = event => event.preventDefault()
+    this.mentions.onclick = event => {
+      const option = event.target.closest('[data-mention]')
+      if (option) this.pick(this.matches[Number(option.dataset.mention)])
+    }
     this.onkeydown = event => {
       event.stopPropagation()
+      if (event.target === this.input && !this.mentions.hidden) {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault()
+          this.active = (this.active + (event.key === 'ArrowDown' ? 1 : -1) + this.matches.length) % this.matches.length
+          return this.paint()
+        }
+        if (event.key === 'Enter' || event.key === 'Tab') {
+          event.preventDefault()
+          return this.pick(this.matches[this.active])
+        }
+        if (event.key === 'Escape') return this.suggest(true)
+      }
       if (event.key === 'Escape' && this.draft.replyTo) this.setReply(null)
       if (event.target === this.input && event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
         event.preventDefault()
@@ -3616,6 +3643,37 @@ customElements.define('team-notes',class extends HTMLElement {
     }
   }
 
+  suggest(close) {
+    const before = this.input.value.slice(0,this.input.selectionStart)
+    const match = !close && before.match(/(?:^|\s)@([\p{L}\p{N}]*(?: [\p{L}\p{N}]*)?)$/u)
+    const query = match ? plainText(match[1]) : ''
+    this.matches = match ? state.people.filter(person => person.email && person.name && person.email.trim().toLowerCase() !== workspaceSession.user.email.trim().toLowerCase() &&
+      plainText(person.name).split(/\s+/).some((word,i,words) => words.slice(i).join(' ').startsWith(query))).slice(0,6) : []
+    this.mentionStart = match ? before.length - match[1].length - 1 : -1
+    this.active = 0
+    this.mentions.hidden = !this.matches.length
+    this.input.setAttribute('aria-expanded',String(!this.mentions.hidden))
+    this.paint()
+  }
+  paint() {
+    if (this.mentions.hidden) return
+    this.mentions.innerHTML = this.matches.map((person,i) => `<button type="button" role="option" data-mention="${i}" aria-selected="${i === this.active}" tabindex="-1">${avatar(person,true)}<span>${esc(person.name)}</span></button>`).join('')
+  }
+  pick(person) {
+    if (!person) return
+    const value = this.input.value
+    const end = this.input.selectionStart
+    const insert = `@${person.name} `
+    this.input.value = value.slice(0,this.mentionStart) + insert + value.slice(end)
+    const caret = this.mentionStart + insert.length
+    this.input.setSelectionRange(caret,caret)
+    this.draft.text = this.input.value
+    this.send.disabled = !this.draft.text.trim()
+    this.remember()
+    this.suggest(true)
+    this.input.focus()
+  }
+
   renderThread({items,reactions},sent) {
     const list = this.thread
     const latest = sent || list.scrollHeight - list.scrollTop - list.clientHeight < 24
@@ -3631,7 +3689,7 @@ customElements.define('team-notes',class extends HTMLElement {
           ${item.mine ? `<button type="button" data-note="delete" aria-label="Eliminar mi observación" title="Eliminar mi observación">${menuIcon('trash')}</button>` : ''}
         </div>
         ${item.replyTo ? `<blockquote>${parent ? `<b>${esc(parent.author)}</b> ${esc(parent.text)}` : 'Observación eliminada'}</blockquote>` : ''}
-        <p>${esc(item.text)}</p>
+        <p>${noteText(item.text)}</p>
         <div class="note-reactions">
           <span>${reactions.map(emoji => `<button type="button" data-note="react" data-emoji="${esc(emoji)}" aria-pressed="${item.reaction === emoji}" aria-label="Reaccionar con ${esc(emoji)} · ${item.counts[emoji] || 0}">${esc(emoji)}${item.counts[emoji] ? `<b>${item.counts[emoji]}</b>` : ''}</button>`).join('')}
           </span>

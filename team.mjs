@@ -480,6 +480,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
     const task = state.tasks.find(item => item.id === taskId)
     if (typeof taskId !== 'string' || !task || task.deleted || task.deletedAt) return json(res,404,{ error:'Esta tarea ya no está disponible.' })
     const thread = Object.hasOwn(notes,taskId) ? notes[taskId] : []
+    let mentioned = null
     if (body) {
       const next = structuredClone(thread)
       const index = next.findIndex(note => note.id === body.id)
@@ -489,6 +490,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
         if (body.replyTo && !next.some(note => note.id === body.replyTo)) return json(res,409,{ error:'La observación a la que respondes ya no está disponible.' })
         const author = personByEmail(state,email)?.name || user.name || 'Equipo'
         next.push({ id:randomUUID(),email,author,at:new Date().toISOString(),text,replyTo:body.replyTo || null,reactions:[] })
+        mentioned = { email,author,text }
       } else if (index < 0) {
         return json(res,404,{ error:'Esta observación ya no está disponible.' })
       } else if (body.action === 'delete') {
@@ -503,6 +505,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
       writeJson('team-notes',updated)
       notes = updated
       for (const client of noteStreams) client.write(`event: team-notes\ndata: ${JSON.stringify(taskId)}\n\n`)
+      if (mentioned) commentAdded(task,mentioned,state)
     }
     const people = new Map(state.people.filter(p => p.email).map(p => [p.email.trim().toLowerCase(),p]))
     const items = (Object.hasOwn(notes,taskId) ? notes[taskId] : []).map(note => {

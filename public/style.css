@@ -5341,3 +5341,10 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 @media(max-width:360px){
   :root #app #contenido .brand-views .menu-icon{display:none}
 }
+.notes-entry{position:relative}
+.notes-mentions{position:absolute;left:0;right:0;bottom:calc(100% + 6px);z-index:30;display:grid;gap:2px;padding:4px;background:var(--raised);border:1px solid var(--line);border-radius:11px;box-shadow:0 8px 24px rgb(0 0 0/.18);max-height:240px;overflow:auto;animation:notes-mentions-in .18s ease-out}
+.notes-mentions[hidden]{display:none}
+:root team-notes .notes-mentions button{display:flex;justify-content:flex-start;align-items:center;gap:8px;width:100%;padding:6px 8px;border-radius:8px;text-align:left;background:none;color:inherit}
+.notes-mentions button[aria-selected=true],.notes-mentions button:hover{background:var(--accent);color:var(--on-accent)}
+.note-mention{background:none;color:var(--accent-ink);font-weight:600}
+@keyframes notes-mentions-in{from{opacity:0;transform:translateY(4px)}}
