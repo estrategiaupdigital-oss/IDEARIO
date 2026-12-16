@@ -5231,3 +5231,74 @@ dialog.color-sheet::backdrop{background:#0008}
 .task-outline-when .task-outline-date{display:contents}
 .task-outline-when .task-outline-date small{justify-self:end;align-self:center;color:var(--muted);font-size:11px;font-weight:650;letter-spacing:.01em}
 .task-outline-when .task-outline-date.is-empty{color:var(--muted);font-weight:550}
+
+/* Conversación privada de la tarea */
+team-notes{
+  display:grid;grid-template-columns:minmax(0,1fr);min-width:0;overflow-wrap:anywhere;
+  color:var(--theme-ink,var(--ink));background:var(--surface);border-radius:15px;
+  border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));overflow:hidden;
+  font-size:13px;line-height:1.45
+}
+team-notes :is(.notes-head,.notes-head strong,.notes-head>span,.note-author,.notes-reply,.notes-entry,.note-reactions,button){
+  display:flex;align-items:center;gap:7px
+}
+team-notes [hidden]{display:none!important}
+.notes-head{
+  flex-wrap:wrap;justify-content:space-between;padding:11px 13px;
+  background:color-mix(in srgb,var(--accent) 14%,var(--surface))
+}
+.notes-head strong{font-size:14px;letter-spacing:-.02em}
+.notes-head .menu-icon{width:17px;height:17px;color:var(--accent-ink);flex:none}
+team-notes .notes-head>span{
+  background:var(--accent);color:var(--on-accent);font-size:11px;font-weight:750;gap:4px;
+  border-radius:7px;padding:4px 8px;white-space:nowrap
+}
+.notes-head>span .menu-icon{width:13px;height:13px;color:inherit}
+.notes-thread{max-height:clamp(220px,32vh,330px);overflow:auto;padding:0 13px;scrollbar-width:thin}
+.notes-thread:not(:has(article)){padding-block:18px;font-size:13px;color:var(--theme-muted,var(--muted))}
+.notes-thread article{padding:11px 0}
+.notes-thread article+article{border-top:1px solid var(--line)}
+team-notes button{
+  padding:0;justify-content:center;cursor:pointer;min-height:30px;min-width:30px;flex:none;
+  font:inherit;font-weight:650;color:var(--accent-ink);background:none;border:0;border-radius:8px
+}
+team-notes button .menu-icon{width:15px;height:15px;color:inherit}
+.note-author .avatar.small{width:28px;height:28px;flex:none;font-size:11px}
+.note-author strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.note-author time{color:var(--theme-muted,var(--muted));font-size:11px;flex:none}
+.note-author time .menu-icon{display:none}
+.note-author button{margin-left:auto;color:var(--danger)}
+.notes-thread p{white-space:pre-wrap;margin:6px 0 8px;font-size:13.5px}
+.notes-thread blockquote,.notes-reply{
+  padding:6px 9px;margin:6px 0 0;border-left:3px solid var(--accent);border-radius:5px;
+  background:var(--raised);font-size:12px
+}
+.notes-thread blockquote,.notes-reply span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
+.note-reactions>span{display:flex;gap:4px}
+.note-reactions [data-emoji]{background:var(--raised);padding:3px 5px;gap:3px;font-size:14px}
+.note-reactions [data-emoji] b{font-size:11px}
+.note-reactions [aria-pressed=true]{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-ink)}
+.note-reactions [data-note=reply]{font-size:12px;margin-left:auto;gap:4px}
+.notes-composer{border-top:1px solid var(--line);padding:10px}
+.notes-composer .notes-reply{justify-content:space-between;margin:0 0 6px;padding:2px 6px}
+.notes-entry{background:var(--raised);border-radius:11px;padding:5px 6px 5px 10px}
+.notes-entry:focus-within{outline:2px solid var(--accent-ink)}
+:root #app #contenido team-notes .notes-entry textarea{
+  min-width:0;flex:1;min-height:36px;max-height:120px;resize:none;field-sizing:content;outline:0;
+  padding:8px 0;background:none;border:0;border-radius:0;color:inherit;font:inherit;line-height:20px;box-shadow:none
+}
+.notes-entry [data-note=send]{width:36px;height:36px;background:var(--accent);color:var(--on-accent);border-radius:9px}
+.notes-entry [data-note=send] .menu-icon{width:19px;height:19px}
+.notes-entry button:disabled{opacity:.48;cursor:default}
+@media(hover:hover){
+  team-notes button:not(:disabled):hover{background:var(--accent-soft);color:var(--accent-ink)}
+}
+@media(pointer:coarse),(max-width:700px){
+  team-notes button{min-height:36px;min-width:36px}
+  :root #app #contenido team-notes .notes-entry textarea{font-size:16px}
+}
+@container (max-width: 270px){
+  .note-reactions>span{width:100%}
+  team-notes .note-reactions [data-emoji]{min-width:0;flex:1;padding-inline:0;gap:1px}
+}

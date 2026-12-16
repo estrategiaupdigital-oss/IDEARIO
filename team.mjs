@@ -1,4 +1,5 @@
 // Conectividad del equipo: sincronización en vivo (SSE) y notificaciones push (Web Push).
+import { randomUUID } from 'node:crypto'
 import { fileStore } from './store.mjs'
 import webpush from 'web-push'
 import { createFcm } from './fcm.mjs'
@@ -465,8 +466,65 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
   setInterval(() => scheduled().catch(() => {}),10 * 60_000).unref()
   setTimeout(() => scheduled().catch(() => {}),15_000).unref()
 
+  // Solo las conexiones del equipo reciben avisos del hilo interno. Los enlaces públicos usan otro flujo.
+  const noteStreams = new Set()
+  const reactions = ['👍','❤️','😂','🔥','⚡']
+  let notes = readJson('team-notes',{})
+  async function teamNotes(req,res,user,json,readBody) {
+    if (!user?.email) return json(res,401,{ error:'Inicia sesión con tu cuenta del equipo.' })
+    if (!['GET','POST'].includes(req.method)) return json(res,405,{})
+    const email = user.email.trim().toLowerCase()
+    const body = req.method === 'POST' ? await readBody(req) : null
+    const taskId = body ? body.task : new URL(req.url,'http://localhost').searchParams.get('task')
+    const state = getState()
+    const task = state.tasks.find(item => item.id === taskId)
+    if (typeof taskId !== 'string' || !task || task.deleted || task.deletedAt) return json(res,404,{ error:'Esta tarea ya no está disponible.' })
+    const thread = Object.hasOwn(notes,taskId) ? notes[taskId] : []
+    if (body) {
+      const next = structuredClone(thread)
+      const index = next.findIndex(note => note.id === body.id)
+      if (body.action === 'comment') {
+        const text = typeof body.text === 'string' ? body.text.trim() : ''
+        if (!text || text.length > 1200) return json(res,400,{ error:'Escribe una observación de hasta 1200 caracteres.' })
+        if (body.replyTo && !next.some(note => note.id === body.replyTo)) return json(res,409,{ error:'La observación a la que respondes ya no está disponible.' })
+        const author = personByEmail(state,email)?.name || user.name || 'Equipo'
+        next.push({ id:randomUUID(),email,author,at:new Date().toISOString(),text,replyTo:body.replyTo || null,reactions:[] })
+      } else if (index < 0) {
+        return json(res,404,{ error:'Esta observación ya no está disponible.' })
+      } else if (body.action === 'delete') {
+        if (next[index].email !== email) return json(res,403,{ error:'Solo puedes eliminar tus propias observaciones.' })
+        next.splice(index,1)
+      } else if (body.action === 'react' && (body.emoji === '' || reactions.includes(body.emoji))) {
+        const note = next[index]
+        note.reactions = note.reactions.filter(reaction => reaction.email !== email)
+        if (body.emoji) note.reactions.push({ email,emoji:body.emoji })
+      } else return json(res,400,{ error:'Acción no válida.' })
+      const updated = { ...notes,[taskId]:next }
+      writeJson('team-notes',updated)
+      notes = updated
+      for (const client of noteStreams) client.write(`event: team-notes\ndata: ${JSON.stringify(taskId)}\n\n`)
+    }
+    const people = new Map(state.people.filter(p => p.email).map(p => [p.email.trim().toLowerCase(),p]))
+    const items = (Object.hasOwn(notes,taskId) ? notes[taskId] : []).map(note => {
+      const person = people.get(note.email)
+      const counts = {}
+      for (const { emoji } of note.reactions) counts[emoji] = (counts[emoji] || 0) + 1
+      return { id:note.id,text:note.text,at:note.at,replyTo:note.replyTo,author:person?.name || note.author,
+        person:person?.id,mine:note.email === email,counts,reaction:note.reactions.find(item => item.email === email)?.emoji || '' }
+    })
+    return json(res,200,{ items,reactions })
+  }
+
   async function handle(req,res,path,user,json,readBody) {
-    if (path === '/api/events' && req.method === 'GET') return stream(req,res)
+    if (path === '/api/events' && req.method === 'GET') {
+      noteStreams.add(res)
+      req.on('close',() => noteStreams.delete(res))
+      return stream(req,res)
+    }
+    if (path === '/api/team-notes') {
+      try { return await teamNotes(req,res,user,json,readBody) }
+      catch { return json(res,400,{ error:'No se pudo procesar la observación. Inténtalo de nuevo.' }) }
+    }
     if (path === '/api/push/key' && req.method === 'GET') {
       return json(res,200,{ publicKey:vapid.publicKey,linked:Boolean(user?.email) })
     }

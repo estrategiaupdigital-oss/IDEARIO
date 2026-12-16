@@ -855,7 +855,7 @@ const build = '__IDEARIO_BUILD__'
 let appVersion = /^[a-f0-9]{12}$/.test(build) ? build : ''
 let versionNoticeShown = false
 const versionKey = 'ideario-version'
-const releaseNotes = 'Barra neón sin fondo blanco y lista desplegable para clientes.'
+const releaseNotes = 'Ahora puedes comentar y reaccionar en privado dentro de cada tarea.'
 
 async function applyUpdate() {
   if (saving || hasInlineDraft() || outlineBusy() || modal.open) {
@@ -1143,6 +1143,8 @@ const initials = name => name.trim().split(/\s+/).slice(0, 2).map(word => word[0
 const avatar = (person, small = false) => person
   ? `<span class="avatar ${esc(person.color)} ${small ? 'small' : ''} ${workspaceImage(person.photo) ? 'has-photo' : ''}" title="${esc(person.name)}">${workspaceImage(person.photo) ? `<img decoding="async" src="${esc(workspaceImage(person.photo))}" alt="">` : esc(initials(person.name))}</span>` : ''
 const iconShapes = {
+  lock:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/>',
+  send:'<path d="M21 3 3 10l7 3 3 7zM10 13 21 3"/>',
   camera:'<path d="M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/>',
   undo:'<path d="m8 4-5 5 5 5M3 9h12a6 6 0 0 1 0 12h-4"/>',
   flag:'<path d="M5 21V4"/><path d="M5 4h14l-3 5 3 5H5Z"/>',
@@ -1765,6 +1767,11 @@ function startLiveSync() {
     source.addEventListener('activity', () => loadClientActivity(true))
     source.addEventListener('inbox', () => loadInbox(true))
     source.addEventListener('comments', () => liveComments?.())
+    source.addEventListener('team-notes',event => {
+      const notes = app.querySelector('team-notes')
+      if (notes && notes.dataset.task === JSON.parse(event.data)) notes.load()
+    })
+    source.addEventListener('open',() => app.querySelector('team-notes')?.load())
   } catch {}
 }
 
@@ -3493,6 +3500,153 @@ function renderTaskOutline(tasks,label) {
   }).join('')}</ol>`
 }
 
+// El borrador interno no forma parte de los campos que guarda la tarea.
+const noteDrafts = new Map()
+customElements.define('team-notes',class extends HTMLElement {
+  connectedCallback() {
+    this.task = this.dataset.task
+    this.innerHTML = `<div class="notes-head">
+        <strong>${menuIcon('chat')}Observaciones del equipo</strong>
+        <span>${menuIcon('lock')}Solo equipo</span>
+      </div>
+      <div class="notes-thread" role="log" aria-label="Observaciones del equipo" aria-live="polite"></div>
+      <div class="notes-composer">
+        <div class="notes-reply" hidden><span></span><button type="button" data-note="cancel" aria-label="Cancelar respuesta">${menuIcon('close')}</button></div>
+        <div class="notes-entry">
+          <textarea rows="1" maxlength="1200" aria-label="Observación interna" placeholder="Escribe una observación…"></textarea>
+          <button type="button" data-note="send" aria-label="Enviar observación" title="Enviar observación (Ctrl + Enter)">${menuIcon('send')}</button>
+        </div>
+      </div>`
+    this.thread = this.querySelector('.notes-thread')
+    this.input = this.querySelector('textarea')
+    this.send = this.querySelector('[data-note=send]')
+    this.reply = this.querySelector('.notes-reply')
+    if (!workspaceSession.user?.email) {
+      this.thread.textContent = 'Inicia sesión con tu cuenta del equipo para comentar.'
+      this.querySelector('.notes-composer').hidden = true
+      return
+    }
+    this.draft = { text:'',replyTo:null,...noteDrafts.get(this.task) }
+    this.input.value = this.draft.text
+    this.send.disabled = !this.input.value.trim()
+    this.input.oninput = event => {
+      event.stopPropagation()
+      this.draft.text = this.input.value
+      this.remember()
+    }
+    this.input.onchange = event => event.stopPropagation()
+    this.onkeydown = event => {
+      event.stopPropagation()
+      if (event.key === 'Escape' && this.draft.replyTo) this.setReply(null)
+      if (event.target === this.input && event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault()
+        this.send.click()
+      }
+    }
+    this.onclick = event => {
+      const button = event.target.closest('[data-note]')
+      if (!button || this.sending) return
+      const action = button.dataset.note
+      const id = button.closest('[data-note-id]')?.dataset.noteId
+      if (action === 'retry') return this.load()
+      if (action === 'reply' || action === 'cancel') {
+        this.setReply(id || null)
+        this.input.focus()
+      } else if (action === 'send' && this.draft.text.trim()) {
+        this.load({ action:'comment',text:this.draft.text,replyTo:this.draft.replyTo })
+      } else if (action === 'react') {
+        this.load({ action,id,emoji:button.getAttribute('aria-pressed') === 'true' ? '' : button.dataset.emoji })
+      } else if (action === 'delete' && confirm('¿Eliminar tu observación del equipo?')) {
+        this.load({ action,id })
+      }
+    }
+    this.thread.textContent = 'Cargando observaciones…'
+    this.load()
+  }
+
+  remember() {
+    if (this.draft.text || this.draft.replyTo) noteDrafts.set(this.task,this.draft)
+    else noteDrafts.delete(this.task)
+    this.send.disabled = this.sending || !this.draft.text.trim()
+  }
+
+  setReply(id) {
+    const parent = this.byId?.get(id)
+    this.draft.replyTo = parent?.id || null
+    this.reply.hidden = !parent
+    this.reply.firstElementChild.textContent = parent ? 'Respondiendo a ' + parent.author : ''
+    this.remember()
+  }
+
+  async load(body) {
+    if (!this.input || !this.draft) return
+    if (this.sending) { this.refreshPending = true; return }
+    const request = this.request = {}
+    if (body) {
+      this.sending = true
+      this.input.readOnly = this.send.disabled = true
+    }
+    try {
+      const data = body
+        ? await accessRequest('/api/team-notes','POST',{ ...body,task:this.task })
+        : await accessRequest('/api/team-notes?' + new URLSearchParams({ task:this.task }))
+      if (request !== this.request) return
+      if (body?.action === 'comment') {
+        if (noteDrafts.get(this.task) === this.draft) noteDrafts.delete(this.task)
+        this.input.value = this.draft.text = ''
+        this.draft.replyTo = null
+      }
+      if (!this.isConnected) return
+      this.renderThread(data,body?.action === 'comment')
+    } catch (error) {
+      if (request !== this.request) return
+      if (body) notify('No se pudo guardar la observación. ' + error.message,'error')
+      else if (!this.byId) this.thread.innerHTML = 'No se pudo cargar el hilo. <button type="button" data-note="retry">Reintentar</button>'
+    } finally {
+      if (body) {
+        this.sending = this.input.readOnly = false
+        this.send.disabled = !this.draft.text.trim()
+        if (this.refreshPending && this.isConnected) {
+          this.refreshPending = false
+          this.load()
+        }
+      }
+    }
+  }
+
+  renderThread({items,reactions},sent) {
+    const list = this.thread
+    const latest = sent || list.scrollHeight - list.scrollTop - list.clientHeight < 24
+    const focus = list.contains(document.activeElement) ? document.activeElement : null
+    const focusedId = focus?.closest('[data-note-id]')?.dataset.noteId
+    this.byId = new Map(items.map(item => [item.id,item]))
+    this.setReply(this.draft.replyTo)
+    list.innerHTML = items.map(item => {
+      const parent = this.byId.get(item.replyTo)
+      const person = nameBy(state.people,item.person) || { name:item.author,color:'lavender' }
+      return `<article data-note-id="${esc(item.id)}">
+        <div class="note-author">${avatar(person,true)}<strong>${esc(item.author)}</strong>${noticeTime(item.at)}
+          ${item.mine ? `<button type="button" data-note="delete" aria-label="Eliminar mi observación" title="Eliminar mi observación">${menuIcon('trash')}</button>` : ''}
+        </div>
+        ${item.replyTo ? `<blockquote>${parent ? `<b>${esc(parent.author)}</b> ${esc(parent.text)}` : 'Observación eliminada'}</blockquote>` : ''}
+        <p>${esc(item.text)}</p>
+        <div class="note-reactions">
+          <span>${reactions.map(emoji => `<button type="button" data-note="react" data-emoji="${esc(emoji)}" aria-pressed="${item.reaction === emoji}" aria-label="Reaccionar con ${esc(emoji)} · ${item.counts[emoji] || 0}">${esc(emoji)}${item.counts[emoji] ? `<b>${item.counts[emoji]}</b>` : ''}</button>`).join('')}
+          </span>
+          <button type="button" data-note="reply">${menuIcon('undo')}Responder</button>
+        </div>
+      </article>`
+    }).join('') || '<div class="notes-empty">Comparte una idea o un ajuste para esta tarea.</div>'
+    if (latest) list.scrollTop = list.scrollHeight
+    if (focusedId) {
+      const row = list.querySelector(`[data-note-id="${CSS.escape(focusedId)}"]`)
+      const target = [...(row?.querySelectorAll('button') || [])].find(button =>
+        button.dataset.note === focus.dataset.note && button.dataset.emoji === focus.dataset.emoji)
+      target?.focus({ preventScroll:true })
+    }
+  }
+})
+
 function renderOutlinePanel(task) {
   const draft = outlineDrafts.get(task.id)
   const value = key => draft ? (draft[key] ?? '') : (task[key] ?? '')
@@ -3537,6 +3691,7 @@ function renderOutlinePanel(task) {
             ${state.people.map(person => `<label class="assignee-pick"><input type="checkbox" name="people" value="${esc(person.id)}" ${people.includes(person.id) ? 'checked' : ''}>${avatar(person,true)}<span>${esc(person.name)}</span></label>`).join('') || '<small>Añade integrantes en Equipo.</small>'}
           </div>
         </fieldset>
+        <team-notes data-task="${esc(task.id)}" role="region" aria-label="Observaciones del equipo"></team-notes>
       </section>
     </div>
     ${taskResourceFields(shown)}
@@ -3555,7 +3710,7 @@ function rememberOutline(form) {
   outlineDrafts.set(form.dataset.outlineForm,draft)
   form.dataset.dirty = '1'
 }
-const outlineBusy = () => Boolean(app.querySelector('.task-outline-panel[data-dirty], .task-outline-panel[aria-busy]'))
+const outlineBusy = () => Boolean(app.querySelector('.task-outline-panel[data-dirty], .task-outline-panel[aria-busy], team-notes textarea:focus, team-notes textarea[readonly]'))
 function toggleOutline(id) {
   const form = app.querySelector('.task-outline-panel')
   if (form?.dataset.dirty && !confirm('Tienes cambios sin guardar en esta tarea. ¿Descartarlos?')) return

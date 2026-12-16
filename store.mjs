@@ -200,7 +200,7 @@ export async function openStore(dir,env = process.env) {
     queue.set(name,JSON.stringify(value))
     persist(name)
   }
-  for (const name of ['workspace','client-access','client-shares','push-subscriptions','notification-log','vapid','sessions']) {
+  for (const name of ['workspace','team-notes','client-access','client-shares','push-subscriptions','notification-log','vapid','sessions']) {
     if (!cache.has(name)) {
       const local = (() => { try { return readFile(name) } catch {} })()
       if (local !== undefined) write(name,local)
