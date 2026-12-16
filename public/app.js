@@ -6514,7 +6514,7 @@ async function editBrandAccess() {
     return
   }
   openDialog('Acceso a ' + name,`<div class="access-editor">
-    <p>Genera un código y un QR para que el cliente consulte el cronograma y comente desde su navegador.</p>
+    <p>Genera un código y un QR para que el cliente vea el cronograma y la tabla completa de la marca, incluidos los responsables y enlaces, y pueda comentar.</p>
     <p class="access-expiration"></p>
     <div class="access-actions">
       <button class="btn primary" type="button" data-generate-code disabled>Generar código y QR</button>
@@ -7078,7 +7078,7 @@ async function shareMonth(brand,month) {
         </fieldset>
         <label class="check"><input type="checkbox" name="comments" ${share.comments ? 'checked' : ''}> Permitir comentarios, sugerencias y solicitudes de cambios</label>
         <label>Fecha de vencimiento (opcional)<input type="date" name="expires" value="${esc(share.expires)}"></label>
-        <p class="month-help">El cliente solo ve este mes de esta marca. Nunca puede borrar publicaciones ni cambiar la estructura.</p>
+        <p class="month-help">El cliente verá el cronograma y la tabla de este mes de la marca, incluidos los responsables y enlaces. No podrá borrar tareas.</p>
         <div class="share-settings-actions">
           <a class="btn" href="${esc(share.link)}" target="_blank" rel="noopener">${menuIcon('external')} Abrir página</a>
           <button class="btn danger" type="button" data-share="revoke">Revocar enlace</button>
@@ -7126,46 +7126,42 @@ async function shareMonth(brand,month) {
 }
 
 let clientScheduleRequest = 0
-function clientReferences(value) {
-  const lines = String(value || '').split(/\n+/).map(line => line.trim()).filter(Boolean)
-  if (!lines.length) return '—'
-  return `<ul class="client-refs">${lines.map(line => {
-    const url = safeHttpUrl(line)
-    return `<li>${url ? taskLink(url,'recurso') : esc(line)}</li>`
-  }).join('')}</ul>`
+let mountClientSchedule
+function clientNotes(task) {
+  return `${task.notes ? `<div class="client-text">${esc(task.notes)}</div>` : ''}
+    ${task.observations.length ? `<ul class="client-observations">${task.observations.map(entry => `<li><strong>${esc(entry.author)}</strong><span>${esc(entry.text)}</span></li>`).join('')}</ul>` : ''}
+    <details><summary>Añadir observación</summary><form class="client-observe" data-client-observe="${esc(task.id)}"><textarea name="text" rows="2" maxlength="1200" required placeholder="Escribe tu observación" aria-label="Tu observación sobre ${esc(task.title)}"></textarea><button class="btn primary" type="submit">Enviar</button></form></details>`
 }
 
 async function renderClientSchedule(key) {
   const request = ++clientScheduleRequest
   try {
     const query = key === undefined ? '' : '?' + new URLSearchParams({ brand:key })
-    const { brands,selected,tasks } = await accessRequest('/api/client-schedule' + query)
+    const [{ brands,selected,tasks,fields,stages },{ createSchedule }] = await Promise.all([
+      accessRequest('/api/client-schedule' + query),import('/client-schedule.js')
+    ])
     if (request !== clientScheduleRequest) return
-    tasks.sort((a,b) => (a.publishOn || a.due || '9999').localeCompare(b.publishOn || b.due || '9999'))
     app.innerHTML = `<main class="access-shell client-schedule">
       <header class="client-header">${idearioLogo}<button class="btn" type="button" data-action="logout">Cerrar sesión</button></header>
       <div class="intro"><div><h1>Cronograma de ${esc(selected.name)}</h1><p>${esc(workspaceSession.user.name)}</p></div>
       ${brands.length > 1 ? `<label>Marca<select data-client-brand>${options(brands.map(brand => [brand.key,brand.name]),selected.key)}</select></label>` : ''}
       </div>
-      ${tasks.length ? `<div class="table-wrap" role="region" aria-label="Cronograma" tabindex="0"><table role="table">
-        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Tarea</th><th scope="col" role="columnheader">Estado</th><th scope="col" role="columnheader">Entrega</th><th scope="col" role="columnheader">Publicación</th><th scope="col" role="columnheader">Formato</th><th scope="col" role="columnheader">Tipo de publicación</th><th scope="col" role="columnheader">Texto o copy</th><th scope="col" role="columnheader">Observaciones de la pieza</th><th scope="col" role="columnheader">Recursos referentes</th><th scope="col" role="columnheader">Comentarios</th></tr></thead>
-        <tbody role="rowgroup">${tasks.map(task => `<tr role="row">
-          <th scope="row" role="rowheader">${esc(task.title)}</th><td role="cell"><span class="client-field-label" aria-hidden="true">Estado</span>${esc(task.status)}</td><td role="cell"><span class="client-field-label" aria-hidden="true">Entrega</span>${esc(dateLabel(task.due))}</td><td role="cell"><span class="client-field-label" aria-hidden="true">Publicación</span>${esc(dateLabel(task.publishOn))}</td>
-          <td role="cell"><span class="client-field-label" aria-hidden="true">Formato</span>${esc(task.format || '—')}</td>
-          <td role="cell"><span class="client-field-label" aria-hidden="true">Tipo de publicación</span>${esc(task.postType || '—')}</td>
-          <td class="client-long" role="cell"><span class="client-field-label" aria-hidden="true">Texto o copy</span>${task.copy ? `<div class="client-text">${esc(task.copy)}</div>` : '—'}</td>
-          <td class="client-long client-notes-cell" role="cell"><span class="client-field-label" aria-hidden="true">Observaciones de la pieza</span>
-            ${task.notes ? `<div class="client-text">${esc(task.notes)}</div>` : ''}
-            ${(task.observations || []).length ? `<ul class="client-observations">${task.observations.map(entry => `<li><strong>${esc(entry.author)}</strong><span>${esc(entry.text)}</span></li>`).join('')}</ul>` : ''}
-            <form class="client-observe" data-client-observe="${esc(task.id)}"><textarea name="text" rows="2" maxlength="1200" required placeholder="Escribe tu observación" aria-label="Tu observación sobre ${esc(task.title)}"></textarea><button class="btn primary" type="submit">Enviar</button></form>
-          </td>
-          <td class="client-long" role="cell"><span class="client-field-label" aria-hidden="true">Recursos referentes</span>${clientReferences(task.references)}</td>
-          <td class="client-comments-cell" role="cell"><button class="btn" type="button" data-client-task="${esc(task.id)}" aria-label="Comentarios de ${esc(task.title)}">Comentarios</button></td>
-        </tr>`).join('')}</tbody></table></div>` : '<p class="empty">Aún no hay tareas en el cronograma.</p>'}
+      <div data-client-plan></div>
     </main>`
+    const plan = app.querySelector('[data-client-plan]')
+    mountClientSchedule ??= createSchedule()
+    mountClientSchedule(plan,{ brand:selected.name,tasks,fields,stages },{
+      link:taskLink,notes:clientNotes,
+      comments:task => `<button class="btn" type="button" data-client-task="${esc(task.id)}" aria-label="Comentarios de ${esc(task.title)}">Comentarios</button>`
+    })
     app.querySelector('[data-client-brand]')?.addEventListener('change',event => renderClientSchedule(event.target.value))
-    app.querySelectorAll('[data-client-task]').forEach(button => button.addEventListener('click',() => showTaskComments(nameBy(tasks,button.dataset.clientTask))))
-    app.querySelectorAll('[data-client-observe]').forEach(form => form.addEventListener('submit',async event => {
+    plan.addEventListener('click',event => {
+      const button = event.target.closest('[data-client-task]')
+      if (button) showTaskComments(nameBy(tasks,button.dataset.clientTask))
+    })
+    plan.addEventListener('submit',async event => {
+      const form = event.target.closest('[data-client-observe]')
+      if (!form) return
       event.preventDefault()
       const button = form.querySelector('button')
       const text = form.elements.text.value.trim()
@@ -7173,10 +7169,11 @@ async function renderClientSchedule(key) {
       button.disabled = true
       try {
         await accessRequest('/api/task-comments','POST',{ task:form.dataset.clientObserve,text,kind:'observation' })
+        form.reset()
         notify('Observación enviada al equipo.','success')
         await renderClientSchedule(selected.key)
       } catch(error) { notify(error.message,'error'); button.disabled = false }
-    }))
+    })
     animateEntrance(app.querySelector('.client-schedule'))
   } catch (error) {
     if (request !== clientScheduleRequest) return

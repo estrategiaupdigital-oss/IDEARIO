@@ -1,3 +1,4 @@
+import { activeTask,clientSchedule } from './client-schedule.mjs'
 import { createHash, randomBytes } from 'node:crypto'
 import { fileStore } from './store.mjs'
 import qrcode from 'qrcode-generator'
@@ -9,8 +10,6 @@ const accessCode = () => Array.from(randomBytes(16),byte => '23456789ABCDEFGHJKL
 const normalizeCode = value => typeof value === 'string' ? value.replace(/[\s-]/g,'').toUpperCase() : ''
 const hashCode = code => createHash('sha256').update(code).digest('hex')
 const inviteLifetime = 30 * 86_400_000
-const statusLabels = { todo:'Por hacer', doing:'En progreso', review:'En revisión', done:'Completada' }
-
 function originFrom(value) {
   try {
     const url = new URL(value)
@@ -343,13 +342,12 @@ export function createAccess(storage,env = process.env,googleFetch = fetch,hooks
         const selected = requestedBrand === null ? brands[0] : brands.find(brand => brand.key === requestedBrand)
         if (!selected) return json(res,403,{ error:'Tu cuenta no tiene acceso a esta marca.' })
         const projects = new Set(state.projects.filter(project => brandKey(project.brand) === selected.key).map(project => project.id))
-        const tasks = state.tasks.filter(task => projects.has(task.project)).map(task => ({
-          id:task.id,title:task.title,due:task.due,publishOn:task.publishOn,format:task.format,
-          postType:task.postType || '',copy:task.copy || '',notes:task.notes || '',references:task.references || '',
-          observations:access.comments.filter(comment => comment.task === task.id && comment.brand === selected.key && !comment.team && comment.kind === 'observation').map(({ text,author,at }) => ({ text,author,at })),
-          status:state.taskStatuses?.find(option => option.id === task.statusOption)?.name ?? (Object.hasOwn(statusLabels,task.status) ? state.taskStatusNames?.[task.status] || statusLabels[task.status] : 'Sin estado')
-        }))
-        return json(res,200,{ brands,selected,tasks })
+        const schedule = clientSchedule(state,state.tasks.filter(task => activeTask(task) && projects.has(task.project)))
+        for (const task of schedule.tasks) {
+          task.observations = access.comments.filter(comment => comment.task === task.id && comment.brand === selected.key && !comment.team && comment.kind === 'observation')
+            .map(({ text,author,at }) => ({ text,author,at }))
+        }
+        return json(res,200,{ brands,selected,...schedule })
       }
 
       if (!['GET','POST'].includes(req.method)) return json(res,405,{})
@@ -359,7 +357,7 @@ export function createAccess(storage,env = process.env,googleFetch = fetch,hooks
       const task = current.tasks.find(entry => entry.id === taskId)
       const brand = brandKey(current.projects.find(project => project.id === task?.project)?.brand)
       const team = isTeam(req)
-      if (!brand || (!team && !allowedBrands(user,current).some(entry => entry.key === brand))) {
+      if (!activeTask(task) || !brand || (!team && !allowedBrands(user,current).some(entry => entry.key === brand))) {
         return json(res,404,{ error:'No se encontró la tarea.' })
       }
       const comments = access.comments.filter(comment => comment.task === taskId && comment.brand === brand)

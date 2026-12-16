@@ -34,6 +34,8 @@ const files = {
   '/fonts/dm-sans.woff2': ['fonts/dm-sans.woff2', 'font/woff2'],
   '/fonts/manrope.woff2': ['fonts/manrope.woff2', 'font/woff2'],
   '/assistant-robot.webp': ['assistant-robot.webp', 'image/webp'],
+  '/client-schedule.js': ['client-schedule.js', 'text/javascript'],
+  '/client-schedule.css': ['client-schedule.css', 'text/css'],
   '/share.js': ['share.js', 'text/javascript'],
   '/share.css': ['share.css', 'text/css'],
   '/privacidad': ['privacidad.html', 'text/html; charset=utf-8']

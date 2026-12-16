@@ -1,3 +1,5 @@
+import { createSchedule } from './client-schedule.js'
+const mountSchedule = createSchedule()
 // Página pública del cronograma compartido (sin registro ni inicio de sesión).
 const token = location.pathname.split('/').pop()
 const api = '/api/shared/' + token
@@ -25,10 +27,8 @@ nameInput.value = store.get('ideario-share-name','')
 nameInput.addEventListener('input',() => store.set('ideario-share-name',nameInput.value.trim()))
 
 const monthFormat = new Intl.DateTimeFormat('es',{ month:'long',year:'numeric',timeZone:'UTC' })
-const dayFormat = new Intl.DateTimeFormat('es',{ day:'numeric',month:'short',timeZone:'UTC' })
 const stampFormat = new Intl.DateTimeFormat('es',{ dateStyle:'medium',timeStyle:'short' })
 const monthName = month => { const text = monthFormat.format(new Date(month + '-01T12:00:00Z')); return text[0].toUpperCase() + text.slice(1) }
-const shortDay = day => day ? dayFormat.format(new Date(day + 'T12:00:00Z')) : ''
 const kinds = { comment:'Comentario',suggestion:'Sugerencia',change:'Solicitud de cambio' }
 
 const toastIcons = {
@@ -68,25 +68,24 @@ const teamReplies = task => data.thread.filter(entry => entry.task === task && e
 const threadFor = task => data.thread.filter(entry => entry.task === task)
 
 const longFields = ['notes','copy']
-const isLong = text => String(text || '').length > 140 || String(text || '').split('\n').length > 3
 const editIcon = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>'
 const viewIcon = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>'
 
 // Celda de la tabla: los textos largos se ven en 3 líneas; leer y editar se hace en una ventana emergente.
-function cell(task,field,content,extra = '') {
+function cell(task,field,content) {
   const editable = data.permissions[field] === true
   const flash = changed.get(task.id)?.has(field) ? ' changed' : ''
   const long = longFields.includes(field)
-  const full = long && isLong(task[field])
+  const full = long && Boolean(task[field])
   const label = esc(data.fields[field]).toLowerCase()
-  return `<td class="share-cell${flash} ${extra}" data-field="${field}"><div class="share-cell-view">
+  return `<div class="share-cell${flash}" data-field="${field}"><div class="share-cell-view">
     <span class="share-text${long ? ' share-clamp' : ''}">${content || '<span class="share-empty">—</span>'}</span>
     <span class="share-cell-actions">
       ${full ? `<button class="share-edit-btn share-view-btn" type="button" data-view="${esc(task.id)}" data-field="${field}" aria-label="Ver ${label} completo">${viewIcon}Ver todo</button>` : ''}
       ${editable ? `<button class="share-edit-btn" type="button" data-edit="${esc(task.id)}" data-field="${field}" aria-label="Editar ${label}">${editIcon}Editar</button>` : ''}
     </span>
     ${flash ? '<span class="share-updated">Actualizado</span>' : ''}
-  </div></td>`
+  </div></div>`
 }
 
 // Ventana emergente para leer o editar un campo.
@@ -124,40 +123,25 @@ function render() {
   const month = monthName(data.month)
   const editableLabels = Object.entries(data.permissions).filter(([,on]) => on).map(([key]) => data.fields[key])
   const unread = data.tasks.reduce((sum,task) => sum + Math.max(0,teamReplies(task.id) - (seen[task.id] || 0)),0)
-  const stages = ['todo','doing','review','done'].map(stage => [stage,data.tasks.filter(task => task.stage === stage).length])
-  const stageNames = { todo:'Por hacer',doing:'En progreso',review:'En revisión',done:'Completadas' }
   document.title = `${data.brand} · ${month} · Cronograma`
   root.innerHTML = `<section class="share-hero">
       ${data.photo ? `<img class="share-photo" src="${esc(data.photo)}" alt="">` : `<span class="share-photo share-initial">${esc(data.brand.slice(0,1).toUpperCase())}</span>`}
       <div><p class="share-kicker">Cronograma mensual</p><h1>${esc(data.brand)}</h1><p class="share-month">${esc(month)} · ${data.tasks.length} ${data.tasks.length === 1 ? 'publicación' : 'publicaciones'}</p></div>
       <span class="share-live" title="Los cambios se sincronizan automáticamente"><i></i>Sincronizado</span>
     </section>
-    <div class="share-summary">
-      ${stages.map(([stage,count]) => `<span class="share-chip stage-${stage}">${stageNames[stage]} <b>${count}</b></span>`).join('')}
-      ${unread ? `<span class="share-chip share-new">${unread} ${unread === 1 ? 'respuesta nueva' : 'respuestas nuevas'} del equipo</span>` : ''}
-    </div>
+    ${unread ? `<div class="share-summary"><span class="share-chip share-new">${unread} ${unread === 1 ? 'respuesta nueva' : 'respuestas nuevas'} del equipo</span></div>` : ''}
     <p class="share-help">${editableLabels.length ? `Puedes editar: <strong>${esc(editableLabels.join(', '))}</strong>.` : 'Este cronograma es de solo lectura.'}
       ${data.comments ? 'Usa <strong>Comentarios</strong> para dejar sugerencias o solicitudes de cambios.' : ''}</p>
-    ${data.tasks.length ? `<div class="share-table-wrap" tabindex="0" role="region" aria-label="Cronograma de ${esc(data.brand)}">
-      <table class="share-table">
-        <thead><tr><th>Cliente</th><th>Mes</th><th>Tipo de publicación</th><th>Formato</th><th>Estado</th><th>Tema</th><th>Observaciones de la pieza</th><th>Copy</th><th>Comentarios</th></tr></thead>
-        <tbody>${data.tasks.map(task => {
-          const count = threadFor(task.id).length
-          const fresh = Math.max(0,teamReplies(task.id) - (seen[task.id] || 0))
-          return `<tr>
-            <td class="share-meta">${esc(data.brand)}</td>
-            <td class="share-meta">${esc(month)}</td>
-            ${cell(task,'postType',esc(task.postType))}
-            <td><span class="share-pill">${esc(task.format || 'Sin formato')}</span></td>
-            <td><span class="share-pill stage-${esc(task.stage)}">${esc(task.status)}</span>${changed.get(task.id)?.has('status') ? '<span class="share-updated">Actualizado</span>' : ''}</td>
-            ${cell(task,'title',`<strong>${esc(task.title)}</strong>${task.publishOn ? `<small class="share-date">Publicación: ${esc(shortDay(task.publishOn))}</small>` : ''}`,'share-topic')}
-            ${cell(task,'notes',esc(task.notes),'share-long')}
-            ${cell(task,'copy',esc(task.copy),'share-long')}
-            <td><button class="share-btn share-comments-btn" type="button" data-comments="${esc(task.id)}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg> ${count ? count : ''} ${data.comments ? 'Comentarios' : 'Ver comentarios'}${fresh ? `<span class="share-badge">${fresh} nueva${fresh > 1 ? 's' : ''}</span>` : ''}</button></td>
-          </tr>`
-        }).join('')}</tbody>
-      </table></div>` : '<p class="share-empty-month">Aún no hay publicaciones en este mes.</p>'}
+    <div data-client-plan></div>
     <footer class="share-foot">Los cambios se guardan y sincronizan automáticamente con el equipo de diseño.</footer>`
+  mountSchedule(root.querySelector('[data-client-plan]'),data,{
+    field:cell,
+    comments(task) {
+      const count = threadFor(task.id).length
+      const fresh = Math.max(0,teamReplies(task.id) - (seen[task.id] || 0))
+      return `<button class="share-btn share-comments-btn" type="button" data-comments="${esc(task.id)}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg> ${count ? count : ''} ${data.comments ? 'Comentarios' : 'Ver comentarios'}${fresh ? `<span class="share-badge">${fresh} nueva${fresh > 1 ? 's' : ''}</span>` : ''}</button>`
+    }
+  })
   if (openTask) renderComments()
 }
 
@@ -200,8 +184,10 @@ function diff(previous,next) {
 async function load(fromTeam = false) {
   try {
     const next = await request()
+    if (data && JSON.stringify(data) === JSON.stringify(next)) return
     const updates = diff(data,next)
     data = next
+    if (editing && !next.tasks.some(task => task.id === editing.task)) finishEdit()
     if (fromTeam && updates.size && Date.now() > ownChangeUntil) {
       changed = updates
       toast('El equipo actualizó el cronograma.','info')
@@ -213,6 +199,7 @@ async function load(fromTeam = false) {
       root.innerHTML = `<section class="share-closed"><h1>Enlace no disponible</h1><p>${esc(error.message)}</p></section>`
       data = null
       if (dialog.open) dialog.close()
+      if (editor.open) finishEdit()
     }
   }
 }

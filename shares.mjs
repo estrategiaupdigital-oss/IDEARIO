@@ -1,18 +1,17 @@
 // Cronogramas compartidos: un enlace seguro por cliente (marca) y por mes, sin registro ni inicio de sesión.
 // El cliente trabaja sobre las mismas tareas del espacio (no hay copias) y solo en los campos autorizados.
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto'
+import { activeTask,clientSchedule,monthOf } from './client-schedule.mjs'
 import { clientRecipientIds,mentionAudience } from './team.mjs'
 
 const brandKey = value => typeof value === 'string' ? value.trim().replace(/\s+/g,' ').normalize('NFC').toLocaleLowerCase('es') : ''
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/
-const monthOf = task => task.planningMonth || (task.publishOn || task.due || '').slice(0,7)
-const statusLabels = { todo:'Por hacer', doing:'En progreso', review:'En revisión', done:'Completada' }
 // Campos que el cliente puede llegar a editar (la administración decide cuáles en cada enlace).
 export const shareFields = {
   title:{ label:'Tema',max:150 },
   notes:{ label:'Observaciones de la pieza',max:2000 },
   copy:{ label:'Copy',max:4000 },
-  postType:{ label:'Tipo de publicación',max:60 }
+  postType:{ label:'Caption',max:60 }
 }
 const defaultPermissions = { title:true,notes:true,copy:false,postType:false }
 const commentKinds = { comment:'Comentario',suggestion:'Sugerencia',change:'Solicitud de cambio' }
@@ -33,9 +32,8 @@ export function createShares({ store,origin,getState,updateWorkspace,comments,is
   const brandName = (state,key) => state.projects.find(project => brandKey(project.brand) === key)?.brand.trim()
   const shareTasks = (state,share) => {
     const projects = new Set(state.projects.filter(project => brandKey(project.brand) === share.brand).map(project => project.id))
-    return state.tasks.filter(task => projects.has(task.project) && monthOf(task) === share.month)
+    return state.tasks.filter(task => activeTask(task) && projects.has(task.project) && monthOf(task) === share.month)
   }
-  const statusName = (state,task) => state.taskStatuses?.find(option => option.id === task.statusOption)?.name ?? state.taskStatusNames?.[task.status] ?? statusLabels[task.status] ?? 'Sin estado'
   // Busca el enlace comparando el token en tiempo constante; un enlace desactivado, revocado o vencido no da acceso.
   function shareFor(token) {
     if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) return
@@ -95,11 +93,7 @@ export function createShares({ store,origin,getState,updateWorkspace,comments,is
     return {
       brand:brandName(state,share.brand),month:share.month,photo,
       permissions:share.permissions,comments:share.comments,revision:state.revision,commentsVersion:data.commentsVersion || 0,
-      fields:Object.fromEntries(Object.entries(shareFields).map(([key,{ label }]) => [key,label])),
-      tasks:tasks.sort((a,b) => (a.publishOn || a.due || '9999').localeCompare(b.publishOn || b.due || '9999')).map(task => ({
-        id:task.id,title:task.title || '',postType:task.postType || '',format:task.format || '',status:statusName(state,task),
-        stage:task.status,notes:task.notes || '',copy:task.copy || '',publishOn:task.publishOn || '',due:task.due || ''
-      })),
+      ...clientSchedule(state,tasks),
       thread:comments.list(entry => ids.has(entry.task) && entry.brand === share.brand).map(entry => ({
         task:entry.task,text:entry.text,author:entry.author,team:entry.team,kind:entry.kind || 'comment',at:entry.at
       }))
@@ -137,7 +131,7 @@ export function createShares({ store,origin,getState,updateWorkspace,comments,is
             const current = draft.tasks.find(entry => entry.id === task.id)
             // Se valida otra vez sobre los datos más recientes: la tarea debe seguir en la misma marca y mes.
             const projects = new Set(draft.projects.filter(project => brandKey(project.brand) === share.brand).map(project => project.id))
-            if (!current || !projects.has(current.project) || monthOf(current) !== share.month) throw Error('moved')
+            if (!activeTask(current) || !projects.has(current.project) || monthOf(current) !== share.month) throw Error('moved')
             current[field] = value
           },{ name:`${author} (${brand})`,client:true })
         } catch {
