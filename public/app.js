@@ -855,7 +855,7 @@ const build = '__IDEARIO_BUILD__'
 let appVersion = /^[a-f0-9]{12}$/.test(build) ? build : ''
 let versionNoticeShown = false
 const versionKey = 'ideario-version'
-const releaseNotes = 'Vuelve la vista Tabla en Marcas, con las columnas en el orden de la tarea y los enlaces al final.'
+const releaseNotes = 'Ahora puedes copiar Descripción, Caption y Texto o copy con un solo toque.'
 
 async function applyUpdate() {
   if (saving || hasInlineDraft() || outlineBusy() || modal.open) {
@@ -3649,6 +3649,51 @@ customElements.define('team-notes',class extends HTMLElement {
   }
 })
 
+function taskCopyField(key,value = '',view = 'editor') {
+  const label = esc(taskFieldLabel(key))
+  const id = `task-${view}-${key}`
+  const caption = key === 'postType'
+  const outline = view === 'outline'
+  const rows = caption ? 2 : outline ? Math.min(10,Math.max(3,String(value).split('\n').length + 1)) : 4
+  return `<div class="task-copy-field${outline ? ' task-outline-field' : ''}">
+    <label for="${id}">${label}</label>
+    <button type="button" data-copy-field="${key}" aria-label="Copiar ${label}" ${value?.trim() ? '' : 'disabled'}>
+      ${menuIcon('duplicate')}<span aria-live="polite">Copiar</span>
+    </button>
+    ${caption && !outline ? `<input id="${id}" name="${key}" value="${esc(value)}" maxlength="60">` :
+      `<textarea id="${id}" name="${key}" rows="${rows}" ${caption ? 'maxlength="60" autocomplete="off"' : ''}>${esc(value)}</textarea>`}
+  </div>`
+}
+
+async function copyTaskField(button) {
+  const field = button.form.elements.namedItem(button.dataset.copyField)
+  const text = field.value
+  if (!text.trim()) return
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch {
+    field.focus()
+    field.select()
+    try {
+      if (!document.execCommand('copy')) throw new Error()
+    } catch {
+      notify('Seleccioné el texto. Usa la opción Copiar de tu dispositivo.','info')
+      return
+    }
+  }
+  const label = button.querySelector('span[aria-live]')
+  label.textContent = 'Copiado'
+  clearTimeout(button.copyTimer)
+  button.copyTimer = setTimeout(() => { label.textContent = 'Copiar' },1600)
+}
+
+document.addEventListener('input',event => {
+  const button = event.target.closest('.task-copy-field')?.querySelector('[data-copy-field]')
+  if (!button) return
+  button.disabled = !event.target.value.trim()
+  button.querySelector('span[aria-live]').textContent = 'Copiar'
+})
+
 function renderOutlinePanel(task) {
   const draft = outlineDrafts.get(task.id)
   const value = key => draft ? (draft[key] ?? '') : (task[key] ?? '')
@@ -3659,23 +3704,20 @@ function renderOutlinePanel(task) {
     shown.status = option?.stage || task.status
     shown.statusOption = option && option.id !== option.stage ? option.id : ''
   }
-  const text = (key,fallback) => `<div class="field-stack">
-    <label class="task-outline-field">${esc(taskFieldLabel(key,fallback))}
-      <textarea name="${key}" rows="${Math.min(10,Math.max(3,String(value(key)).split('\n').length + 1))}">${esc(value(key))}</textarea>
-    </label>${linkPreview(key,value(key))}
-  </div>`
   return `<form class="task-outline-panel" id="outline-${esc(task.id)}" data-outline-form="${esc(task.id)}" ${draft ? 'data-dirty="1"' : ''} novalidate>
     <label class="task-outline-title">${esc(taskFieldLabel('title'))}
       <textarea name="title" rows="2" maxlength="150" required autocomplete="off">${esc(value('title'))}</textarea></label>
     <div class="task-outline-cols">
       <section class="task-outline-texts" aria-label="Contenido">
         <h3>${menuIcon('page')}Contenido</h3>
-        ${text('description','Descripción')}
-        <label class="task-outline-field">${esc(taskFieldLabel('postType'))}
-          <textarea name="postType" rows="2" maxlength="60" autocomplete="off">${esc(value('postType'))}</textarea>
-        </label>
-        ${text('copy')}
-        ${text('notes')}
+        ${['description','postType','copy'].map(key => `<div class="field-stack">
+          ${taskCopyField(key,value(key),'outline')}${key === 'postType' ? '' : linkPreview(key,value(key))}
+        </div>`).join('')}
+        <div class="field-stack">
+          <label class="task-outline-field">${esc(taskFieldLabel('notes'))}
+            <textarea name="notes" rows="${Math.min(10,Math.max(3,String(value('notes')).split('\n').length + 1))}">${esc(value('notes'))}</textarea>
+          </label>${linkPreview('notes',value('notes'))}
+        </div>
       </section>
       <section class="task-outline-meta" aria-label="Estado, fechas y responsables">
         <h3>${menuIcon('check')}Estado y fechas</h3>
@@ -4004,7 +4046,8 @@ function inlineControl(task, key) {
     case 'editLink':
     case 'resourceLink': return taskLinkField(task,key)
     case 'description':
-    case 'copy':
+    case 'postType':
+    case 'copy': return taskCopyField(key,task[key],'cell')
     case 'notes':
     case 'references': return area(label,key,task[key])
     case 'due':
@@ -4267,7 +4310,7 @@ function openInlineEdit(button) {
     }
     notify('Tarea actualizada.')
   }
-  const focusTarget = form.querySelector('[aria-pressed="true"],input:checked') || form.querySelector('input:not([type=hidden]),select,textarea,button')
+  const focusTarget = form.querySelector('[aria-pressed="true"],input:checked') || form.querySelector('input:not([type=hidden]),select,textarea,button:not([data-copy-field])')
   if (!floating && cell.closest('.brand-table')) form.scrollIntoView({ block:'nearest',inline:'nearest',behavior:'instant' })
   focusTarget.focus({ preventScroll:true })
   // En la ventana de texto el cursor queda al final, listo para seguir escribiendo.
@@ -5153,9 +5196,9 @@ function editTask(task, initialStatus, presetDue, taskBrand = currentBrand()) {
       </fieldset>
     </div>
     <div id="task-resources" role="tabpanel" aria-labelledby="task-resources-tab" hidden>
-      ${area(taskFieldLabel('description','Descripción'),'description',task?.description)}
-      ${field(taskFieldLabel('postType'),'postType',task?.postType,'maxlength="60"')}
-      <div class="field-stack">${area(taskFieldLabel('copy'),'copy',task?.copy)}${linkPreview('copy',task?.copy)}</div>
+      ${taskCopyField('description',task?.description)}
+      ${taskCopyField('postType',task?.postType)}
+      <div class="field-stack">${taskCopyField('copy',task?.copy)}${linkPreview('copy',task?.copy)}</div>
       <div class="field-stack">${area(taskFieldLabel('notes'),'notes',task?.notes)}${linkPreview('notes',task?.notes)}</div>
       ${taskResourceFields(task)}
     </div>
@@ -6014,6 +6057,8 @@ document.addEventListener('toggle', event => {
 },true)
 
 document.addEventListener('click', event => {
+  const copy = event.target.closest('[data-copy-field]')
+  if (copy) return copyTaskField(copy)
   const picked = event.target.closest(':is(.account-menu,.tab-menu) [data-action]')
   if (picked) picked.closest('[popover]')?.hidePopover?.()
   const toolsToggle = event.target.closest('.brand-tools-toggle')

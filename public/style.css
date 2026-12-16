@@ -4518,7 +4518,7 @@ dialog.color-sheet::backdrop{background:#0008}
 .task-editor-tabs [aria-selected=true] .menu-icon{color:var(--accent-ink)}
 .task-editor-body [role=tabpanel]:not([hidden]){display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 #task-resources:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-#task-resources>label:has([name=description],[name=postType]){grid-column:1/-1}
+#task-resources>.task-copy-field{grid-column:1/-1}
 @media(min-width:601px){
   .task-editor-body [role=tabpanel]{min-height:445px;align-content:start}
   #task-resources:not([hidden]){gap:10px 12px}
@@ -5143,6 +5143,19 @@ dialog.color-sheet::backdrop{background:#0008}
 .task-outline-title{display:grid;gap:6px;font-size:12px;font-weight:700;color:var(--muted)}
 :root:not(#a):not(#b) .task-outline-title textarea{width:100%;min-height:44px;font-size:16px;font-weight:700;resize:vertical;field-sizing:content;line-height:1.45}
 .task-outline-cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px}
+.task-copy-field{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;min-width:0}
+.task-copy-field>label{overflow-wrap:anywhere}
+.task-copy-field>:is(input,textarea){grid-column:1/-1;min-width:0;width:100%}
+.task-copy-field [data-copy-field]{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:84px;min-height:29px;
+  padding:4px 9px;border:0;border-radius:8px;background:var(--accent-soft);color:var(--accent-ink);
+  font-size:12px;font-weight:650;line-height:1.25
+}
+.task-copy-field [data-copy-field] .menu-icon{width:14px;height:14px;color:inherit}
+.task-copy-field [data-copy-field] .menu-icon::before{display:none}
+.task-copy-field [data-copy-field]:disabled{opacity:.5;cursor:default}
+.task-copy-field [data-copy-field]:enabled:is(:hover,:focus-visible){background:var(--accent);color:var(--on-accent)}
+@media(pointer:coarse){.task-copy-field [data-copy-field]{min-height:36px}}
 .task-outline-texts,.task-outline-meta{display:grid;align-content:start;gap:12px;min-width:0}
 .task-outline-meta{padding-left:24px;border-left:1px solid var(--line)}
 .task-outline-cols h3,.task-resource-group h3{display:flex;align-items:center;gap:7px;margin:0;color:var(--muted);font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
