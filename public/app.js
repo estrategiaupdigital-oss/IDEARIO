@@ -3506,10 +3506,10 @@ customElements.define('team-notes',class extends HTMLElement {
   connectedCallback() {
     this.task = this.dataset.task
     this.innerHTML = `<div class="notes-head">
-        <strong>${menuIcon('chat')}Observaciones del equipo</strong>
+        <strong>${menuIcon('chat')}Observación de tarea</strong>
         <span>${menuIcon('lock')}Solo equipo</span>
       </div>
-      <div class="notes-thread" role="log" aria-label="Observaciones del equipo" aria-live="polite"></div>
+      <div class="notes-thread" role="log" aria-label="Observación de tarea" aria-live="polite"></div>
       <div class="notes-composer">
         <div class="notes-reply" hidden><span></span><button type="button" data-note="cancel" aria-label="Cancelar respuesta">${menuIcon('close')}</button></div>
         <div class="notes-entry">
@@ -3556,7 +3556,7 @@ customElements.define('team-notes',class extends HTMLElement {
         this.load({ action:'comment',text:this.draft.text,replyTo:this.draft.replyTo })
       } else if (action === 'react') {
         this.load({ action,id,emoji:button.getAttribute('aria-pressed') === 'true' ? '' : button.dataset.emoji })
-      } else if (action === 'delete' && confirm('¿Eliminar tu observación del equipo?')) {
+      } else if (action === 'delete' && confirm('¿Eliminar tu observación de esta tarea?')) {
         this.load({ action,id })
       }
     }
@@ -3691,7 +3691,7 @@ function renderOutlinePanel(task) {
             ${state.people.map(person => `<label class="assignee-pick"><input type="checkbox" name="people" value="${esc(person.id)}" ${people.includes(person.id) ? 'checked' : ''}>${avatar(person,true)}<span>${esc(person.name)}</span></label>`).join('') || '<small>Añade integrantes en Equipo.</small>'}
           </div>
         </fieldset>
-        <team-notes data-task="${esc(task.id)}" role="region" aria-label="Observaciones del equipo"></team-notes>
+        <team-notes data-task="${esc(task.id)}" role="region" aria-label="Observación de tarea"></team-notes>
       </section>
     </div>
     ${taskResourceFields(shown)}
