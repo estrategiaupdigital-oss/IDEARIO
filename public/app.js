@@ -4291,6 +4291,18 @@ function taskChoices(key, task, initialStatus, inline = false, projects = entiti
   const chosen = nameBy(choices,selected) || choices[0]
   const pickerId = inline ? '' : 'task-picker-' + id()
   const label = esc(taskFieldLabel(key))
+  if (!inline && key === 'priority') {
+    return `<div class="task-choices task-priority" role="radiogroup" aria-label="${label}">
+      <span class="task-choice-label">${label}</span>
+      <div class="priority-options">
+        ${choices.map(option => `<label title="${esc(option.name)}" style="${taskPillStyle(key,option)}">
+          <input type="radio" name="priority" value="${esc(option.id)}" aria-label="${esc(option.name)}" ${option === chosen ? 'checked' : ''}>
+          <span aria-hidden="true"></span>
+        </label>`).join('')}
+        <span class="priority-value">${esc(chosen.name)}</span>
+      </div>
+    </div>`
+  }
   const noun = isStatus ? 'estado' : 'formato'
   return `<div class="task-choices">
     <span class="task-choice-label">${label}</span>
@@ -4607,42 +4619,53 @@ function editTask(task, initialStatus, presetDue, taskBrand = currentBrand()) {
     : route === 'timeline' && monthPattern.test(timelineMonth) ? timelineMonth
     : localDay().slice(0,7)
   const form = editForm(task ? 'Editar tarea' : 'Nueva tarea',`<div class="task-editor-body">
-    ${field(taskFieldLabel('title'),'title',task?.title,'required maxlength="150" placeholder="¿Qué hay que hacer?"')}
-    <fieldset class="task-editor-section"><legend>${menuIcon('projects')}Organización</legend>
-      <div class="task-editor-grid">
-        ${taskChoices('project',{ project:selectedProject },undefined,false,projectChoices)}
-        ${taskChoices('priority',task)}
-        ${taskChoices('status',task,initialStatus)}
-        ${taskChoices('format',task)}
-      </div>
-    </fieldset>
-    <fieldset class="task-editor-section"><legend>${menuIcon('calendar')}Fechas</legend>
-      <div class="task-editor-grid task-editor-dates">
-        ${dateField(taskFieldLabel('due'),'due',task?.due || presetDue)}
-        ${dateField(taskFieldLabel('publishOn'),'publishOn',task?.publishOn)}
-        ${field(taskFieldLabel('planningMonth','Mes del tablero'),'planningMonth',planningMonth,'type="month" pattern="[0-9]{4}-(0[1-9]|1[0-2])"')}
-      </div>
-    </fieldset>
-    <fieldset class="task-editor-section"><legend>${menuIcon('people')}${esc(taskFieldLabel('people'))}</legend>
-      <div class="task-assignees">
-        ${state.people.map(person => `<label class="assignee-pick"><input type="checkbox" name="people" value="${esc(person.id)}" ${selectedPeople.includes(person.id) ? 'checked' : ''}>${avatar(person,true)}<span>${esc(person.name)}</span></label>`).join('') || '<small>Añade integrantes en Equipo.</small>'}
-      </div>
-    </fieldset>
-    <details class="task-editor-details" ${task?.description || task?.copy || task?.references || task?.postType || task?.editLink || task?.resourceLink ? 'open' : ''}>
-      <summary>${menuIcon('page')}Descripción y recursos${menuIcon('chevron')}</summary>
-      <div class="task-editor-detail-fields">
-        ${area(taskFieldLabel('description','Descripción'),'description',task?.description)}
-        ${field(taskFieldLabel('postType'),'postType',task?.postType,'maxlength="60"')}
-        ${taskLinkFields.map(key => taskLinkField(task,key)).join('')}
-        ${area(taskFieldLabel('copy'),'copy',task?.copy)}
-        ${area(taskFieldLabel('notes'),'notes',task?.notes)}
-        ${area(taskFieldLabel('references'),'references',task?.references,'placeholder="Un enlace o recurso por línea"')}
-      </div>
-    </details>
+    <label class="task-name">${esc(taskFieldLabel('title'))}
+      <input name="title" value="${esc(task?.title)}" required maxlength="150" placeholder="¿Qué hay que hacer?">
+      <span aria-hidden="true" class="task-name-count"></span>
+    </label>
+    <div class="task-editor-tabs" role="tablist" aria-label="Información de la tarea">
+      <button type="button" role="tab" id="task-main-tab" aria-controls="task-main" aria-selected="true">${menuIcon('check')}Detalles</button>
+      <button type="button" role="tab" id="task-resources-tab" aria-controls="task-resources" aria-selected="false" tabindex="-1">${menuIcon('clip')}Descripción y recursos</button>
+    </div>
+    <div id="task-main" role="tabpanel" aria-labelledby="task-main-tab">
+      <fieldset class="task-editor-section"><legend>${menuIcon('projects')}Organización</legend>
+        <div class="task-editor-grid">
+          ${taskChoices('project',{ project:selectedProject },undefined,false,projectChoices)}
+          ${taskChoices('priority',task)}
+          ${taskChoices('status',task,initialStatus)}
+          ${taskChoices('format',task)}
+        </div>
+      </fieldset>
+      <fieldset class="task-editor-section"><legend>${menuIcon('calendar')}Fechas</legend>
+        <div class="task-editor-grid task-editor-dates">
+          ${dateField(taskFieldLabel('due'),'due',task?.due || presetDue)}
+          ${dateField(taskFieldLabel('publishOn'),'publishOn',task?.publishOn)}
+          ${field(taskFieldLabel('planningMonth','Mes del tablero'),'planningMonth',planningMonth,'type="month" pattern="[0-9]{4}-(0[1-9]|1[0-2])"')}
+        </div>
+      </fieldset>
+      <fieldset class="task-editor-section"><legend>${menuIcon('people')}${esc(taskFieldLabel('people'))}</legend>
+        <div class="task-assignees">
+          ${state.people.map(person => `<label class="assignee-pick"><input type="checkbox" name="people" value="${esc(person.id)}" ${selectedPeople.includes(person.id) ? 'checked' : ''}>${avatar(person,true)}<span>${esc(person.name)}</span></label>`).join('') || '<small>Añade integrantes en Equipo.</small>'}
+        </div>
+      </fieldset>
+    </div>
+    <div id="task-resources" role="tabpanel" aria-labelledby="task-resources-tab" hidden>
+      ${area(taskFieldLabel('description','Descripción'),'description',task?.description)}
+      ${field(taskFieldLabel('postType'),'postType',task?.postType,'maxlength="60"')}
+      ${taskLinkFields.map(key => taskLinkField(task,key)).join('')}
+      ${area(taskFieldLabel('copy'),'copy',task?.copy)}
+      ${area(taskFieldLabel('notes'),'notes',task?.notes)}
+      ${area(taskFieldLabel('references'),'references',task?.references,'placeholder="Un enlace o recurso por línea"')}
+    </div>
   </div>`,
     (values,form) => {
       const fields = new FormData(form)
-      if (!taskLinkFields.every(key => validTaskLink(values[key]))) return false
+      const invalidLink = taskLinkFields.find(key => !validTaskLink(values[key]))
+      if (invalidLink) {
+        showPanel('task-resources')
+        form.elements.namedItem(invalidLink).focus()
+        return false
+      }
       const people = fields.getAll('people')
       const { status, statusNew, statusStage, format, formatNew, ...taskValues } = values
       return change(data => {
@@ -4654,6 +4677,42 @@ function editTask(task, initialStatus, presetDue, taskBrand = currentBrand()) {
       })
     },
     task && (() => removeTask(task)))
+  const title = form.elements.namedItem('title')
+  const count = form.querySelector('.task-name-count')
+  const updateCount = () => { count.textContent = `${title.value.length}/${title.maxLength}` }
+  title.oninput = updateCount
+  updateCount()
+  const priority = form.querySelector('.task-priority')
+  priority.onchange = event => {
+    priority.querySelector('.priority-value').textContent = priorityName(event.target.value)
+  }
+  const tabs = [...form.querySelectorAll('[role=tab]')]
+  function showPanel(id) {
+    for (const tab of tabs) {
+      const panel = form.querySelector('#' + tab.getAttribute('aria-controls'))
+      const active = panel.id === id
+      tab.tabIndex = active ? 0 : -1
+      tab.setAttribute('aria-selected',String(active))
+      panel.hidden = !active
+    }
+    form.querySelector('.workspace-form-body').scrollTop = 0
+  }
+  for (const tab of tabs) {
+    tab.onclick = () => showPanel(tab.getAttribute('aria-controls'))
+    tab.onkeydown = event => {
+      const index = tabs.indexOf(tab)
+      const next = { ArrowLeft:(index + tabs.length - 1) % tabs.length, ArrowRight:(index + 1) % tabs.length,
+        Home:0, End:tabs.length - 1 }[event.key]
+      if (next === undefined) return
+      event.preventDefault()
+      tabs[next].click()
+      tabs[next].focus()
+    }
+  }
+  form.addEventListener('invalid',event => {
+    const panel = event.target.closest('[role=tabpanel]')
+    if (panel?.hidden && event.target === form.querySelector('input:invalid, textarea:invalid, select:invalid')) showPanel(panel.id)
+  },true)
   if (task) form.dataset.removeConfirm = `¿Eliminar la tarea «${task.title}» para todo el equipo? Esta acción no se puede deshacer.`
 }
 
@@ -5095,7 +5154,7 @@ const actions = {
     const task = nameBy(state.tasks,key)
     if (!task) return
     editTask(task)
-    modal.querySelector('.task-editor-details').open = true
+    modal.querySelector('#task-resources-tab').click()
     const field = modal.querySelector('[name="references"]')
     field.focus({ preventScroll:true })
     field.scrollIntoView({ block:'center' })
