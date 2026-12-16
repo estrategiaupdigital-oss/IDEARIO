@@ -5122,7 +5122,7 @@ dialog.color-sheet::backdrop{background:#0008}
 .task-outline-item{border:1px solid transparent;border-radius:16px;background:color-mix(in srgb,var(--accent) 9%,var(--surface));transition:border-color .18s ease,box-shadow .18s ease}
 .task-outline-item:hover{border-color:color-mix(in srgb,var(--accent) 22%,transparent)}
 .task-outline-item.is-open{border-color:color-mix(in srgb,var(--accent) 45%,transparent);box-shadow:0 12px 30px -18px #0008}
-.task-outline-row{display:grid;grid-template-columns:30px minmax(170px,1.5fr) minmax(112px,.8fr) minmax(96px,.7fr) 86px minmax(130px,1fr) minmax(88px,.6fr) auto;align-items:center;gap:16px;min-height:64px;padding:10px 12px 10px 14px}
+.task-outline-row{display:grid;grid-template-columns:30px minmax(170px,1.5fr) minmax(112px,.8fr) minmax(96px,.7fr) 138px minmax(130px,1fr) minmax(88px,.6fr) auto;align-items:center;gap:16px;min-height:64px;padding:10px 12px 10px 14px}
 .task-outline-num{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--muted);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
 :root:not(#a):not(#b) .task-outline-name{display:block;min-width:0;padding:2px 0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .task-outline-name strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14.5px;font-weight:750;line-height:1.3;overflow-wrap:anywhere}
@@ -5173,7 +5173,7 @@ dialog.color-sheet::backdrop{background:#0008}
 
 @media(max-width:1180px){
   .task-outline-row{grid-template-columns:30px minmax(0,1fr) auto auto auto;grid-template-areas:"num name date review actions" "num tags tags people people";row-gap:8px}
-  .task-outline-num{grid-area:num;align-self:start}.task-outline-name{grid-area:name}.task-outline-date{grid-area:date}
+  .task-outline-num{grid-area:num;align-self:start}.task-outline-name{grid-area:name}.task-outline-when{grid-area:date}
   .task-outline-review{grid-area:review}.task-outline-actions{grid-area:actions}.task-outline-people{grid-area:people;justify-self:end}
   .task-outline-tags{grid-area:tags;display:flex;flex-wrap:wrap;gap:6px;min-width:0}
 }
@@ -5182,7 +5182,7 @@ dialog.color-sheet::backdrop{background:#0008}
   .task-outline-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name actions" "tags tags" "date review" "people people";gap:8px 10px;padding:12px}
   .task-outline-num{display:none}
   .task-outline-review{justify-content:flex-end}
-  .task-outline-date{justify-content:flex-start}
+  .task-outline-when{justify-self:start}
   .task-outline-people{justify-self:start}
   .task-outline-panel{margin:0 8px 10px;padding:14px 6px 12px}
   .task-outline-cols{grid-template-columns:minmax(0,1fr);gap:18px}
@@ -5214,3 +5214,8 @@ dialog.color-sheet::backdrop{background:#0008}
 /* Campo + logos de sus links: una sola celda de la cuadrícula */
 .field-stack{display:grid;align-content:start;min-width:0}
 #task-resources>.field-stack:has([name=references]){grid-column:1/-1}
+/* Lista de Marcas: fecha de entrega y de publicación, una debajo de la otra */
+.task-outline-when{display:grid;grid-template-columns:auto auto;align-content:center;justify-content:center;gap:3px 8px;min-width:0}
+.task-outline-when .task-outline-date{display:contents}
+.task-outline-when .task-outline-date small{justify-self:end;align-self:center;color:var(--muted);font-size:11px;font-weight:650;letter-spacing:.01em}
+.task-outline-when .task-outline-date.is-empty{color:var(--muted);font-weight:550}

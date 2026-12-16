@@ -3453,7 +3453,10 @@ function renderTaskOutline(tasks,label) {
         <button type="button" class="task-outline-name" data-outline-toggle="${esc(task.id)}" aria-expanded="${open}" aria-controls="outline-${esc(task.id)}"
           title="${esc([task.title,project?.name].filter(Boolean).join(' · '))}"><strong>${esc(task.title || 'Sin nombre')}</strong></button>
         <span class="task-outline-tags"><span class="task-outline-status">${taskStatus(task)}</span><span class="task-outline-format">${taskFormat(task)}</span></span>
-        <span class="task-outline-date${late ? ' is-late' : ''}" title="${esc(taskFieldLabel('due'))}">${menuIcon('calendar')}${task.due ? dateLabel(task.due) : 'Sin fecha'}</span>
+        <span class="task-outline-when">
+          <span class="task-outline-date${late ? ' is-late' : ''}${task.due ? '' : ' is-empty'}" title="${esc(taskFieldLabel('due'))}"><small>${esc(shortTaskLabels.due)}</small>${task.due ? dateLabel(task.due) : 'Sin fecha'}</span>
+          <span class="task-outline-date${task.publishOn ? '' : ' is-empty'}" title="${esc(taskFieldLabel('publishOn'))}"><small>${esc(shortTaskLabels.publishOn)}</small>${task.publishOn ? dateLabel(task.publishOn) : 'Sin fecha'}</span>
+        </span>
         <span class="task-outline-people">${people.length ? taskPeople(task) : '<span class="task-outline-none">Sin asignar</span>'}</span>
         <span class="task-outline-review" title="${esc(taskFieldLabel('editLink'))}">${review ? taskLink(review,taskFieldLabel('editLink')) : '<span class="task-outline-none">Sin link</span>'}</span>
         <span class="task-outline-actions">
