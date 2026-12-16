@@ -1366,7 +1366,7 @@ function editProfile() {
     message.textContent = 'Preparando la foto…'
     try {
       // Usar la misma imagen en la vista previa y en el perfil guardado.
-      draftPhoto = await cropWorkspaceImage(file,person ? null : .8,person ? 480 : 320)
+      draftPhoto = await cropWorkspaceImage(file,person ? null : .8,person ? 720 : 640)
       removed = false
       setFrame(personImageFrame())
       updatePhoto(true)
@@ -1699,7 +1699,7 @@ async function linkTeamProfile() {
   if (!person || !user.photo || person.googlePhoto === user.photo) return
   const response = await fetch('/api/profile-photo',{ cache:'no-store' })
   if (!response.ok) return
-  const photo = await cropWorkspaceImage(await response.blob(),null,480)
+  const photo = await cropWorkspaceImage(await response.blob(),null,720)
   await change(data => {
     const target = nameBy(data.people,person.id)
     if (!target) return
@@ -3239,21 +3239,58 @@ const workspaceImage = value => {
   return url
 }
 
+// Fotos en buena calidad: se reducen por pasos con suavizado alto (sin bordes dentados)
+// y se guardan en WebP de alta calidad; solo si la foto queda muy pesada se comprime un poco más.
 async function cropWorkspaceImage(file,ratio,maxWidth) {
-  if (!file.type.startsWith('image/') || file.size > 20_000_000) throw Error()
+  if (!file.type.startsWith('image/') || file.size > 25_000_000) throw Error()
   const image = await createImageBitmap(file)
   const width = ratio ? Math.min(image.width,image.height * ratio) : image.width
   const height = ratio ? width / ratio : image.height
   const scale = Math.min(1,maxWidth / (ratio ? width : Math.max(width,height)))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1,Math.floor(width * scale))
-  canvas.height = Math.max(1,Math.round(ratio ? canvas.width / ratio : height * scale))
+  const targetWidth = Math.max(1,Math.floor(width * scale))
+  const targetHeight = Math.max(1,Math.round(ratio ? targetWidth / ratio : height * scale))
+  let canvas = document.createElement('canvas')
   try {
-    canvas.getContext('2d').drawImage(image,(image.width-width)/2,(image.height-height)/2,width,height,0,0,canvas.width,canvas.height)
+    // Recorte a tamaño original y luego reducción a la mitad hasta acercarse al tamaño final.
+    canvas.width = Math.max(1,Math.round(width))
+    canvas.height = Math.max(1,Math.round(height))
+    let context = canvas.getContext('2d')
+    context.imageSmoothingEnabled = true
+    context.imageSmoothingQuality = 'high'
+    context.drawImage(image,(image.width-width)/2,(image.height-height)/2,width,height,0,0,canvas.width,canvas.height)
+    while (canvas.width / 2 > targetWidth) {
+      const half = document.createElement('canvas')
+      half.width = Math.round(canvas.width / 2)
+      half.height = Math.round(canvas.height / 2)
+      context = half.getContext('2d')
+      context.imageSmoothingEnabled = true
+      context.imageSmoothingQuality = 'high'
+      context.drawImage(canvas,0,0,half.width,half.height)
+      canvas.width = 0
+      canvas = half
+    }
+    if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+      const final = document.createElement('canvas')
+      final.width = targetWidth
+      final.height = targetHeight
+      context = final.getContext('2d')
+      context.imageSmoothingEnabled = true
+      context.imageSmoothingQuality = 'high'
+      context.drawImage(canvas,0,0,targetWidth,targetHeight)
+      canvas.width = 0
+      canvas = final
+    }
   } finally {
     image.close()
   }
-  const source = canvas.toDataURL('image/webp',.82)
+  // Límite por foto para que el espacio de trabajo siga cargando rápido en todos los equipos.
+  const budget = maxWidth >= 1400 ? 460_000 : 220_000
+  let source = ''
+  for (const quality of [.92,.86,.8,.72]) {
+    source = canvas.toDataURL('image/webp',quality)
+    if (source.length <= budget) break
+  }
+  canvas.width = 0
   if (!workspaceImage(source)) throw Error()
   return source
 }
@@ -3266,7 +3303,7 @@ async function uploadBrandImage(input, field) {
   const button = app.querySelector(cover ? '[data-action="brand-cover-upload"]' : '[data-action="brand-photo"]')
   button.disabled = true
   try {
-    const source = await cropWorkspaceImage(file,0,cover ? 1600 : 256)
+    const source = await cropWorkspaceImage(file,0,cover ? 1800 : 512)
     if (saving) {
       notify('Espera a que termine el guardado y vuelve a elegir la imagen.')
       return
@@ -3440,12 +3477,9 @@ function renderOutlinePanel(task) {
     shown.statusOption = option && option.id !== option.stage ? option.id : ''
   }
   const text = (key,extra = '',fallback) => `<label class="task-outline-field">${esc(taskFieldLabel(key,fallback))}
-    <textarea name="${key}" rows="${Math.min(10,Math.max(3,String(value(key)).split('\n').length + 1))}" ${extra}>${esc(value(key))}</textarea></label>`
-  const link = key => {
-    const url = safeHttpUrl(value(key))
-    return `<div class="task-outline-link">${taskLinkField(shown,key)}
-      ${url ? `<a class="task-outline-visit" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${menuIcon('external')}Abrir link</a>` : ''}</div>`
-  }
+    <textarea name="${key}" rows="${Math.min(10,Math.max(3,String(value(key)).split('\n').length + 1))}" ${extra}>${esc(value(key))}</textarea></label>
+    ${linkPreview(key,value(key))}`
+  const link = key => `<div class="task-outline-link">${taskLinkField(shown,key)}${linkPreview(key,value(key))}</div>`
   return `<form class="task-outline-panel" id="outline-${esc(task.id)}" data-outline-form="${esc(task.id)}" ${draft ? 'data-dirty="1"' : ''} novalidate>
     <label class="task-outline-title">${esc(taskFieldLabel('title'))}
       <input name="title" value="${esc(value('title'))}" maxlength="150" required autocomplete="off"></label>
@@ -4097,6 +4131,19 @@ function taskLink(url,label) {
   const logo = icon ? `<svg aria-hidden="true" viewBox="0 0 24 24"><use href="#service-${icon}"/></svg>` : menuIcon('link')
   return `<a class="task-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(url)}" aria-label="Abrir ${esc(label)} en ${esc(name)}">${logo}<span>${esc(name)}</span></a>`
 }
+
+// Vista previa de enlaces: al escribir o pegar un link se ve el logo de la página (Drive, Figma, Canva…).
+function linkChips(text) {
+  const urls = [...new Set((String(text || '').match(/https?:\/\/[^\s<>"']+/gi) || []).map(url => safeHttpUrl(url.replace(/[),.;]+$/,''))).filter(Boolean))]
+  return urls.slice(0,8).map(url => taskLink(url,'enlace')).join('')
+}
+const linkPreview = (name,text) => `<div class="link-preview" data-link-preview="${name}" aria-live="polite">${linkChips(text)}</div>`
+document.addEventListener('input',event => {
+  const field = event.target
+  if (!field.name || !field.form) return
+  const preview = field.form.querySelector(`[data-link-preview="${CSS.escape(field.name)}"]`)
+  if (preview) preview.innerHTML = linkChips(field.value)
+})
 
 function linkTrash(key,index = '') {
   const label = esc(taskFieldLabel(key))
@@ -4886,10 +4933,10 @@ function editTask(task, initialStatus, presetDue, taskBrand = currentBrand()) {
     <div id="task-resources" role="tabpanel" aria-labelledby="task-resources-tab" hidden>
       ${area(taskFieldLabel('description','Descripción'),'description',task?.description)}
       ${field(taskFieldLabel('postType'),'postType',task?.postType,'maxlength="60"')}
-      ${taskLinkFields.map(key => taskLinkField(task,key)).join('')}
-      ${area(taskFieldLabel('copy'),'copy',task?.copy)}
-      ${area(taskFieldLabel('notes'),'notes',task?.notes)}
-      ${area(taskFieldLabel('references'),'references',task?.references,'placeholder="Un enlace o recurso por línea"')}
+      ${taskLinkFields.map(key => `<div class="field-stack">${taskLinkField(task,key)}${linkPreview(key,task?.[key])}</div>`).join('')}
+      <div class="field-stack">${area(taskFieldLabel('copy'),'copy',task?.copy)}${linkPreview('copy',task?.copy)}</div>
+      <div class="field-stack">${area(taskFieldLabel('notes'),'notes',task?.notes)}${linkPreview('notes',task?.notes)}</div>
+      <div class="field-stack">${area(taskFieldLabel('references'),'references',task?.references,'placeholder="Un enlace o recurso por línea"')}${linkPreview('references',task?.references)}</div>
     </div>
   </div>`,
     (values,form) => {
@@ -5058,7 +5105,7 @@ function editEntity(kind, item) {
           const file = editor.querySelector('input[type="file"]').files[0]
           const frame = readPersonImageFrame(editor)
           if (file) {
-            next[field] = await cropWorkspaceImage(file,null,field === 'photo' ? 480 : 800)
+            next[field] = await cropWorkspaceImage(file,null,field === 'photo' ? 720 : 1400)
             next[frameKey] = frame
           } else if (editor.querySelector('input[type="checkbox"]')?.checked) {
             next[field] = ''
@@ -5794,6 +5841,7 @@ document.addEventListener('click', event => {
   if (clearLink) {
     const input = clearLink.form.elements[clearLink.dataset.clearLink]
     input.value = ''
+    input.dispatchEvent(new Event('input',{ bubbles:true }))
     input.focus()
     return
   }
