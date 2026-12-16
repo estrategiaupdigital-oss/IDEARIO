@@ -1492,7 +1492,7 @@ window.addEventListener('appinstalled',() => {
   installPrompt = null
   if (modal.open && modal.querySelector('.install-guide')) modal.close()
   notify('Ideario App quedó instalada. Ábrela desde su ícono y activa las notificaciones en Editar perfil.')
-  if (state && !inlineEdit && !modal.open && !dragging) render()
+  if (state && !inlineEdit && !modal.open && !dragging && !outlineBusy()) render()
 })
 const installSteps = {
   android:['Android','Abre esta dirección en <strong>Chrome</strong>.','Toca el menú <strong>⋮</strong> (arriba a la derecha).','Elige <strong>Instalar app</strong> o <strong>Agregar a la pantalla principal</strong> y confirma.','Abre <strong>Ideario App</strong> desde su ícono.'],
@@ -1721,7 +1721,7 @@ function startLiveSync() {
     source.addEventListener('revision', event => {
       liveSync = true
       liveRevision = Number(event.data)
-      if (liveRevision > (state?.revision ?? -1) && !saving && !modal.open && !dragging && !inlineEdit) refresh().catch(() => {})
+      if (liveRevision > (state?.revision ?? -1) && !saving && !modal.open && !dragging && !inlineEdit && !outlineBusy()) refresh().catch(() => {})
     })
     source.addEventListener('error', () => { liveSync = false })
     source.addEventListener('activity', () => loadClientActivity(true))
@@ -3337,6 +3337,10 @@ let brandSearch = ''
 let brandStatusFilter = ''
 let brandSort = 'original'
 let brandToolsOpen = false
+// Vista de las tareas de una marca: «Lista» (filas compactas que se abren) o «Tabla» (la vista anterior).
+let brandLayout = (() => { try { return localStorage.getItem('nexo-brand-layout') === 'table' ? 'table' : 'list' } catch { return 'list' } })()
+let openOutline = ''
+const outlineDrafts = new Map()
 const collapsedMonths = new Set()
 const brandColumns = [
   ['rowNumber','N.º'],
@@ -3387,15 +3391,195 @@ function renderBrandTaskGroups(tasks,brand,month) {
         <button type="button" class="btn brand-delete-table" data-action="remove-brand-table"
           data-id="${esc(JSON.stringify([brand.key,key || 'undated']))}" aria-label="Eliminar tabla de ${esc(brand.name)} · ${esc(label)}">${menuIcon('trash')}Eliminar tabla</button>
       </div>
-      <div class="table-wrap task-list-table brand-table" tabindex="0" role="region" aria-label="Tabla de tareas por marca: ${esc(label)}">
+      ${brandLayout === 'list' ? renderTaskOutline(groupTasks,label) : `<div class="table-wrap task-list-table brand-table" tabindex="0" role="region" aria-label="Tabla de tareas por marca: ${esc(label)}">
         <table role="table">
           <thead role="rowgroup"><tr role="row">${brandColumns.map(([field,label]) => `<th role="columnheader" scope="col" data-task-field="${field}">${taskHeader(field,label)}</th>`).join('')}</tr></thead>
           <tbody role="rowgroup">${deferRows(groupTasks,renderBrandTaskRow,!open)}</tbody>
         </table>
-      </div>
+      </div>`}
     </details>`
   }).join('')
 }
+
+// «Lista»: una fila compacta por tarea; «Abrir» despliega ahí mismo toda la información para leerla y editarla.
+function renderTaskOutline(tasks,label) {
+  if (!tasks.length) return ''
+  return `<ol class="task-outline" aria-label="Tareas: ${esc(label)}">${tasks.map((task,index) => {
+    const open = openOutline === task.id
+    const project = nameBy(state.projects,task.project)
+    const late = isOverdue(task,localDay())
+    const people = assignees(task)
+    return `<li class="task-outline-item${open ? ' is-open' : ''}" data-outline="${esc(task.id)}">
+      <div class="task-outline-row">
+        <span class="task-outline-num">${index + 1}</span>
+        <button type="button" class="task-outline-name" data-outline-toggle="${esc(task.id)}" aria-expanded="${open}" aria-controls="outline-${esc(task.id)}">
+          <strong>${esc(task.title || 'Sin nombre')}</strong>
+          <small>${esc([project?.name,task.postType].filter(Boolean).join(' · ') || 'Sin proyecto')}</small>
+        </button>
+        <span class="task-outline-tags">${taskStatus(task)}${taskFormat(task)}</span>
+        <span class="task-outline-date${late ? ' is-late' : ''}" title="${esc(taskFieldLabel('due'))}">${menuIcon('calendar')}${task.due ? dateLabel(task.due) : 'Sin fecha'}</span>
+        <span class="task-outline-people" title="${esc(people.map(person => person.name).join(', ') || 'Sin asignar')}">${people.length
+          ? `<span class="stack" aria-hidden="true">${people.slice(0,3).map(person => avatar(person,true)).join('')}${people.length > 3 ? `<span class="avatar small task-outline-more">+${people.length - 3}</span>` : ''}</span><span class="sr-only">${esc(people.map(person => person.name).join(', '))}</span>`
+          : '<span class="task-outline-none">Sin asignar</span>'}</span>
+        <span class="task-outline-actions">
+          <button type="button" class="btn task-outline-open" data-outline-toggle="${esc(task.id)}" aria-expanded="${open}" aria-controls="outline-${esc(task.id)}">${open ? 'Cerrar' : 'Abrir'}</button>
+          ${taskDetails(task)}
+        </span>
+      </div>
+      ${open ? renderOutlinePanel(task) : ''}
+    </li>`
+  }).join('')}</ol>`
+}
+
+function renderOutlinePanel(task) {
+  const draft = outlineDrafts.get(task.id)
+  const value = key => draft ? (draft[key] ?? '') : (task[key] ?? '')
+  const people = draft ? draft.people : assigneeIds(task)
+  const shown = { ...task,...(draft || {}) }
+  if (draft) {
+    const option = nameBy(statusOptions(state),draft.status)
+    shown.status = option?.stage || task.status
+    shown.statusOption = option && option.id !== option.stage ? option.id : ''
+  }
+  const text = (key,extra = '',fallback) => `<label class="task-outline-field">${esc(taskFieldLabel(key,fallback))}
+    <textarea name="${key}" rows="${Math.min(10,Math.max(3,String(value(key)).split('\n').length + 1))}" ${extra}>${esc(value(key))}</textarea></label>`
+  const link = key => {
+    const url = safeHttpUrl(value(key))
+    return `<div class="task-outline-link">${taskLinkField(shown,key)}
+      ${url ? `<a class="task-outline-visit" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${menuIcon('external')}Abrir link</a>` : ''}</div>`
+  }
+  return `<form class="task-outline-panel" id="outline-${esc(task.id)}" data-outline-form="${esc(task.id)}" ${draft ? 'data-dirty="1"' : ''} novalidate>
+    <label class="task-outline-title">${esc(taskFieldLabel('title'))}
+      <input name="title" value="${esc(value('title'))}" maxlength="150" required autocomplete="off"></label>
+    <div class="task-outline-cols">
+      <section class="task-outline-texts" aria-label="Textos y enlaces">
+        <h3>${menuIcon('page')}Textos y enlaces</h3>
+        <label class="task-outline-field">${esc(taskFieldLabel('postType'))}<input name="postType" value="${esc(value('postType'))}" maxlength="60" autocomplete="off"></label>
+        ${text('copy')}
+        ${text('notes')}
+        ${text('references','placeholder="Un enlace o recurso por línea"')}
+        ${taskLinkFields.map(link).join('')}
+        ${text('description','','Descripción')}
+      </section>
+      <section class="task-outline-meta" aria-label="Estado, fechas y responsables">
+        <h3>${menuIcon('check')}Estado y fechas</h3>
+        <div class="task-outline-choices">
+          ${taskChoices('status',shown)}
+          ${taskChoices('format',shown)}
+          ${taskChoices('priority',shown)}
+        </div>
+        <div class="task-outline-dates">
+          ${dateField(taskFieldLabel('due'),'due',value('due'))}
+          ${dateField(taskFieldLabel('publishOn'),'publishOn',value('publishOn'))}
+        </div>
+        <fieldset class="task-outline-people-pick"><legend>${esc(taskFieldLabel('people'))}</legend>
+          <div class="task-assignees">
+            ${state.people.map(person => `<label class="assignee-pick"><input type="checkbox" name="people" value="${esc(person.id)}" ${people.includes(person.id) ? 'checked' : ''}>${avatar(person,true)}<span>${esc(person.name)}</span></label>`).join('') || '<small>Añade integrantes en Equipo.</small>'}
+          </div>
+        </fieldset>
+      </section>
+    </div>
+    <footer class="task-outline-foot">
+      <button type="button" class="btn" data-outline-cancel>Cancelar</button>
+      <button type="submit" class="btn primary">Guardar cambios</button>
+    </footer>
+  </form>`
+}
+
+// Lo escrito queda guardado aquí hasta que se guarda o se cancela, aunque la pantalla se vuelva a dibujar.
+function rememberOutline(form) {
+  const fields = new FormData(form)
+  const draft = Object.fromEntries([...fields].filter(([key]) => key !== 'people'))
+  draft.people = fields.getAll('people')
+  outlineDrafts.set(form.dataset.outlineForm,draft)
+  form.dataset.dirty = '1'
+}
+const outlineBusy = () => Boolean(app.querySelector('.task-outline-panel[data-dirty], .task-outline-panel[aria-busy]'))
+function toggleOutline(id) {
+  const form = app.querySelector('.task-outline-panel')
+  if (form?.dataset.dirty && !confirm('Tienes cambios sin guardar en esta tarea. ¿Descartarlos?')) return
+  if (openOutline) outlineDrafts.delete(openOutline)
+  openOutline = openOutline === id ? '' : id
+  render()
+  const item = app.querySelector(`[data-outline="${CSS.escape(id)}"]`)
+  if (openOutline) item?.querySelector('.task-outline-panel textarea[name="copy"], .task-outline-panel input[name="title"]')?.focus({ preventScroll:true })
+  else item?.querySelector('.task-outline-open')?.focus({ preventScroll:true })
+  item?.scrollIntoView({ block:'nearest',behavior:reducedMotion.matches ? 'auto' : 'smooth' })
+}
+async function saveOutline(form) {
+  const id = form.dataset.outlineForm
+  const fields = new FormData(form)
+  const values = Object.fromEntries([...fields].filter(([key]) => key !== 'people').map(([key,value]) => [key,String(value).trim()]))
+  if (!values.title) {
+    form.elements.namedItem('title').focus()
+    notify('Escribe el nombre de la tarea.','warning')
+    return
+  }
+  const invalid = taskLinkFields.find(key => !validTaskLink(values[key]))
+  if (invalid) return form.elements.namedItem(invalid).focus()
+  rememberOutline(form)
+  form.setAttribute('aria-busy','true')
+  const people = fields.getAll('people')
+  const saved = await change(data => {
+    const current = nameBy(data.tasks,id)
+    if (!current) throw Object.assign(Error('La tarea fue eliminada.'),{ spanish:true })
+    for (const key of ['title','postType','copy','notes','references','description',...taskLinkFields,'due','publishOn','priority']) {
+      if (key in values) current[key] = values[key]
+    }
+    current.people = people
+    current.person = people[0] || ''
+    applyTaskChoice(data,current,'status',readTaskChoice(fields,'status'))
+    applyTaskChoice(data,current,'format',readTaskChoice(fields,'format'))
+  })
+  if (!saved) return
+  outlineDrafts.delete(id)
+  if (openOutline === id) openOutline = ''
+  render()
+  notify('Tarea actualizada.')
+  app.querySelector(`[data-outline="${CSS.escape(id)}"] .task-outline-open`)?.focus({ preventScroll:true })
+}
+app.addEventListener('input',event => {
+  const form = event.target.closest?.('.task-outline-panel')
+  if (form) rememberOutline(form)
+})
+app.addEventListener('change',event => {
+  const form = event.target.closest?.('.task-outline-panel')
+  if (!form) return
+  if (event.target.name === 'priority') {
+    const value = event.target.closest('.task-priority')?.querySelector('.priority-value')
+    if (value) value.textContent = priorityName(event.target.value)
+  }
+  rememberOutline(form)
+})
+app.addEventListener('click',event => {
+  const toggle = event.target.closest('[data-outline-toggle]')
+  if (toggle) return toggleOutline(toggle.dataset.outlineToggle)
+  const form = event.target.closest('.task-outline-panel')
+  if (!form) return
+  if (event.target.closest('[data-outline-cancel]')) {
+    if (form.dataset.dirty && !confirm('¿Descartar los cambios de esta tarea?')) return
+    delete form.dataset.dirty
+    toggleOutline(form.dataset.outlineForm)
+    return
+  }
+  // Los selectores de estado, formato y fecha cambian campos ocultos: se recuerdan después del clic.
+  if (event.target.closest('[data-task-option],[data-clear-link],.date-popover')) setTimeout(() => form.isConnected && rememberOutline(form))
+})
+app.addEventListener('submit',event => {
+  const form = event.target.closest('.task-outline-panel')
+  if (!form) return
+  event.preventDefault()
+  if (!form.hasAttribute('aria-busy')) saveOutline(form).finally(() => form.removeAttribute('aria-busy'))
+})
+app.addEventListener('keydown',event => {
+  const form = event.target.closest?.('.task-outline-panel')
+  if (!form) return
+  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); form.requestSubmit() }
+  else if (event.key === 'Escape' && !event.target.closest('[popover]') && !event.defaultPrevented) {
+    event.preventDefault()
+    form.querySelector('[data-outline-cancel]').click()
+  }
+})
 
 const monthAbbreviation = new Intl.DateTimeFormat('es',{ month:'short',timeZone:'UTC' })
 
@@ -3484,11 +3668,13 @@ function renderBrandTasks(brand) {
       </div>
     </div>
     <div class="brand-board-head">
-      <div><h2>Tareas</h2><p aria-live="polite"><span class="brand-board-count">${brandTaskCount(tasks)}</span> · Selecciona una celda para editar.</p></div>
+      <div><h2>Tareas</h2><p aria-live="polite"><span class="brand-board-count">${brandTaskCount(tasks)}</span> · ${brandLayout === 'list' ? 'Toca «Abrir» para ver y editar una tarea.' : 'Selecciona una celda para editar.'}</p></div>
     </div>
     <div class="brand-workspace">
       <nav class="brand-views" aria-label="Vistas de la marca">
-        <span class="brand-view-current" aria-current="page">${menuIcon('page')} Lista</span>
+        ${[['list','Lista','page'],['table','Tabla','menu']].map(([id,label,icon]) => brandLayout === id
+          ? `<span class="brand-view-current" aria-current="page">${menuIcon(icon)} ${label}</span>`
+          : `<button type="button" data-action="brand-layout" data-id="${id}">${menuIcon(icon)} ${label}</button>`).join('')}
         <button type="button" data-action="brand-timeline" data-id="${esc(brand.key)}">${menuIcon('timeline')} Cronograma</button>
       </nav>
       <div class="brand-toolbar">
@@ -5297,6 +5483,14 @@ const actions = {
     go(key,{ person:personFilter,source })
   },
   'brand-timeline': key => { timelineBrandKey = key; go('timeline') },
+  'brand-layout': layout => {
+    if (outlineBusy() && !confirm('Tienes cambios sin guardar en una tarea. ¿Descartarlos?')) return
+    brandLayout = layout === 'table' ? 'table' : 'list'
+    try { localStorage.setItem('nexo-brand-layout',brandLayout) } catch {}
+    openOutline = ''
+    outlineDrafts.clear()
+    render()
+  },
   'duplicate-month': () => editBrandMonth(currentBrand(),brandMonth()),
   'summary-filter': key => {
     summaryFilter = key
@@ -7145,7 +7339,7 @@ async function loadClientActivity(live = false) {
     }
     if (before !== result.pending || live || !app.querySelector('.client-activity-button')) {
       if (app.querySelector('.client-activity-button')) syncActivityBadges()
-      else if (!inlineEdit && !modal.open && !dragging) render()
+      else if (!inlineEdit && !modal.open && !dragging && !outlineBusy()) render()
       if (modal.open && modal.querySelector('.client-activity')) renderClientActivityList()
     }
   } catch {}
@@ -7489,7 +7683,7 @@ async function startWorkspace() {
   }
   setInterval(() => {
     if (!document.hidden && (!liveSync || !inboxReady)) loadInbox(true)
-    if (!document.hidden && !modal.open && !dragging && !inlineEdit) {
+    if (!document.hidden && !modal.open && !dragging && !inlineEdit && !outlineBusy()) {
       // Con la sincronización en vivo activa, la consulta completa solo se hace si hay cambios o cada 30 s.
       const due = !liveSync || liveRevision > (state?.revision ?? -1) || Date.now() - lastRefresh > 30000
       ;(due ? refresh() : Promise.resolve()).catch(() => {}).finally(() => {

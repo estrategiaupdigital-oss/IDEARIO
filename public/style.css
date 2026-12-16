@@ -5116,3 +5116,76 @@ dialog.color-sheet::backdrop{background:#0008}
   :root #app .brand-finder{padding-inline:8px;gap:6px}
   :root #app #contenido .brand-overview-actions .btn{font-size:12px}
 }
+
+/* «Lista» de Marcas: una fila compacta por tarea; «Abrir» despliega la información completa para editarla. */
+.task-outline{display:grid;gap:8px;margin:0;padding:4px 2px 8px;list-style:none}
+.task-outline-item{border:1px solid var(--line);border-radius:14px;background:var(--surface);transition:border-color .18s ease,box-shadow .18s ease}
+.task-outline-item.is-open{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));box-shadow:0 10px 30px -18px #0007}
+.task-outline-row{display:grid;grid-template-columns:28px minmax(180px,1.6fr) minmax(150px,1.2fr) 108px minmax(84px,auto) auto;align-items:center;gap:14px;padding:10px 12px 10px 14px}
+.task-outline-num{color:var(--muted);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center}
+:root:not(#a):not(#b) .task-outline-name{display:grid;gap:2px;min-width:0;padding:4px 0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.task-outline-name strong{font-size:14.5px;font-weight:750;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.task-outline-name small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.task-outline-name:hover strong{color:var(--accent-ink)}
+.task-outline-tags{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.task-outline-tags .task-pill{max-width:148px}
+.task-outline-date{display:inline-flex;align-items:center;gap:6px;color:var(--ink);font-size:13px;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
+.task-outline-date .menu-icon{width:15px;height:15px;color:var(--muted)}
+.task-outline-date.is-late{color:#dc2626}
+:root[data-theme=dark] .task-outline-date.is-late{color:#f87171}
+.task-outline-people .stack .avatar{border-color:var(--surface)}
+.task-outline-more{display:grid;place-items:center;background:var(--raised);color:var(--muted);font-size:10px;font-weight:700}
+.task-outline-none{color:var(--muted);font-size:12.5px}
+.task-outline-actions{display:flex;align-items:center;gap:4px;justify-content:flex-end}
+:root:not(#a):not(#b) .task-outline-open{min-height:36px;padding:6px 16px;border-radius:10px;font-weight:700}
+.task-outline-item.is-open .task-outline-open{background:var(--raised)}
+
+.task-outline-panel{display:grid;gap:16px;margin:0 12px 12px;padding:16px 16px 14px;border-top:1px solid var(--line);animation:outline-open .2s ease-out}
+@keyframes outline-open{from{opacity:0;transform:translateY(-4px)}}
+.task-outline-title{display:grid;gap:6px;font-size:12px;font-weight:700;color:var(--muted)}
+:root:not(#a):not(#b) .task-outline-title input{min-height:44px;font-size:16px;font-weight:700}
+.task-outline-cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px}
+.task-outline-texts,.task-outline-meta{display:grid;align-content:start;gap:12px;min-width:0}
+.task-outline-meta{padding-left:24px;border-left:1px solid var(--line)}
+.task-outline-cols h3{display:flex;align-items:center;gap:7px;margin:0;color:var(--muted);font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.task-outline-cols h3 .menu-icon{width:15px;height:15px}
+.task-outline-field{display:grid;gap:6px;font-size:12.5px;font-weight:700;color:var(--muted)}
+:root:not(#a):not(#b) .task-outline-field :is(textarea,input){width:100%;min-height:42px;color:var(--ink);font-size:14px;font-weight:500;line-height:1.5}
+:root:not(#a):not(#b) .task-outline-field textarea{resize:vertical;field-sizing:content;min-height:72px;max-height:320px}
+.task-outline-link{display:grid;gap:4px}
+.task-outline-visit{justify-self:start;display:inline-flex;align-items:center;gap:5px;color:var(--accent-ink);font-size:12.5px;font-weight:700;text-decoration:none}
+.task-outline-visit .menu-icon{width:14px;height:14px}
+.task-outline-visit:hover{text-decoration:underline}
+.task-outline-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.task-outline-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.task-outline-people-pick{min-width:0;margin:0;padding:0;border:0}
+.task-outline-people-pick legend{margin-bottom:8px;padding:0;font-size:12.5px;font-weight:700;color:var(--muted)}
+.task-outline-people-pick .task-assignees{display:flex;flex-wrap:wrap;gap:6px}
+.task-outline-foot{display:flex;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.task-outline-panel[aria-busy] .task-outline-foot .primary{opacity:.7;pointer-events:none}
+
+@media(max-width:1100px){
+  .task-outline-row{grid-template-columns:24px minmax(0,1fr) auto auto;grid-template-areas:"num name date actions" "num tags people actions";row-gap:8px}
+  .task-outline-num{grid-area:num}.task-outline-name{grid-area:name}.task-outline-tags{grid-area:tags}
+  .task-outline-date{grid-area:date}.task-outline-people{grid-area:people;justify-self:end}.task-outline-actions{grid-area:actions}
+}
+/* Celular: todo en una sola columna. */
+@media(max-width:700px){
+  .task-outline-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name actions" "tags tags" "date people";gap:8px 10px;padding:12px}
+  .task-outline-num{display:none}
+  .task-outline-people{justify-self:end}
+  .task-outline-panel{margin:0 8px 10px;padding:14px 6px 12px}
+  .task-outline-cols{grid-template-columns:minmax(0,1fr);gap:18px}
+  .task-outline-meta{padding:18px 0 0;border-left:0;border-top:1px solid var(--line)}
+  .task-outline-foot{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));padding:10px;margin:0 -6px;border-radius:12px;background:var(--surface);box-shadow:0 -8px 20px -14px #0008}
+  .task-outline-foot .btn{flex:1;min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){.task-outline-panel{animation:none}}
+:root.lite .task-outline-panel{animation:none}
+.task-outline-link .link-editor>label{display:grid;gap:6px;min-width:0;font-size:12.5px;font-weight:700;color:var(--muted)}
+:root:not(#a):not(#b) .task-outline-link .link-editor input{width:100%;min-height:42px;color:var(--ink);font-size:14px;font-weight:500}
+.task-outline-link .link-editor .link-trash{height:42px}
+/* Selector visual de prioridad también dentro de la fila abierta. */
+.task-outline-panel .task-priority{position:relative}
+:root .task-outline-panel .priority-options label{position:relative;display:grid;place-items:center;flex:none;width:35px;height:40px;cursor:pointer}
+:root:not(#a):not(#b) .task-outline-panel .priority-options input[type=radio]{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
