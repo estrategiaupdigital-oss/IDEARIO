@@ -850,16 +850,54 @@ toast.addEventListener('pointerdown',event => {
   item.addEventListener('pointercancel',end)
 })
 
-// Versión nueva subida al servidor: se ofrece "Actualizar" una sola vez para no quedarse con archivos viejos.
-let appVersion = '', versionNoticeShown = false
+// El servidor estampa la versión en este archivo antes de comprimirlo.
+const build = '__IDEARIO_BUILD__'
+let appVersion = /^[a-f0-9]{12}$/.test(build) ? build : ''
+let versionNoticeShown = false
+const versionKey = 'ideario-version'
+const releaseNotes = 'Barra neón sin fondo blanco y lista desplegable para clientes.'
+
+async function applyUpdate() {
+  if (saving || hasInlineDraft() || outlineBusy() || modal.open) {
+    notify('Termina la edición y cierra los diálogos antes de actualizar.','info',{ action:{ label:'Actualizar',run:applyUpdate } })
+    return
+  }
+  try {
+    // Actualizar los tres archivos juntos antes de recargar evita volver a abrir la copia anterior.
+    if (navigator.serviceWorker?.controller && 'caches' in window) {
+      const cache = await caches.open('ideario-shell-v1')
+      await cache.addAll(['/','/app.js','/style.css'].map(path => new Request(path,{ cache:'reload' })))
+    }
+    location.reload()
+  } catch {
+    notify('No se pudo descargar la actualización. Revisa tu conexión.','error',{ action:{ label:'Reintentar',run:applyUpdate } })
+  }
+}
+
+function offerUpdate() {
+  if (versionNoticeShown) return
+  versionNoticeShown = true
+  notify('Hay una versión nueva de Ideario.','info',{ duration:Infinity,action:{ label:'Actualizar',run:applyUpdate } })
+}
+
 function checkVersion(response) {
   const current = response.headers.get('X-Ideario-Version')
-  if (!current) return
+  if (!current || (!response.ok && response.status !== 304)) return
   if (!appVersion) appVersion = current
-  else if (current !== appVersion && !versionNoticeShown) {
-    versionNoticeShown = true
-    notify('Hay una versión nueva de Ideario App.','info',{ duration:Infinity,action:{ label:'Actualizar',run:() => location.reload() } })
-  }
+  if (current !== appVersion) return offerUpdate()
+  if (versionNoticeShown) return
+  try {
+    const previous = localStorage.getItem(versionKey)
+    if (previous === current) return
+    const returning = previous || localStorage.getItem('nexo-appearance') || localStorage.getItem('nexo-profile')
+    const freshNotes = localStorage.getItem('ideario-release-notes') !== releaseNotes
+    localStorage.setItem(versionKey,current)
+    localStorage.setItem('ideario-release-notes',releaseNotes)
+    if (returning) notify('Ideario se actualizó.','success',{
+      category:'Actualización',duration:9000,
+      body:freshNotes ? releaseNotes : 'Ya estás usando la versión más reciente.'
+    })
+  } catch {}
 }
 // Red: ninguna petición se queda esperando para siempre (servidor despertando o señal débil).
 function fetchWithTimeout(url, options = {}, ms = 25000) {
@@ -906,7 +944,6 @@ async function refresh() {
   lastRefresh = Date.now()
   // Si el servidor ya tiene la misma revisión responde 304 y no se vuelve a descargar todo.
   const response = await fetchWithTimeout('/api/workspace',state && workspaceTag ? { headers:{ 'If-None-Match':workspaceTag } } : {})
-  checkVersion(response)
   if (response.status === 403 && loginEnabled()) {
     forgetOffline()
     location.assign('/')
@@ -932,6 +969,7 @@ async function refresh() {
     (['calendar','timeline'].includes(route) && calendarRenderedDay !== calendarToday()))) {
     render()
   }
+  checkVersion(response)
 }
 
 // Vibración suave solo en momentos importantes (tarea completada, error al guardar).
@@ -7652,6 +7690,7 @@ async function startWorkspace() {
   const clientLink = prefilledCode || new URLSearchParams(location.search).has('cliente')
   if (workspaceSession.role === 'client' && !prefilledCode) {
     await renderClientSchedule()
+    checkVersion(response)
     return
   }
   if (clientLink) {
@@ -7759,9 +7798,7 @@ else startWorkspace().catch(() => {
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {})
   navigator.serviceWorker.addEventListener('message',event => {
-    if (event.data !== 'ideario-update' || versionNoticeShown) return
-    versionNoticeShown = true
-    notify('Hay una versión nueva de Ideario App.','info',{ duration:Infinity,action:{ label:'Actualizar',run:() => location.reload() } })
+    if (event.data === 'ideario-update') offerUpdate()
   })
 }
 

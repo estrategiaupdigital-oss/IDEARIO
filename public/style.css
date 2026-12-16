@@ -2294,7 +2294,7 @@ dialog:has(.connection-status){width:min(640px,94vw);max-width:min(640px,94vw)}
 :root.neon .btn.primary:hover{filter:brightness(1.08)}
 :root.neon .btn:not(.primary){background:transparent;border-color:var(--line)}
 :root.neon .btn:not(.primary):hover{border-color:color-mix(in srgb,var(--accent) 60%,var(--line));background:var(--raised)}
-:root.neon .top-actions{background:var(--surface)}
+:root:is(.neon,.bg-neon) #app .top-actions{background:none;border:0;box-shadow:none}
 /* Selectores: opción activa rellena de neón */
 :root.neon .toggle{background:var(--inset);border-color:var(--line)}
 :root.neon .toggle .selected,:root.neon .dashboard-task-actions [aria-pressed=true]{background:var(--accent);color:var(--on-accent);box-shadow:0 0 16px color-mix(in srgb,var(--accent) 40%,transparent)}

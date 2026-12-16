@@ -53,7 +53,10 @@ function staticEntry(file) {
   const mtime = statSync(full).mtimeMs
   const cached = staticCache.get(file)
   if (cached?.mtime === mtime) return cached
-  const body = readFileSync(full)
+  // La versión viaja con el módulo para poder detectar si aún se está ejecutando una copia en caché.
+  const body = file === 'app.js'
+    ? Buffer.from(readFileSync(full,'utf8').replace('__IDEARIO_BUILD__',version))
+    : readFileSync(full)
   const compressible = /\.(html|css|js|webmanifest|json|svg)$/.test(file)
   const entry = {
     mtime,body,

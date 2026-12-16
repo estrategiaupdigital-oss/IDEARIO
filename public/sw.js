@@ -19,6 +19,8 @@ self.addEventListener('fetch', event => {
   const request = event.request
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
+  // «Actualizar» precarga la versión del servidor sin reutilizar la copia local.
+  if (request.cache === 'reload' && !request.destination) return
   const navigate = request.mode === 'navigate'
   const path = navigate && (url.pathname === '/' || url.pathname === '/index.html') ? '/' : url.pathname
   if (!shellFile(path) || (navigate && path !== '/')) {
