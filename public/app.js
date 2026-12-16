@@ -1734,7 +1734,7 @@ function topTabs() {
   const active = route.startsWith('brands/') ? 'brands' : route.startsWith('page/') ? 'more' : route.split('/')[0]
   const items = [['home','Resumen','house'],['brands','Marcas','brands'],['calendar','Calendario','calendar'],['timeline','Cronograma','clock'],['projects','Proyectos','projects'],['people','Equipo','people']]
   const tab = ([key,label,icon]) => key === 'brands'
-    ? `<button type="button" class="top-tab top-tab-drop" popovertarget="tab-menu-brands" aria-haspopup="menu" data-dock="brands" ${active === key ? 'aria-current="page"' : ''} title="${label}">${menuIcon(icon)}<span class="top-tab-label">${label}</span><span class="top-tab-caret" aria-hidden="true">▾</span></button>`
+    ? `<button type="button" class="top-tab top-tab-drop" popovertarget="tab-menu-brands" aria-haspopup="dialog" data-dock="brands" ${active === key ? 'aria-current="page"' : ''} title="${label}">${menuIcon(icon)}<span class="top-tab-label">${label}</span><span class="top-tab-caret" aria-hidden="true">▾</span></button>`
     : `<button type="button" class="top-tab" data-action="nav" data-id="${key}" data-dock="${key === 'people' || key === 'projects' ? 'more' : key}" ${active === key ? 'aria-current="page"' : ''} title="${label}">${menuIcon(icon)}<span class="top-tab-label">${label}</span></button>`
   return `<nav class="top-tabs" aria-label="Secciones">
     ${items.map(tab).join('')}
@@ -1744,24 +1744,56 @@ function topTabs() {
   ${topMoreMenu()}`
 }
 
-// Lista de marcas que se despliega desde la pestaña Marcas (como la lista de antes).
-function topBrandsMenu() {
+function listedBrands() {
   const entries = [...brandEntries()].sort(([,a],[,b]) => a.localeCompare(b,'es'))
   if (showUnbranded(entries)) entries.push(['','Sin marca'])
+  return entries
+}
+
+function brandTone(key) {
+  let hash = 0
+  for (const char of key) hash = (hash * 31 + char.codePointAt(0)) >>> 0
+  const tone = homeTones[((hash ^ (hash >>> 16)) >>> 0) % homeTones.length]
+  return `--brand-tone:var(--palette-${tone});--brand-ink:var(--palette-${tone}-ink);--brand-origin:${20 + hash % 61}%`
+}
+
+function brandLogo(name,photo) {
+  return `<span class="brand-logo" aria-hidden="true">${photo
+    ? `<img decoding="async" loading="lazy" src="${esc(photo)}" alt="">` : esc(initials(name))}</span>`
+}
+
+function brandFinder() {
+  return `<label class="brand-finder">${menuIcon('search')}<input type="search" data-find-brand aria-label="Buscar marca" placeholder="Buscar marca" autocomplete="off" enterkeyhint="search"></label>`
+}
+
+function filterBrandDirectory(directory) {
+  const query = searchKey(directory.querySelector('[data-find-brand]').value.trim())
+  const health = directory.querySelector('[data-brand-health]')?.value
+  let count = 0
+  for (const entry of directory.querySelectorAll('[data-brand-name]')) {
+    entry.hidden = !entry.dataset.brandName.includes(query) || Boolean(health && entry.dataset.health !== health)
+    if (!entry.hidden) count++
+  }
+  directory.querySelector('.brand-no-results').hidden = count > 0
+}
+
+function topBrandsMenu() {
+  const entries = listedBrands()
   const activeKey = route.startsWith('brands/') ? currentBrand()?.key : null
-  return `<div class="tab-menu" id="tab-menu-brands" popover role="menu" aria-label="Marcas">
-    <button type="button" class="tab-menu-item tab-menu-all" data-action="nav" data-id="brands">${menuIcon('brands')}<span>Todas las marcas</span><small>${entries.length}</small></button>
-    <div class="tab-menu-label">TUS MARCAS</div>
+  return `<div class="tab-menu" id="tab-menu-brands" data-brand-directory popover role="dialog" aria-label="Marcas">
+    ${brandFinder()}
+    <button type="button" class="tab-menu-item tab-menu-all" data-action="nav" data-id="brands" ${route === 'brands' ? 'aria-current="page"' : ''}>${menuIcon('brands')}<span>Todas las marcas</span><small>${entries.length}</small></button>
     <div class="tab-menu-list">${entries.map(([key,name]) => {
-      const tasks = tasksForBrand(state,key)
+      const total = tasksForBrand(state,key).length
       const photo = workspaceImage(state.brandProfiles?.find(entry => entry.key === key)?.photo)
-      return `<div class="tab-menu-brand">
-        <button type="button" class="tab-menu-item" data-action="nav" data-id="${esc(brandRoute(key))}" ${activeKey === key ? 'aria-current="page"' : ''}>
-          <span class="tab-menu-logo">${photo ? `<img decoding="async" src="${esc(photo)}" alt="">` : esc(initials(name))}</span><span>${esc(name)}</span><small>${tasks.length}</small>
-        </button>
-      </div>`
-    }).join('') || '<p class="tab-menu-empty">Aún no hay marcas.</p>'}</div>
-    <button type="button" class="tab-menu-item tab-menu-new" data-action="new-sidebar-brand">${menuIcon('add')}<span>Nueva marca</span></button>
+      return `<button type="button" class="tab-menu-item" data-brand-name="${esc(searchKey(name))}" style="${brandTone(key)}"
+          data-action="nav" data-id="${esc(brandRoute(key))}" title="${esc(name)}" ${activeKey === key ? 'aria-current="page"' : ''}>
+          ${brandLogo(name,photo)}<span>${esc(name)}</span><small>${total}<span class="sr-only"> ${total === 1 ? 'tarea' : 'tareas'}</span></small>
+        </button>`
+    }).join('')}
+      <p role="status" class="brand-no-results" hidden>Sin coincidencias</p>
+    </div>
+    <button type="button" class="tab-menu-item tab-menu-new" data-action="new-sidebar-brand">${menuIcon('plus')}<span>Nueva marca</span></button>
   </div>`
 }
 
@@ -2909,15 +2941,29 @@ function monthOptions(tasks, selected, key) {
   return [['all','Todos los meses'], ...[...months].sort().reverse().map(month => [month,monthLabel(month)]), ['undated','Sin mes']]
 }
 
+const brandHealth = { doing:'Activa',late:'Con retraso',done:'Completada',neutral:'Sin tareas' }
+
 function renderBrands() {
-  const entries = [...brandEntries()].sort(([,a],[,b]) => a.localeCompare(b,'es'))
-  if (showUnbranded(entries)) entries.push(['','Sin marca'])
   const today = localDay()
   renderedDay = today
   const person = nameBy(state.people,personFilter)
-  return `<div class="intro"><div><h1>Marcas</h1><p>${person ? `Resumen de las tareas de ${esc(person.name)}.` : 'Consulta el avance de todas las tareas de cada marca.'}</p></div><div class="brand-overview-actions"><button class="btn" data-action="new-project">＋ Nuevo proyecto</button><button class="btn primary" data-action="new-sidebar-brand">＋ Nueva marca</button></div></div>
-    ${renderSectionKpis(entries.flatMap(([key]) => tasksForBrand(state,key).filter(task => !personFilter || assigneeIds(task).includes(personFilter))),today,[['Marcas',entries.filter(([key]) => key).length,'brands','purple']])}
-    <div class="brand-overview-grid">${entries.map(([key,name]) => renderBrandOverview(key,name,today)).join('')}</div>`
+  const brands = listedBrands().map(([key,name]) => ({
+    key,name,tasks:tasksForBrand(state,key).filter(task => !personFilter || assigneeIds(task).includes(personFilter))
+  }))
+  return `<div class="intro"><div><h1>Marcas</h1>${person ? `<p>Tareas de ${esc(person.name)}</p>` : ''}</div>
+    <div class="brand-overview-actions"><button class="btn" data-action="new-project">${menuIcon('projects')}Nuevo proyecto</button><button class="btn primary" data-action="new-sidebar-brand">${menuIcon('plus')}Nueva marca</button></div></div>
+    ${renderSectionKpis(brands.flatMap(brand => brand.tasks),today,[['Marcas',brands.filter(brand => brand.key).length,'brands','purple']])}
+    <section class="brand-directory" data-brand-directory aria-label="Tableros de marcas">
+      <div class="brand-directory-tools">
+        ${brandFinder()}
+        <label class="brand-state-filter">${menuIcon('filters')}<select data-brand-health aria-label="Estado de la marca">
+          <option value="">Todos</option>
+          ${Object.entries(brandHealth).map(([value,label]) => `<option value="${value}">${label}</option>`).join('')}
+        </select></label>
+      </div>
+      <div class="brand-overview-grid">${brands.map(brand => renderBrandOverview(brand,today)).join('')}</div>
+      <p role="status" class="brand-no-results" hidden>No hay marcas que coincidan con la búsqueda y el estado.</p>
+    </section>`
 }
 
 // Fila de cifras grandes (como en el Resumen) para Marcas, el tablero de una marca y Equipo.
@@ -2932,37 +2978,47 @@ function renderSectionKpis(tasks,today,extra = []) {
   </div>`).join('')}</div>`
 }
 
-function renderBrandOverview(key, name, today) {
-  const tasks = tasksForBrand(state,key).filter(task => !personFilter || assigneeIds(task).includes(personFilter))
+function brandSummary(tasks,today) {
   const open = tasks.filter(task => task.status !== 'done')
-  const counts = Object.fromEntries(metrics.map(([status]) => [
-    status, tasks.filter(task => status === 'late' ? isOverdue(task,today) : task.status === status).length
-  ]))
-  const percent = tasks.length ? Math.round(counts.done / tasks.length * 100) : 0
-  const upcoming = open.filter(task => task.due && task.due >= today).sort((a,b) => a.due.localeCompare(b.due))[0]
+  const late = open.filter(task => isOverdue(task,today)).length
+  const percent = tasks.length ? Math.round((tasks.length - open.length) / tasks.length * 100) : 0
+  const health = !tasks.length ? 'neutral' : late ? 'late' : open.length ? 'doing' : 'done'
+  const stats = `<div class="brand-summary">
+    <dl>
+      <div><dt>Tareas</dt><dd>${tasks.length}</dd></div>
+      <div><dt>Abiertas</dt><dd>${open.length}</dd></div>
+      <div ${late ? 'class="has-delay"' : ''}><dt>Vencidas</dt><dd>${late}</dd></div>
+    </dl>
+    <div class="brand-progress">Avance<span aria-hidden="true"><i style="width:${percent}%"></i></span><strong>${percent}%</strong></div>
+  </div>`
+  return { open,health,stats }
+}
+
+function brandArtwork(cover,frame) {
+  return `<div class="brand-art" aria-hidden="true">${cover
+    ? `<img class="brand-cover-image" loading="lazy" decoding="async" src="${esc(cover)}" style="${brandCoverStyle(frame)}" alt="">` : ''}</div>`
+}
+
+function renderBrandOverview({ key,name,tasks },today) {
+  const { open,health,stats } = brandSummary(tasks,today)
+  const upcoming = open.reduce((next,task) => task.due && task.due >= today && (!next || task.due < next.due) ? task : next,null)
   const undated = open.filter(task => !task.due).length
   const profile = state.brandProfiles?.find(entry => entry.key === key)
   const photo = workspaceImage(profile?.photo)
   const cover = workspaceImage(profile?.cover)
-  const [tone, health] = !tasks.length ? ['neutral','Sin tareas']
-    : counts.late ? ['late','Con retraso'] : open.length ? ['doing','Activa'] : ['done','Completada']
-  const coverStyle = cover ? brandCoverStyle(profile?.coverFrame) : ''
-  return `<article class="brand-overview-card brand-mini-card${cover ? ' with-cover' : ''}${key ? '' : ' unassigned'}">
-    <div class="bmc-bg" aria-hidden="true">${cover ? `<img decoding="async" src="${esc(cover)}" style="${coverStyle}" alt="">` : ''}</div>
-    <span class="bmc-health ${tone}">${health}</span>
-    <div class="bmc-portrait" aria-hidden="true">${photo ? `<img decoding="async" src="${esc(photo)}" alt="">` : esc(initials(name))}</div>
-    <h2 class="bmc-name">${esc(name)}</h2>
-    <p class="bmc-sub">${tasks.length} ${tasks.length === 1 ? 'tarea' : 'tareas'} en total${undated ? ` · ${undated} sin fecha` : ''}</p>
-    ${tasks.length ? `<dl class="bmc-stats">
-      <div><dt>${menuIcon('page')}Tareas</dt><dd>${tasks.length}</dd></div>
-      <div><dt>${menuIcon('timeline')}Abiertas</dt><dd>${open.length}</dd></div>
-      <div><dt>${menuIcon('check')}Avance</dt><dd>${percent}%</dd></div>
-      <div><dt>${menuIcon('clock')}Vencidas</dt><dd>${counts.late}</dd></div>
-    </dl>
-    <div class="bmc-progress" aria-hidden="true"><i style="--p:${percent}%"></i></div>
-    <div class="bmc-next"><span>Próxima entrega</span>${upcoming ? `<button class="text-btn" data-action="edit-task" data-id="${esc(upcoming.id)}">${esc(upcoming.title)}</button><time datetime="${esc(upcoming.due)}">${upcoming.due === today ? 'Hoy' : dateLabel(upcoming.due)}</time>` : '<strong>Sin entregas programadas</strong>'}</div>`
-    : '<p class="bmc-empty">El avance aparecerá cuando haya tareas en este tablero.</p>'}
-    <button class="btn brand-overview-open" data-action="open-brand" data-id="${esc(brandRoute(key))}"><span>Abrir tablero</span><span class="round-go" aria-hidden="true">${menuIcon('chevron')}</span><span class="sr-only"> de ${esc(name)}</span></button>
+  return `<article class="brand-overview-card" data-brand-name="${esc(searchKey(name))}" data-health="${health}" style="${brandTone(key)}">
+    ${brandArtwork(cover,profile?.coverFrame)}
+    <span class="brand-health">${brandHealth[health]}</span>
+    <h2><button type="button" class="brand-card-link" data-action="open-brand" data-id="${esc(brandRoute(key))}" title="Abrir tablero de ${esc(name)}">
+      ${brandLogo(name,photo)}<span class="sr-only">Abrir tablero de </span><span class="brand-card-name">${esc(name)}</span>${menuIcon('chevron')}
+    </button></h2>
+    ${stats}
+    <div class="brand-next">
+      <span>Próxima entrega${undated ? ` · ${undated} sin fecha` : ''}</span>
+      ${upcoming ? `<button type="button" data-action="edit-task" data-id="${esc(upcoming.id)}" title="${esc(upcoming.title)}">${esc(upcoming.title)}</button>
+        <time datetime="${esc(upcoming.due)}">${menuIcon('calendar')}${upcoming.due === today ? 'Hoy' : dateLabel(upcoming.due)}</time>`
+        : `<span>${health === 'done' ? 'Todo al día' : 'Sin entregas programadas'}</span>`}
+    </div>
   </article>`
 }
 
@@ -3210,7 +3266,7 @@ async function uploadBrandImage(input, field) {
   const button = app.querySelector(cover ? '[data-action="brand-cover-upload"]' : '[data-action="brand-photo"]')
   button.disabled = true
   try {
-    const source = await cropWorkspaceImage(file,cover ? 0 : 1,cover ? 1600 : 256)
+    const source = await cropWorkspaceImage(file,0,cover ? 1600 : 256)
     if (saving) {
       notify('Espera a que termine el guardado y vuelve a elegir la imagen.')
       return
@@ -3400,37 +3456,31 @@ function renderBrandTasks(brand) {
   const monthlyTasks = tasksInBrandMonth(brandTasks,month)
   const tasks = filteredBrandTasks(monthlyTasks)
   const filterCount = [personFilter,projectFilter,brandStatusFilter,brandSort !== 'original'].filter(Boolean).length
-  const coverDone = monthlyTasks.filter(task => task.status === 'done').length
-  const coverLate = monthlyTasks.filter(task => isOverdue(task,localDay())).length
-  const coverPercent = monthlyTasks.length ? Math.round(coverDone / monthlyTasks.length * 100) : 0
+  const { stats } = brandSummary(monthlyTasks,localDay())
   const coverMonth = monthPattern.test(month) ? monthLabel(month).replace(/^./,c => c.toUpperCase()) : month === 'undated' ? 'Sin mes' : 'Todos los meses'
   return `<section class="brand-board">
-    <div class="brand-cover brand-cover-card ${cover ? 'with-cover' : ''}">
-      <div class="brand-cover-hero" aria-hidden="true">${cover ? `<img decoding="async" class="brand-cover-image" src="${esc(cover)}" style="${brandCoverStyle(profile?.coverFrame)}" alt="">` : ''}</div>
-      <div class="brand-cover-actions">
-        <button class="btn" type="button" data-action="brand-cover-upload">${cover ? 'Cambiar portada' : '＋ Añadir portada'}</button>
-        ${cover ? '<button class="btn" type="button" data-action="brand-cover-adjust">Ajustar portada</button><button class="btn" type="button" data-action="brand-cover-remove">Quitar portada</button>' : ''}
+    <div class="brand-cover brand-banner" style="${brandTone(brand.key)}">
+      ${brandArtwork(cover,profile?.coverFrame)}
+      <div class="brand-banner-tools">
+        <button type="button" data-action="nav" data-id="brands" aria-label="Volver a Marcas">${menuIcon('chevron')}Marcas</button>
+        ${cover ? `<button type="button" popovertarget="cover-tools" aria-haspopup="dialog">${menuIcon('image')}Portada${menuIcon('chevron')}</button>
+          <div id="cover-tools" class="tab-menu" popover role="dialog" aria-label="Editar portada">
+            <button type="button" class="tab-menu-item" data-action="brand-cover-upload">${menuIcon('image')}Cambiar portada</button>
+            <button type="button" class="tab-menu-item" data-action="brand-cover-adjust">${menuIcon('appearance')}Ajustar portada</button>
+            <button type="button" class="tab-menu-item" data-action="brand-cover-remove">${menuIcon('trash')}Quitar portada</button>
+          </div>` : `<button type="button" data-action="brand-cover-upload">${menuIcon('image')}Añadir portada</button>`}
         <input type="file" accept="image/*" id="brandCover" hidden>
       </div>
-      <div class="brand-cover-meta">
-        <button class="brand-back" type="button" data-action="nav" data-id="brands" aria-label="Volver a Marcas" title="Volver a Marcas">←</button>
-        <div class="brand-photo-control">
-          <button class="brand-letter brand-photo" type="button" data-action="brand-photo" title="${photo ? 'Cambiar foto de la marca' : 'Subir foto de la marca'}" aria-label="${photo ? 'Cambiar foto de la marca' : 'Subir foto de la marca'}">
-            ${photo ? `<img decoding="async" src="${esc(photo)}" alt="">` : esc(initials(brand.name))}<span class="brand-photo-badge" aria-hidden="true">${photo ? '↻' : '+'}</span>
-          </button>
-          <input type="file" accept="image/*" id="brandPhoto" hidden>
+      <div class="brand-banner-main">
+        <button type="button" class="brand-logo-edit" data-action="brand-photo" aria-label="${photo ? 'Cambiar' : 'Subir'} foto de la marca">
+          ${brandLogo(brand.name,photo)}${menuIcon('camera')}
+        </button>
+        <input type="file" accept="image/*" id="brandPhoto" hidden>
+        <div class="brand-banner-title">
+          <div><h1>${esc(brand.name)}</h1><button type="button" data-action="rename-brand" aria-label="Cambiar nombre de la marca" title="Cambiar nombre de la marca">${menuIcon('edit')}</button></div>
+          <p>${projects.length} ${projects.length === 1 ? 'proyecto' : 'proyectos'} <span>${menuIcon('calendar')}${esc(coverMonth)}</span></p>
         </div>
-        <div class="brand-cover-title">
-          <div class="brand-kicker">TAREAS POR MARCA</div>
-          <div class="brand-heading"><h1>${esc(brand.name)}</h1><button class="icon-btn brand-name-edit" type="button" data-action="rename-brand" aria-label="Cambiar nombre de la marca" title="Cambiar nombre de la marca">${menuIcon('edit')}</button></div>
-          <p>${projects.length} ${projects.length === 1 ? 'proyecto' : 'proyectos'} <span class="brand-cover-month">${menuIcon('calendar')}${esc(coverMonth)}</span></p>
-        </div>
-        <dl class="brand-cover-stats">
-          <div><dt>${menuIcon('page')}Tareas</dt><dd>${monthlyTasks.length}</dd></div>
-          <div><dt>${menuIcon('timeline')}Abiertas</dt><dd>${monthlyTasks.length - coverDone}</dd></div>
-          <div><dt>${menuIcon('check')}Avance</dt><dd>${coverPercent}%</dd></div>
-          <div><dt>${menuIcon('clock')}Vencidas</dt><dd>${coverLate}</dd></div>
-        </dl>
+        ${stats}
       </div>
     </div>
     <div class="brand-board-head">
@@ -5479,7 +5529,21 @@ document.addEventListener('toggle', event => {
   const tab = app.querySelector(`[popovertarget="${menu.id}"]`)
   if (!tab) return
   const box = tab.getBoundingClientRect()
-  menu.style.top = Math.round(box.bottom + 10) + 'px'
+  const top = Math.round(box.bottom + 10)
+  if (menu.id === 'tab-menu-brands') {
+    const search = menu.querySelector('[data-find-brand]')
+    search.value = ''
+    filterBrandDirectory(menu)
+    menu.querySelector('.tab-menu-list').scrollTop = 0
+    menu.style.maxHeight = `min(560px, calc(100dvh - ${top + 12}px))`
+    if (!touchScreen.matches) search.focus({ preventScroll:true })
+  }
+  if (menu.id === 'cover-tools') {
+    menu.style.top = Math.min(top,innerHeight - menu.offsetHeight - 10) + 'px'
+    menu.style.left = Math.max(10,box.right - menu.offsetWidth) + 'px'
+    return
+  }
+  menu.style.top = top + 'px'
   menu.style.left = Math.round(Math.max(12,Math.min(box.left,innerWidth - menu.offsetWidth - 12))) + 'px'
 },true)
 
@@ -5568,6 +5632,12 @@ document.addEventListener('click', event => {
   }
 })
 document.addEventListener('keydown', event => {
+  if (event.target.matches('[data-find-brand]') && !event.isComposing && event.key === 'Enter') {
+    const directory = event.target.closest('[data-brand-directory]')
+    const results = directory.querySelectorAll('[data-brand-name]:not([hidden])')
+    if (results.length === 1) (results[0].querySelector('[data-action="open-brand"]') || results[0]).click()
+    return
+  }
   const option = event.target.closest('[data-task-option]')
   if (!option || !['ArrowUp','ArrowDown','Home','End'].includes(event.key)) return
   event.preventDefault()
@@ -5579,6 +5649,10 @@ document.addEventListener('keydown', event => {
 })
 app.addEventListener('input', event => {
   const input = event.target
+  if (input.matches('[data-find-brand],[data-brand-health]')) {
+    filterBrandDirectory(input.closest('[data-brand-directory]'))
+    return
+  }
   if (input.closest('[data-cal-quick]')) {
     calendarQuickDraft[input.name] = input.value
     return
