@@ -126,7 +126,24 @@ const referenceSpectrum = {
   order:[0,3,5,7,6,1,4,8,2],
   timelineIndexes:[6,1,5,2,3]
 }
+// Las colecciones coordinan el color principal, las superficies y las gráficas.
+const collections = {
+  nexo:{ name:'Ideario',tint:'#787882',neon:true },
+  graphiteLime:{ name:'Lima',tint:'#899575' },
+  marine:{ name:'Océano',tint:'#468DE5' },
+  bloom:{ name:'Orquídea',tint:'#AA76E6' },
+  dune:{ name:'Terracota',tint:'#D68251' },
+  forestMint:{ name:'Bosque',tint:'#379F81' }
+}
+const accentNames = ['Principal','Azul','Verde','Coral','Turquesa','Rosa','Violeta','Naranja','Crema']
 const appearancePalettes = {
+  ...Object.fromEntries(Object.entries({
+    marine:['#68BBFF','#7DD8FC','#54D3A0','#FF7766','#40D9D6','#FD8BB7','#998BFF','#FFBB65','#F4EDCD'],
+    bloom:['#C7A0FF','#7EBAFA','#6BD89C','#FF8970','#67DAED','#FF80B3','#916AF5','#FFA76F','#FFDBCE'],
+    dune:['#FF9064','#81BFF1','#92CB93','#EB5F52','#74CCCC','#FF8F9E','#AA8EF2','#FFC267','#FFE8C5'],
+    forestMint:['#5DE1AA','#72B0FF','#96D565','#FF715E','#62E5DA','#FF8CBB','#B18DEA','#F4AC55','#F1E5AB']
+  }).map(([key,colors]) => [key,{ label:collections[key].name,group:'brand',colors,names:accentNames }])),
+
   graphiteLime:{
     label:'Lima',group:'brand',baseIndex:0,
     colors:['#ACF43D','#7FC6FF','#42DCA0','#FF7967','#49E2DA','#FD80B4','#BCA0FF','#FFB052','#F8ECAE'],
@@ -168,7 +185,7 @@ const normalizedAccent = () => {
   const index = paletteSlots.indexOf(appearance.accent)
   return index < 0 ? appearance.accent : paletteSlots[index % appearancePalettes[appearance.palette].colors.length]
 }
-const appearanceModes = { light:'Claro', dark:'Oscuro negro', system:'Sistema' }
+const appearanceModes = { light:'Claro', dark:'Oscuro', system:'Sistema' }
 const robotStyles = {
   classic:{ label:'Ario', color:'#b88ae8',left:'wink',right:'bright',
     tone:'Cercano y alegre',greeting:'¡Qué bueno verte!',intro:'¿En qué te ayudo hoy?',gesture:'greet' },
@@ -258,7 +275,7 @@ function contrast(a,b) {
 const onColor = color => contrast(color,[0,0,0]) >= contrast(color,[255,255,255]) ? '#000000' : '#ffffff'
 
 function readableAccent(accent,dark) {
-  const background = dark ? [46,46,46] : [223,225,218]
+  const background = dark ? [63,64,69] : [218,219,223]
   const target = dark ? 255 : 0
   let legible = accent
   for (let step = 1; contrast(legible,background) < 5 && step <= 20; step++) {
@@ -276,7 +293,7 @@ const timelinePaletteIndexes = {
   teamwork:[0,1,2,3,4]
 }
 
-let lastPalette
+let lastPalette, lastAppearance
 function saveAppearance() {
   try { localStorage.setItem('nexo-appearance',JSON.stringify(appearance)) } catch {}
   applyAppearance()
@@ -289,10 +306,17 @@ function applyAppearance(view = location.hash.slice(1)) {
   const palette = appearancePalettes[appearance.palette]
   // El acento automático se mantiene al navegar cuando el tema está unificado.
   const slot = appearance.unified ? sectionColors.home : sectionColors[appearanceSection(view)] || 'gold'
-  const defaultIndex = palette.baseIndex ?? (palette.group === 'scales' ? palette.colors.length - 1 : paletteSlots.indexOf(slot))
+  const defaultIndex = !appearance.unified && palette.group === 'brand' ? paletteSlots.indexOf(slot)
+    : palette.baseIndex ?? (palette.group === 'scales' ? palette.colors.length - 1 : paletteSlots.indexOf(slot))
   const accentIndex = appearance.accent === 'section' ? defaultIndex : paletteSlots.indexOf(appearance.accent)
+  const key = [appearance.palette,appearance.accent,appearance.customColor,appearance.neon,
+    appearance.unified,appearance.backdrop,dark,accentIndex].join('/')
+  if (key === lastAppearance) return
   const glow = color => appearance.neon ? neonColor(color) : color
   const accent = appearance.accent === 'custom' ? rgb(appearance.customColor) : glow(rgb(paletteColor(palette,accentIndex)))
+  const tint = appearance.accent === 'custom' ? appearance.customColor :
+    collections[appearance.palette]?.tint || paletteColor(palette,accentIndex)
+  root.style.setProperty('--theme-tint',tint)
   root.classList.toggle('unified',appearance.unified)
   root.classList.toggle('neon',appearance.neon)
   root.classList.toggle('bg-neon',appearance.backdrop === 'neon')
@@ -322,7 +346,10 @@ function applyAppearance(view = location.hash.slice(1)) {
     }
     lastPalette = paletteKey
   }
-  document.querySelector('meta[name="theme-color"]').content = dark ? '#08080a' : '#f3f4ef'
+  const chrome = appearance.backdrop === 'neon' ? accent : appearance.backdrop === 'white' ? [255,255,255] :
+    rgb(tint).map((value,i) => Math.round(value*.08 + (dark ? [10,11,14] : [244,245,248])[i]*.92))
+  document.querySelector('meta[name="theme-color"]').content = '#' + chrome.map(value => value.toString(16).padStart(2,'0')).join('')
+  lastAppearance = key
 }
 
 function robotPreview(style) {
@@ -379,7 +406,8 @@ function editRobotStyle(fromAppearance = false) {
 }
 
 function editAppearance() {
-  const { palette } = appearance
+  const initial = { ...appearance }
+  const { palette } = initial
   const activeGroup = appearancePalettes[palette].group
   // Los colores del logo se leen solo si se cambia la paleta: abrir la ventana no fuerza cálculos de estilo.
   let previousColors = null
@@ -387,41 +415,35 @@ function editAppearance() {
   const choices = (key,items) => Object.entries(items).map(([value,label]) =>
     `<button type="button" class="btn" data-theme-${key}="${value}" aria-pressed="${appearance[key] === value}">${label}</button>`
   ).join('')
-  const previewSide = mode => `<span class="appearance-preview-side" data-preview-mode="${mode}">
-    <span class="appearance-preview-window">
-      <span class="sample-tile"></span>
-      <span class="sample-graph">${[36,63,42,92,68,51].map(h => `<i style="height:${h}%"></i>`).join('')}</span>
-    </span>
-  </span>`
-  openDialog('Apariencia', `<div class="appearance-panel">
-    <button type="button" class="ario-setting" data-robot-picker aria-haspopup="dialog">
-      ${robotPreview(appearance.robot)}<span>Estilo de Ario<small>${robotStyles[appearance.robot].label}</small></span>
-      ${menuIcon('chevron')}
-    </button>
-    <button type="button" class="lime-preset" data-lime-preset>
-      <span class="lime-sample" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-      <span>Grafito y lima<small>Modo oscuro con acento verde</small></span>
-      <span class="lime-apply">Aplicar</span>
-    </button>
-    <fieldset class="appearance-display"><legend>Modo de pantalla</legend>
-      <div class="appearance-modes">
-        ${['system','light','dark'].map(mode => `<button type="button" class="appearance-mode" data-theme-mode="${mode}" aria-pressed="${appearance.mode === mode}">
-          <span class="appearance-mode-preview" aria-hidden="true">
-            ${mode === 'system' ? previewSide('light') + previewSide('dark') : previewSide(mode)}
-            <span class="appearance-mode-check">${menuIcon('check')}</span>
-          </span>
-          <span>${appearanceModes[mode]}</span>
-        </button>`).join('')}
-      </div>
+  const presets = Object.entries(collections).map(([key,theme]) => {
+    const color = appearancePalettes[key].colors[0]
+    const fill = theme.neon ? neonColor(rgb(color)) : rgb(color)
+    return `<button type="button" class="theme-choice" data-collection="${key}" ${key === 'graphiteLime' ? 'data-lime-preset' : ''}
+      style="--theme-tint:${theme.tint};--sample:rgb(${fill.join(' ')});--sample-ink:${onColor(fill)}">
+      <span class="theme-model" aria-hidden="true">
+        <span class="model-nav"><i></i><i></i><i></i></span>
+        <span class="model-metric"><i></i><i></i></span>
+        <span class="model-graph">${[35,63,44,88,62,74].map(h => `<i style="height:${h}%"></i>`).join('')}</span>
+      </span>
+      <span class="theme-name">${theme.name}${menuIcon('check')}</span>
+    </button>`
+  }).join('')
+  openDialog('Apariencia', `<div class="appearance-panel theme-studio">
+    <fieldset class="appearance-display theme-mode"><legend>Modo de pantalla</legend>
+      <div class="theme-segments">${choices('mode',appearanceModes)}</div>
+    </fieldset>
+    <fieldset class="appearance-display">
+      <legend>Temas</legend>
+      <div class="theme-choices">${presets}</div>
     </fieldset>
     <fieldset class="appearance-display appearance-backdrop"><legend>Fondo</legend>
-      <div class="appearance-backdrops">${choices('backdrop',{ graphite:'Según el modo', white:'Blanco', neon:'Neón de la sección' })}</div>
+      <div class="appearance-backdrops theme-segments">${choices('backdrop',{ graphite:'Del tema', white:'Blanco', neon:'Neón' })}</div>
     </fieldset>
     <section class="appearance-settings" aria-labelledby="appearance-colors-heading">
-      <h3 id="appearance-colors-heading">Colores</h3>
+      <h3 id="appearance-colors-heading">Personalizar</h3>
       <div class="appearance-settings-list">
         <details class="appearance-setting">
-          <summary>${menuIcon('palette')}<span>Tema de color</span><span class="appearance-setting-value" data-current-palette></span>${menuIcon('chevron')}</summary>
+          <summary>${menuIcon('palette')}<span>Paleta de colores</span><span class="appearance-setting-value" data-current-palette></span>${menuIcon('chevron')}</summary>
           <div class="appearance-setting-body">
             <div class="appearance-palette-groups" role="group" aria-label="Familias de paletas">${Object.entries(paletteGroups).map(([key,label]) =>
               `<button type="button" class="btn" data-palette-group="${key}" aria-controls="appearance-palettes-${key}" aria-pressed="${activeGroup === key}">${label}</button>`
@@ -456,19 +478,27 @@ function editAppearance() {
         </button>
       </div>
     </section>
-  </div><footer><button type="button" class="btn primary" data-appearance-done>Listo</button></footer>`,'appearance')
+    <button type="button" class="ario-setting" data-robot-picker aria-haspopup="dialog">
+      ${robotPreview(appearance.robot)}<span>Estilo de Ario<small>${robotStyles[appearance.robot].label}</small></span>
+      ${menuIcon('chevron')}
+    </button>
+  </div><footer><button type="button" class="btn" data-theme-undo>${menuIcon('undo')}Deshacer</button>
+    <button type="button" class="btn primary" data-appearance-done>Listo</button></footer>`,'appearance')
   modal.querySelector('[data-robot-picker]').onclick = () => editRobotStyle(true)
-  const preset = modal.querySelector('[data-lime-preset]')
-  const lime = { palette:'graphiteLime',accent:'section',mode:'dark',backdrop:'graphite',neon:false,unified:true }
+  const presetsList = modal.querySelectorAll('[data-collection]')
+  const undo = modal.querySelector('[data-theme-undo]')
   const updatePreset = () => {
-    const active = Object.entries(lime).every(([key,value]) => appearance[key] === value)
-    preset.setAttribute('aria-pressed',String(active))
-    preset.querySelector('.lime-apply').textContent = active ? 'Activo' : 'Aplicar'
+    for (const button of presetsList) {
+      const key = button.dataset.collection
+      button.setAttribute('aria-pressed',String(appearance.palette === key && appearance.accent === 'section' &&
+        appearance.neon === Boolean(collections[key].neon) && appearance.unified && appearance.backdrop === 'graphite'))
+    }
+    undo.disabled = Object.keys(initial).every(key => appearance[key] === initial[key])
   }
   const swatches = modal.querySelector('.appearance-swatches')
   const currentPalette = modal.querySelector('[data-current-palette]')
   const currentAccent = modal.querySelector('[data-current-accent]')
-  const automaticAccent = scheme => appearance.unified || scheme.baseIndex !== undefined || scheme.group === 'scales' ? 'Color base' : 'Por sección'
+  const automaticAccent = scheme => appearance.unified || (scheme.group !== 'brand' && (scheme.baseIndex !== undefined || scheme.group === 'scales')) ? 'Color base' : 'Por sección'
   const updateAccentButtons = () => {
     updatePreset()
     const scheme = appearancePalettes[appearance.palette]
@@ -544,15 +574,23 @@ function editAppearance() {
     for (const key of ['neon','unified']) {
       modal.querySelector(`[data-${key}-toggle]`).setAttribute('aria-pressed',String(appearance[key]))
     }
-    updatePreset()
+    updateAccentButtons()
   }
-  preset.onclick = () => {
+  const setTheme = settings => {
     rememberLogo()
-    Object.assign(appearance,lime)
+    Object.assign(appearance,settings)
     saveAppearance()
-    modal.querySelector('[data-palette-group="brand"]').click()
+    picker.value = appearance.customColor
+    hexInput.value = appearance.customColor
+    const group = appearancePalettes[appearance.palette].group
+    modal.querySelector(`[data-palette-group="${group}"]`).click()
     syncSettings()
     updateSwatches()
+  }
+  undo.onclick = () => setTheme(initial)
+  for (const button of presetsList) button.onclick = () => {
+    const key = button.dataset.collection
+    setTheme({ palette:key,accent:'section',backdrop:'graphite',neon:Boolean(collections[key].neon),unified:true })
   }
   for (const key of ['mode','palette','backdrop']) {
     modal.querySelectorAll(`[data-theme-${key}]`).forEach(button => {
