@@ -3409,20 +3409,18 @@ function renderTaskOutline(tasks,label) {
     const project = nameBy(state.projects,task.project)
     const late = isOverdue(task,localDay())
     const people = assignees(task)
+    const review = safeHttpUrl(task.editLink || '')
     return `<li class="task-outline-item${open ? ' is-open' : ''}" data-outline="${esc(task.id)}">
       <div class="task-outline-row">
         <span class="task-outline-num">${index + 1}</span>
-        <button type="button" class="task-outline-name" data-outline-toggle="${esc(task.id)}" aria-expanded="${open}" aria-controls="outline-${esc(task.id)}">
-          <strong>${esc(task.title || 'Sin nombre')}</strong>
-          <small>${esc([project?.name,task.postType].filter(Boolean).join(' · ') || 'Sin proyecto')}</small>
-        </button>
-        <span class="task-outline-tags">${taskStatus(task)}${taskFormat(task)}</span>
+        <button type="button" class="task-outline-name" data-outline-toggle="${esc(task.id)}" aria-expanded="${open}" aria-controls="outline-${esc(task.id)}"
+          title="${esc([task.title,project?.name].filter(Boolean).join(' · '))}"><strong>${esc(task.title || 'Sin nombre')}</strong></button>
+        <span class="task-outline-tags"><span class="task-outline-status">${taskStatus(task)}</span><span class="task-outline-format">${taskFormat(task)}</span></span>
         <span class="task-outline-date${late ? ' is-late' : ''}" title="${esc(taskFieldLabel('due'))}">${menuIcon('calendar')}${task.due ? dateLabel(task.due) : 'Sin fecha'}</span>
-        <span class="task-outline-people" title="${esc(people.map(person => person.name).join(', ') || 'Sin asignar')}">${people.length
-          ? `<span class="stack" aria-hidden="true">${people.slice(0,3).map(person => avatar(person,true)).join('')}${people.length > 3 ? `<span class="avatar small task-outline-more">+${people.length - 3}</span>` : ''}</span><span class="sr-only">${esc(people.map(person => person.name).join(', '))}</span>`
-          : '<span class="task-outline-none">Sin asignar</span>'}</span>
+        <span class="task-outline-people">${people.length ? taskPeople(task) : '<span class="task-outline-none">Sin asignar</span>'}</span>
+        <span class="task-outline-review" title="${esc(taskFieldLabel('editLink'))}">${review ? taskLink(review,taskFieldLabel('editLink')) : '<span class="task-outline-none">Sin link</span>'}</span>
         <span class="task-outline-actions">
-          <button type="button" class="btn task-outline-open" data-outline-toggle="${esc(task.id)}" aria-expanded="${open}" aria-controls="outline-${esc(task.id)}">${open ? 'Cerrar' : 'Abrir'}</button>
+          <button type="button" class="task-outline-open" data-outline-toggle="${esc(task.id)}" aria-expanded="${open}" aria-controls="outline-${esc(task.id)}">${open ? 'Cerrar' : 'Abrir'}${menuIcon('chevron')}</button>
           ${taskDetails(task)}
         </span>
       </div>
