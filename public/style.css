@@ -5245,15 +5245,15 @@ team-notes :is(.notes-head,.notes-head strong,.notes-head>span,.note-author,.not
 team-notes [hidden]{display:none!important}
 .notes-head{
   flex-wrap:wrap;justify-content:space-between;padding:11px 13px;
-  background:color-mix(in srgb,var(--accent) 14%,var(--surface))
+  background:var(--accent);color:var(--on-accent)
 }
 .notes-head strong{font-size:14px;letter-spacing:-.02em}
-.notes-head .menu-icon{width:17px;height:17px;color:var(--accent-ink);flex:none}
+.notes-head .menu-icon{width:17px;height:17px;color:inherit;flex:none}
 team-notes .notes-head>span{
-  background:var(--accent);color:var(--on-accent);font-size:11px;font-weight:750;gap:4px;
+  background:var(--on-accent);color:var(--accent);font-size:11px;font-weight:750;gap:4px;
   border-radius:7px;padding:4px 8px;white-space:nowrap
 }
-.notes-head>span .menu-icon{width:13px;height:13px;color:inherit}
+.notes-head>span .menu-icon{width:13px;height:13px}
 .notes-thread{max-height:clamp(220px,32vh,330px);overflow:auto;padding:0 13px;scrollbar-width:thin}
 .notes-thread:not(:has(article)){padding-block:18px;font-size:13px;color:var(--theme-muted,var(--muted))}
 .notes-thread article{padding:11px 0}
