@@ -855,7 +855,7 @@ const build = '__IDEARIO_BUILD__'
 let appVersion = /^[a-f0-9]{12}$/.test(build) ? build : ''
 let versionNoticeShown = false
 const versionKey = 'ideario-version'
-const releaseNotes = 'Ahora puedes comentar y reaccionar en privado dentro de cada tarea.'
+const releaseNotes = 'Vuelve la vista Tabla en Marcas, con las columnas en el orden de la tarea y los enlaces al final.'
 
 async function applyUpdate() {
   if (saving || hasInlineDraft() || outlineBusy() || modal.open) {
@@ -1768,10 +1768,10 @@ function startLiveSync() {
     source.addEventListener('inbox', () => loadInbox(true))
     source.addEventListener('comments', () => liveComments?.())
     source.addEventListener('team-notes',event => {
-      const notes = app.querySelector('team-notes')
+      const notes = document.querySelector('team-notes')
       if (notes && notes.dataset.task === JSON.parse(event.data)) notes.load()
     })
-    source.addEventListener('open',() => app.querySelector('team-notes')?.load())
+    source.addEventListener('open',() => document.querySelector('team-notes')?.load())
   } catch {}
 }
 
@@ -3415,6 +3415,7 @@ async function removeBrandCover() {
   if (saved) notify('Portada quitada.')
 }
 
+let brandLayout = (() => { try { return localStorage.getItem('nexo-brand-layout') === 'table' ? 'table' : 'list' } catch { return 'list' } })()
 let brandSearch = ''
 let brandStatusFilter = ''
 let brandSort = 'original'
@@ -3464,7 +3465,7 @@ function renderBrandTaskGroups(tasks,brand,month) {
         <button type="button" class="btn brand-delete-table" data-action="remove-brand-table"
           data-id="${esc(JSON.stringify([brand.key,key || 'undated']))}" aria-label="Eliminar lista de ${esc(brand.name)} · ${esc(label)}">${menuIcon('trash')}Eliminar lista</button>
       </div>
-      ${renderTaskOutline(groupTasks,label)}
+      ${brandLayout === 'table' ? renderBrandTable(groupTasks,label,!open) : renderTaskOutline(groupTasks,label)}
     </details>`
   }).join('')
 }
@@ -3502,6 +3503,7 @@ function renderTaskOutline(tasks,label) {
 
 // El borrador interno no forma parte de los campos que guarda la tarea.
 const noteDrafts = new Map()
+const teamNotesPanel = task => `<team-notes data-task="${esc(task.id)}" role="region" aria-label="Observación de tarea"></team-notes>`
 customElements.define('team-notes',class extends HTMLElement {
   connectedCallback() {
     this.task = this.dataset.task
@@ -3691,7 +3693,7 @@ function renderOutlinePanel(task) {
             ${state.people.map(person => `<label class="assignee-pick"><input type="checkbox" name="people" value="${esc(person.id)}" ${people.includes(person.id) ? 'checked' : ''}>${avatar(person,true)}<span>${esc(person.name)}</span></label>`).join('') || '<small>Añade integrantes en Equipo.</small>'}
           </div>
         </fieldset>
-        <team-notes data-task="${esc(task.id)}" role="region" aria-label="Observación de tarea"></team-notes>
+        ${teamNotesPanel(task)}
       </section>
     </div>
     ${taskResourceFields(shown)}
@@ -3885,11 +3887,13 @@ function renderBrandTasks(brand) {
       </div>
     </div>
     <div class="brand-board-head">
-      <div><h2>Tareas</h2><p aria-live="polite"><span class="brand-board-count">${brandTaskCount(tasks)}</span> · Toca «Abrir» para ver y editar una tarea.</p></div>
+      <div><h2>Tareas</h2><p aria-live="polite"><span class="brand-board-count">${brandTaskCount(tasks)}</span> · ${brandLayout === 'table' ? 'Selecciona una celda para editar.' : 'Toca «Abrir» para ver y editar una tarea.'}</p></div>
     </div>
     <div class="brand-workspace">
       <nav class="brand-views" aria-label="Vistas de la marca">
-        <span class="brand-view-current" aria-current="page">${menuIcon('page')} Lista</span>
+        ${[['list','Lista','page'],['table','Tabla','menu']].map(([id,label,icon]) => brandLayout === id
+          ? `<span class="brand-view-current" aria-current="page">${menuIcon(icon)} ${label}</span>`
+          : `<button type="button" data-action="brand-layout" data-id="${id}">${menuIcon(icon)} ${label}</button>`).join('')}
         <button type="button" data-action="brand-timeline" data-id="${esc(brand.key)}">${menuIcon('timeline')} Cronograma</button>
       </nav>
       <div class="brand-toolbar">
@@ -3922,6 +3926,7 @@ function renderBrandTasks(brand) {
 }
 
 const inlineFields = {
+  description:'Descripción',
   title:'Nombre de la tarea', due:'Fecha de entrega', publishOn:'Fecha de publicación',
   status:'Estado', format:'Formato', copy:'Texto o copy', references:'Recursos referentes',
   people:'Responsables', project:'Proyecto', priority:'Prioridad',
@@ -3938,7 +3943,7 @@ function taskHeader(key,label) {
 }
 
 function editFieldLabels(column) {
-  const defaults = { ...inlineFields,description:'Descripción',planningMonth:'Mes del tablero',rowNumber:'N.º' }
+  const defaults = { ...inlineFields,planningMonth:'Mes del tablero',rowNumber:'N.º' }
   const fields = route === 'home' ? { ...defaults,...summaryColumns } : defaults
   const single = Object.hasOwn(fields,column)
   const keys = single ? [column] : Object.keys(fields)
@@ -3961,7 +3966,7 @@ function editFieldLabels(column) {
 const taskLabelFields = ['status','format','project','priority']
 // Textos largos: se muestran resumidos en la tabla y se leen o editan en una ventana flotante.
 const taskLinkFields = ['editLink','resourceLink']
-const taskTextFields = ['copy','notes','references','postType',...taskLinkFields]
+const taskTextFields = ['description','copy','notes','references','postType',...taskLinkFields]
 const priorities = [['Baja','Baja'],['Media','Media'],['Alta','Alta']]
 // Las prioridades guardan siempre Baja/Media/Alta; aquí solo cambia el nombre que se ve y el orden.
 const priorityName = (id,data = state) => data?.taskPriorityNames?.[id] || id
@@ -3998,6 +4003,7 @@ function inlineControl(task, key) {
     case 'priority': return taskChoices(key,task,undefined,true)
     case 'editLink':
     case 'resourceLink': return taskLinkField(task,key)
+    case 'description':
     case 'copy':
     case 'notes':
     case 'references': return area(label,key,task[key])
@@ -4262,6 +4268,7 @@ function openInlineEdit(button) {
     notify('Tarea actualizada.')
   }
   const focusTarget = form.querySelector('[aria-pressed="true"],input:checked') || form.querySelector('input:not([type=hidden]),select,textarea,button')
+  if (!floating && cell.closest('.brand-table')) form.scrollIntoView({ block:'nearest',inline:'nearest',behavior:'instant' })
   focusTarget.focus({ preventScroll:true })
   // En la ventana de texto el cursor queda al final, listo para seguir escribiendo.
   if (textPanel && focusTarget.matches('textarea')) focusTarget.setSelectionRange(focusTarget.value.length,focusTarget.value.length)
@@ -4375,6 +4382,52 @@ async function removeTaskLink(button) {
 function taskLinkCell(task,key) {
   const url = task[key] && safeHttpUrl(task[key])
   return taskCell(task,key,url ? menuIcon('edit') : '—',url ? 'task-link-cell' : '',url ? taskLink(url,taskFieldLabel(key)) + linkTrash(key) : '')
+}
+
+const brandColumns = [
+  'rowNumber','title','description','postType','copy','notes',
+  'status','format','priority','due','publishOn','people','teamNotes',
+  'references',...taskLinkFields
+]
+
+function renderBrandTable(tasks,label,lazy) {
+  const today = localDay()
+  const headers = brandColumns.map(key => {
+    const heading = key === 'teamNotes' ? 'Observación de tarea' : taskHeader(key,key === 'rowNumber' ? 'N.º' : inlineFields[key])
+    return `<th scope="col" data-task-field="${key}">${heading}</th>`
+  }).join('')
+  const row = (task,index) => `<tr>${brandColumns.map(key => {
+    switch (key) {
+      case 'rowNumber': return `<td data-task-field="rowNumber">${index + 1}</td>`
+      case 'title': return taskCell(task,key,esc(task.title),'task-title-cell',taskDetails(task))
+      case 'status': return taskCell(task,key,taskStatus(task))
+      case 'format': return taskCell(task,key,taskFormat(task))
+      case 'priority': return taskCell(task,key,priorityTag(task))
+      case 'due': return taskCell(task,key,dateLabel(task.due),isOverdue(task,today) ? 'delivery-late' : '')
+      case 'publishOn': return taskCell(task,key,dateLabel(task.publishOn))
+      case 'people': return taskCell(task,key,taskPeople(task))
+      case 'teamNotes': return `<td data-task-field="teamNotes"><button type="button" class="btn"
+        data-action="task-team-notes" data-id="${esc(task.id)}" aria-haspopup="dialog"
+        aria-label="Abrir observación de tarea de ${esc(task.title)}">${menuIcon('chat')} Abrir</button></td>`
+      case 'references': return brandResourceCell(task)
+      default: return taskLinkFields.includes(key) ? taskLinkCell(task,key) :
+        taskCell(task,key,task[key] ? `<span class="cell-clamp">${esc(task[key])}</span>` : '—','brand-copy')
+    }
+  }).join('')}</tr>`
+  return `<div class="table-wrap task-list-table brand-table" tabindex="0" role="region" aria-label="Tabla de tareas por marca: ${esc(label)}">
+    <table><thead><tr>${headers}</tr></thead><tbody>${deferRows(tasks,row,lazy)}</tbody></table>
+  </div>`
+}
+
+function brandResourceCell(task) {
+  const resourceLines = (task.references || '').split('\n')
+  const resources = task.references?.trim() ? `<ul class="brand-references">${resourceLines.map((text,index) => {
+    const line = text.trim()
+    if (!line) return ''
+    const url = safeHttpUrl(line)
+    return `<li>${url ? taskLink(url,taskFieldLabel('references')) + linkTrash('references',index) : esc(line)}</li>`
+  }).join('')}</ul>` : ''
+  return taskCell(task,'references',resources ? menuIcon('edit') : '—',resources ? 'resource-cell task-link-cell' : 'resource-cell',resources)
 }
 
 const projectTag = task => {
@@ -5695,7 +5748,21 @@ const actions = {
     const source = reducedMotion.matches ? null : button?.closest('.brand-overview-card')?.getBoundingClientRect()
     go(key,{ person:personFilter,source })
   },
+  'brand-layout': layout => {
+    if (outlineBusy() && !confirm('Tienes cambios sin guardar en una tarea. ¿Descartarlos?')) return
+    brandLayout = layout === 'table' ? 'table' : 'list'
+    try { localStorage.setItem('nexo-brand-layout',brandLayout) } catch {}
+    openOutline = ''
+    outlineDrafts.clear()
+    render()
+  },
   'brand-timeline': key => { timelineBrandKey = key; go('timeline') },
+  'task-team-notes': id => {
+    const task = nameBy(state.tasks,id)
+    if (!task) return
+    openDialog(task.title,teamNotesPanel(task),'chat')
+    modal.addEventListener('close',() => modal.querySelector('team-notes')?.remove(),{ once:true })
+  },
   'duplicate-month': () => editBrandMonth(currentBrand(),brandMonth()),
   'summary-filter': key => {
     summaryFilter = key

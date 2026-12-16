@@ -4271,15 +4271,6 @@ dialog.color-sheet::backdrop{background:#0008}
   :root #app #contenido .task-list-table th[data-task-field=people]{width:14%}
   :root #app #contenido .task-list-table th[data-task-field=status]{width:118px}
   :root #app #contenido .task-list-table th:is([data-task-field=editLink],[data-task-field=resourceLink]){width:132px}
-  :root #app #contenido .brand-table table{min-width:1400px}
-  :root #app #contenido .brand-table th[data-task-field=rowNumber]{width:42px}
-  :root #app #contenido .brand-table th[data-task-field=title]{width:12%}
-  :root #app #contenido .brand-table th[data-task-field=people]{width:10%}
-  :root #app #contenido .brand-table th[data-task-field=due]{width:85px}
-  :root #app #contenido .brand-table th[data-task-field=publishOn]{width:94px}
-  :root #app #contenido .brand-table th[data-task-field=format]{width:104px}
-  :root #app #contenido .brand-table th[data-task-field=notes]{width:8%}
-  :root #app #contenido .brand-table th[data-task-field=references]{width:128px}
   :root #app #contenido .task-list-table thead{display:table-header-group;position:static;width:auto;height:auto;clip-path:none;overflow:visible}
   :root #app #contenido .task-list-table tbody{display:table-row-group}
   :root #app #contenido .task-list-table tr:not([hidden]){
@@ -5284,7 +5275,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 .notes-composer .notes-reply{justify-content:space-between;margin:0 0 6px;padding:2px 6px}
 .notes-entry{background:var(--raised);border-radius:11px;padding:5px 6px 5px 10px}
 .notes-entry:focus-within{outline:2px solid var(--accent-ink)}
-:root #app #contenido team-notes .notes-entry textarea{
+:root :is(#app #contenido,#modal) team-notes .notes-entry textarea{
   min-width:0;flex:1;min-height:36px;max-height:120px;resize:none;field-sizing:content;outline:0;
   padding:8px 0;background:none;border:0;border-radius:0;color:inherit;font:inherit;line-height:20px;box-shadow:none
 }
@@ -5296,9 +5287,44 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 }
 @media(pointer:coarse),(max-width:700px){
   team-notes button{min-height:36px;min-width:36px}
-  :root #app #contenido team-notes .notes-entry textarea{font-size:16px}
+  :root :is(#app #contenido,#modal) team-notes .notes-entry textarea{font-size:16px}
 }
 @container (max-width: 270px){
   .note-reactions>span{width:100%}
   team-notes .note-reactions [data-emoji]{min-width:0;flex:1;padding-inline:0;gap:1px}
+}
+
+/* Vista Tabla de la marca */
+:root #app #contenido .brand-table.table-wrap{overflow:auto;max-width:100%;scrollbar-width:thin}
+:root #app #contenido .brand-table table{display:table;table-layout:fixed;width:100%;min-width:2180px;border-collapse:separate;border-spacing:0}
+:root #app #contenido .brand-table th[data-task-field=rowNumber]{width:44px}
+:root #app #contenido .brand-table th[data-task-field=title]{width:220px}
+:root #app #contenido .brand-table th[data-task-field=people]{width:190px}
+:root #app #contenido .brand-table th:is([data-task-field=due],[data-task-field=publishOn]){width:108px}
+:root #app #contenido .brand-table th:is([data-task-field=status],[data-task-field=format]){width:126px}
+:root #app #contenido .brand-table th:is([data-task-field=priority],[data-task-field=teamNotes]){width:112px}
+:root #app #contenido .brand-table th:is([data-task-field=editLink],[data-task-field=resourceLink]){width:146px}
+:root #app #contenido .brand-table th[data-task-field=references]{width:164px}
+:root #app #contenido .brand-table td[data-task-field=teamNotes] .btn{padding:5px 10px;font-size:12px;gap:5px}
+:root #app #contenido .brand-table .brand-copy .cell-trigger{max-width:100%;white-space:normal}
+:root #app #contenido .brand-table table:has(td[data-task-field=due] form) th[data-task-field=due],
+:root #app #contenido .brand-table table:has(td[data-task-field=publishOn] form) th[data-task-field=publishOn]{width:185px}
+:root #app #contenido .brand-table .inline-task-actions{flex-wrap:wrap}
+@media(min-width:701px){
+  :root #app #contenido .brand-table table tr>[data-task-field=title]{position:sticky;left:0;z-index:1;box-shadow:1px 0 var(--task-line)}
+  :root #app #contenido .brand-table table tbody tr:nth-child(n)>td.task-title-cell{background:var(--surface)}
+}
+@media(max-width:700px){
+  :root #app #contenido .brand-views{display:flex;max-width:100%;gap:2px}
+  :root #app #contenido .brand-views>*{padding:7px 5px;gap:4px;flex:auto;justify-content:center;font-size:12px}
+  :root #app #contenido .brand-table thead{display:table-header-group;position:static;clip-path:none;width:auto;height:auto;overflow:visible}
+  :root #app #contenido .brand-table tbody{display:table-row-group}
+  :root #app #contenido .brand-table table tbody tr:not([hidden]){display:table-row}
+  :root #app #contenido .brand-table table tr>:is(th,td){display:table-cell;padding:8px;font-size:13px;border:0;border-bottom:1px solid var(--task-line);white-space:normal;vertical-align:middle}
+  :root #app #contenido .brand-table table tr>th{font-size:12px;background:var(--raised)}
+  :root #app #contenido .brand-table .task-cell::before{display:none}
+  :root #app #contenido .brand-table .task-cell-view{align-items:center}
+}
+@media(max-width:360px){
+  :root #app #contenido .brand-views .menu-icon{display:none}
 }
