@@ -240,7 +240,10 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
       }
       if (report) report.browsers++
       try {
-        await webpush.sendNotification(entry.subscription,message,{ TTL:86400,urgency:'normal' })
+        const apple = /^https:\/\/(?:[a-z0-9-]+\.)*push\.apple\.com\//i.test(entry.subscription.endpoint)
+        await webpush.sendNotification(entry.subscription,message,{
+          TTL:report ? 60 : 86400,urgency:apple || report ? 'high' : 'normal',timeout:15000
+        })
         sent++
       } catch (error) {
         if ([404,410].includes(error?.statusCode)) {
@@ -586,7 +589,9 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
       if (path === '/api/push/test') {
         if (body.endpoint !== undefined && (typeof body.endpoint !== 'string' || !body.endpoint.startsWith('https://'))) return json(res,400,{ error:'Dispositivo inválido.' })
         const report = { phones:0,phonesSent:0,browsers:0,phoneError:'' }
-        const sent = await sendTo([email],{ title:'Ideario App',body:'¡Las notificaciones funcionan en este dispositivo!',url:'/#home',tag:'test',card:plainCard('Prueba','¡Las notificaciones funcionan en este dispositivo!') },report,body.endpoint)
+        const testId = body.endpoint && typeof body.testId === 'string' && /^[a-f0-9-]{36}$/i.test(body.testId) ? body.testId : undefined
+        const sent = await sendTo([email],{ title:'Ideario App',body:'Prueba de notificaciones',url:'/#home',
+          tag:testId || 'test',testId,card:plainCard('Prueba','Aviso de prueba recibido en este dispositivo.') },report,body.endpoint)
         return json(res,200,{ sent,...report })
       }
       // Registro del teléfono desde la app de Android (token de Firebase).

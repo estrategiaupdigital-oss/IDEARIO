@@ -96,10 +96,21 @@ self.addEventListener('push', event => {
     ],
     data:{ url:data.url || '/',link:cardLink(data) }
   }
-  // Safari puede mostrar el aviso aunque no admita botones de acción.
-  if (self.Notification?.maxActions === 0) delete options.actions
-  event.waitUntil(self.registration.showNotification(title,options).catch(() =>
-    self.registration.showNotification(title,{ body:options.body,data:options.data })))
+  // Mostrar de inmediato, incluso en Safari sin acciones ni vibración.
+  event.waitUntil((async () => {
+    let shown = false
+    try {
+      if (self.Notification?.maxActions === 0) delete options.actions
+      try { await self.registration.showNotification(title,options) }
+      catch { await self.registration.showNotification(title,{ body:options.body,data:options.data }) }
+      shown = true
+    } finally {
+      if (data.testId) {
+        const windows = await self.clients.matchAll({ type:'window',includeUncontrolled:true })
+        for (const client of windows) client.postMessage({ type:'push-test',testId:data.testId,shown })
+      }
+    }
+  })())
 })
 
 self.addEventListener('notificationclick', event => {

@@ -359,7 +359,10 @@ test('Web Push prueba solo el dispositivo elegido de la cuenta y retira registro
   const push = t.mock.method(webpush,'sendNotification',async () => {})
   assert.equal((await call(sol,'test',{ endpoint })).sent,0)
   assert.equal((await call(ana,'test',{ endpoint:'' })).status,400)
-  assert.equal((await call(ana,'test',{ endpoint })).sent,1)
+  const testId = crypto.randomUUID()
+  assert.equal((await call(ana,'test',{ endpoint,testId })).sent,1)
+  assert.equal(JSON.parse(push.mock.calls[0].arguments[1]).testId,testId)
+  assert.equal(push.mock.calls[0].arguments[2].urgency,'high')
   assert.equal(push.mock.callCount(),1)
   assert.equal(push.mock.calls[0].arguments[0].endpoint,endpoint)
   push.mock.mockImplementation(async () => { throw Object.assign(Error(),{ statusCode:410 }) })
@@ -405,21 +408,23 @@ test('iPhone e iPad requieren el icono de inicio y Mac permite activar desde Saf
       subscribe:async options => {
         assert.equal(options.userVisibleOnly,true)
         assert.equal(options.applicationServerKey.length,65)
-        return { endpoint,toJSON:() => ({ endpoint }) }
+        return { endpoint,toJSON:() => ({ endpoint }),unsubscribe:async () => calls.push('unsubscribe') }
       }
     }
     const Notification = { permission:'default',requestPermission:async () => {
       calls.push('permission')
       return 'granted'
     } }
+    let listener,token
     const context = {
-      window:{ isSecureContext:true,Notification },nativeApp:null,Notification,form,
-      navigator:{ platform,userAgent:platform,standalone,maxTouchPoints:touch,serviceWorker:{ ready:Promise.resolve({ pushManager }) } },
+      crypto,window:{ isSecureContext:true,Notification },nativeApp:null,Notification,form,
+      navigator:{ platform,userAgent:platform,standalone,maxTouchPoints:touch,serviceWorker:{ ready:Promise.resolve({ pushManager }),
+        addEventListener:(_,fn) => { listener = fn },removeEventListener:() => { listener = null } } },
       matchMedia:() => ({ matches:false }),atob,btoa,clearTimeout,setTimeout,
       accessRequest:async (path,method,body) => {
         calls.push(path)
         if (path === '/api/push/key') return webpush.generateVAPIDKeys()
-        if (path === '/api/push/test') assert.equal(body.endpoint,endpoint)
+        if (path === '/api/push/test') { assert.equal(body.endpoint,endpoint); token = body.testId }
         return { sent:1 }
       }
     }
@@ -438,5 +443,34 @@ test('iPhone e iPad requieren el icono de inicio y Mac permite activar desde Saf
     assert.equal(controls['[data-push-test]'].hidden,false)
     await controls['[data-push-test]'].click()
     assert.deepEqual(calls,['/api/push/key','permission','/api/push/subscribe','/api/push/test'])
+    listener({ data:{ type:'push-test',testId:'otra prueba',shown:true } })
+    assert.match(controls['[data-push-status]'].textContent,/Esperando confirmación/)
+    listener({ data:{ type:'push-test',testId:token,shown:true } })
+    assert.match(controls['[data-push-status]'].textContent,/Prueba recibida/)
+    assert.equal(listener,null)
+    await controls['[data-push-renew]'].click()
+    assert.deepEqual(calls.slice(-4),['unsubscribe','/api/push/unsubscribe','/api/push/key','/api/push/subscribe'])
   }
+})
+
+test('La confirmación se envía tras mostrar la notificación, incluso si hay que quitar las acciones',async () => {
+  let push,work,attempts = 0
+  const messages = []
+  const self = {
+    addEventListener:(name,handler) => { if (name === 'push') push = handler },
+    clients:{ matchAll:async () => [{ postMessage:data => messages.push(data) }] },
+    registration:{ showNotification:async (_,options) => {
+      attempts++
+      assert.equal(messages.length,0)
+      if (options.actions) throw Error('Acciones no disponibles')
+    } }
+  }
+  runInNewContext(readFileSync(new URL('../public/sw.js',import.meta.url),'utf8'),{ self,URL })
+  const testId = crypto.randomUUID()
+  push({ data:{ json:() => ({ title:'Prueba',testId }) },waitUntil:promise => { work = promise } })
+  await work
+  assert.equal(attempts,2)
+  assert.equal(messages.length,1)
+  assert.equal(messages[0].testId,testId)
+  assert.equal(messages[0].shown,true)
 })

@@ -855,7 +855,7 @@ const build = '__IDEARIO_BUILD__'
 let appVersion = /^[a-f0-9]{12}$/.test(build) ? build : ''
 let versionNoticeShown = false
 const versionKey = 'ideario-version'
-const releaseNotes = 'Activa los avisos en iPhone, iPad o Mac desde Editar perfil y envía una prueba a ese dispositivo.'
+const releaseNotes = 'En Editar perfil puedes renovar los avisos y confirmar si la prueba llegó a este dispositivo.'
 
 async function applyUpdate() {
   if (saving || hasInlineDraft() || outlineBusy() || modal.open) {
@@ -1587,6 +1587,7 @@ function pushSettings() {
     <div class="profile-notification-actions">
       <button class="btn" type="button" data-push-enable hidden>Activar en este dispositivo</button>
       <button class="btn" type="button" data-push-test hidden>Enviar prueba</button>
+      <button class="btn" type="button" data-push-renew hidden>Renovar avisos</button>
     </div>
   </section>`
 }
@@ -1623,16 +1624,17 @@ function setupPushSettings(form) {
   const status = section.querySelector('[data-push-status]')
   const enable = section.querySelector('[data-push-enable]')
   const test = section.querySelector('[data-push-test]')
+  const renew = section.querySelector('[data-push-renew]')
   let device
   function retry(message) {
     status.textContent = message
-    test.hidden = true
+    test.hidden = renew.hidden = true
     enable.hidden = false
     enable.textContent = 'Conectar de nuevo'
   }
   function connected() {
     enable.hidden = true
-    test.hidden = false
+    test.hidden = renew.hidden = false
     status.textContent = 'Este dispositivo está registrado. Pulsa «Enviar prueba» para comprobar los avisos.'
   }
   async function update() {
@@ -1736,12 +1738,58 @@ function setupPushSettings(form) {
       enable.disabled = false
     }
   })
-  test.addEventListener('click', async () => {
-    test.disabled = true
+  renew.addEventListener('click',async () => {
+    renew.disabled = test.disabled = true
     try {
-      const result = await accessRequest('/api/push/test','POST',nativeApp ? {} : { endpoint:device.subscription.endpoint })
+      const old = device.subscription
+      const subscription = old.toJSON()
+      await old.unsubscribe()
+      device.subscription = null
+      await accessRequest('/api/push/unsubscribe','POST',{ subscription }).catch(() => {})
+      device = await prepareWebPush()
+      await connectWebPush(device)
+      connected()
+      status.textContent = 'Registro renovado. Pulsa «Enviar prueba» y deja abierta esta ventana.'
+    } catch {
+      device = null
+      retry('Vuelve a conectar este dispositivo para terminar de renovar los avisos.')
+    } finally {
+      renew.disabled = test.disabled = false
+    }
+  })
+  test.addEventListener('click', async () => {
+    test.disabled = renew.disabled = true
+    const testId = nativeApp ? null : crypto.randomUUID()
+    let timer,received = false
+    const finish = () => {
+      clearTimeout(timer)
+      if (testId) navigator.serviceWorker.removeEventListener('message',receipt)
+      test.disabled = renew.disabled = false
+    }
+    const receipt = event => {
+      if (event.data?.type !== 'push-test' || event.data.testId !== testId) return
+      received = true
+      status.textContent = event.data.shown
+        ? 'Prueba recibida en este dispositivo. Si no viste el aviso, revisa las tiras de notificación, el resumen programado y el modo Concentración.'
+        : 'La prueba llegó, pero el sistema no permitió mostrar el aviso. Revisa los permisos de notificaciones de Ideario.'
+      finish()
+    }
+    if (testId) {
+      navigator.serviceWorker.addEventListener('message',receipt)
+      status.textContent = 'Enviando prueba a este dispositivo…'
+    }
+    try {
+      const result = await accessRequest('/api/push/test','POST',nativeApp ? {} : { endpoint:device.subscription.endpoint,testId })
       if (!nativeApp) {
-        if (result.sent) status.textContent = 'El servicio aceptó la prueba. Revisa las notificaciones de este dispositivo y el modo Concentración.'
+        if (received) return
+        if (result.sent) {
+          status.textContent = 'El servicio aceptó la prueba. Esperando confirmación de este dispositivo…'
+          timer = setTimeout(() => {
+            status.textContent = 'Sin confirmación tras 15 segundos. Si no llegó el aviso, pulsa «Renovar avisos» y repite la prueba.'
+            finish()
+          },15000)
+          return
+        }
         else if (result.expired) {
           await device.subscription.unsubscribe().catch(() => {})
           device.subscription = null
@@ -1753,9 +1801,10 @@ function setupPushSettings(form) {
       else if (nativeApp && !result.phonesSent) status.textContent = 'Firebase no entregó el aviso: ' + (result.phoneError || 'sin detalle') + '. Muestra este mensaje a la administración.'
       else status.textContent = result.sent ? 'Prueba enviada' + (result.phones !== undefined ? ` (${result.phonesSent || 0} ${result.phonesSent === 1 ? 'teléfono' : 'teléfonos'} con la app, ${result.browsers || 0} ${result.browsers === 1 ? 'navegador' : 'navegadores'})` : '') + '. Debería llegar en unos segundos.' : 'No hay dispositivos activos para tu cuenta.'
     } catch (error) {
-      status.textContent = error.message
+      if (!received) status.textContent = error.message
+    } finally {
+      if (!timer) finish()
     }
-    test.disabled = false
   })
   update().catch(() => { status.textContent = 'No se pudo revisar el estado de las notificaciones.' })
 }
