@@ -215,14 +215,20 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
 
   const personByEmail = (state,email) => email ? state.people.find(person => plain(person.email) === plain(email)) : undefined
 
-  async function sendTo(emails,{ actorId,...payload },report) {
+  async function sendTo(emails,{ actorId,...payload },report,testEndpoint) {
     const targets = new Set([...emails].map(plain).filter(Boolean))
     if (!targets.size) return 0
     if (!report) remember(targets,payload,actorId)
-    const message = JSON.stringify(payload)
+    // APNs admite 4096 bytes, incluido el cifrado de Web Push.
+    let message = JSON.stringify(payload)
+    if (Buffer.byteLength(message) > 3993) {
+      const { title,body,url } = payload
+      message = JSON.stringify({ title:title?.slice(0,120),body:body?.slice(0,300),url })
+      if (Buffer.byteLength(message) > 3993) message = JSON.stringify({ title:'Ideario App',body:'Tienes un aviso nuevo.',url:'/#home' })
+    }
     let sent = 0
     const gone = new Set()
-    await Promise.all(subscriptions.filter(entry => targets.has(entry.email)).map(async entry => {
+    await Promise.all(subscriptions.filter(entry => targets.has(entry.email) && (!testEndpoint || entry.subscription?.endpoint === testEndpoint)).map(async entry => {
       // App de Android: aviso por Firebase Cloud Messaging.
       if (entry.fcm) {
         const result = await fcm.send(entry.fcm,payload)
@@ -237,7 +243,14 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
         await webpush.sendNotification(entry.subscription,message,{ TTL:86400,urgency:'normal' })
         sent++
       } catch (error) {
-        if ([404,410].includes(error?.statusCode)) gone.add(entry.subscription.endpoint)
+        if ([404,410].includes(error?.statusCode)) {
+          gone.add(entry.subscription.endpoint)
+          if (report) report.expired = true
+        } else if (report) {
+          report.webError = [401,403].includes(error?.statusCode)
+            ? 'El servicio rechazó la firma de Ideario. Pide a la administración que revise las claves de notificaciones.'
+            : 'No se pudo enviar el aviso. Comprueba la conexión e inténtalo de nuevo.'
+        }
       }
     }))
     if (gone.size) {
@@ -571,8 +584,9 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
       const body = await readBody(req)
       const email = plain(user.email)
       if (path === '/api/push/test') {
+        if (body.endpoint !== undefined && (typeof body.endpoint !== 'string' || !body.endpoint.startsWith('https://'))) return json(res,400,{ error:'Dispositivo inválido.' })
         const report = { phones:0,phonesSent:0,browsers:0,phoneError:'' }
-        const sent = await sendTo([email],{ title:'Ideario App',body:'¡Las notificaciones funcionan en este dispositivo!',url:'/#home',tag:'test',card:plainCard('Prueba','¡Las notificaciones funcionan en este dispositivo!') },report)
+        const sent = await sendTo([email],{ title:'Ideario App',body:'¡Las notificaciones funcionan en este dispositivo!',url:'/#home',tag:'test',card:plainCard('Prueba','¡Las notificaciones funcionan en este dispositivo!') },report,body.endpoint)
         return json(res,200,{ sent,...report })
       }
       // Registro del teléfono desde la app de Android (token de Firebase).

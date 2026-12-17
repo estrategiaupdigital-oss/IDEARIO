@@ -82,7 +82,8 @@ function cardLink(data) {
 self.addEventListener('push', event => {
   let data = {}
   try { data = event.data ? event.data.json() : {} } catch { data = { body:event.data?.text() } }
-  event.waitUntil(self.registration.showNotification(data.title || 'Ideario App', {
+  const title = data.title || 'Ideario App'
+  const options = {
     body:cardText(data),
     icon:'/icon-192.png?v=ideario',
     badge:'/icon-192.png?v=ideario',
@@ -94,7 +95,11 @@ self.addEventListener('push', event => {
       ...(cardLink(data) ? [{ action:'link',title:'Link' }] : [])
     ],
     data:{ url:data.url || '/',link:cardLink(data) }
-  }))
+  }
+  // Safari puede mostrar el aviso aunque no admita botones de acción.
+  if (self.Notification?.maxActions === 0) delete options.actions
+  event.waitUntil(self.registration.showNotification(title,options).catch(() =>
+    self.registration.showNotification(title,{ body:options.body,data:options.data })))
 })
 
 self.addEventListener('notificationclick', event => {

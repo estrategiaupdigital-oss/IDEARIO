@@ -346,3 +346,97 @@ test('La actividad de clientes respeta al responsable y la mención tiene priori
   assert.equal((await list(sol)).pending,0)
   assert.equal((await list(ana)).pending,1)
 })
+
+test('Web Push prueba solo el dispositivo elegido de la cuenta y retira registros vencidos',async t => {
+  const endpoint = 'https://web.push.apple.com/iphone'
+  const saved = {}
+  const team = createTeam(null,() => ({ people:[],tasks:[] }),{},memoryStore(saved))
+  const call = (user,action,body) => team.handle({ method:'POST',headers:{ 'user-agent':'iPhone Safari' } },null,'/api/push/'+action,user,json,async () => body)
+  const keys = { p256dh:'public',auth:'auth' }
+  for (const url of [endpoint,'https://web.push.apple.com/mac']) {
+    assert.equal((await call(ana,'subscribe',{ subscription:{ endpoint:url,keys } })).status,200)
+  }
+  const push = t.mock.method(webpush,'sendNotification',async () => {})
+  assert.equal((await call(sol,'test',{ endpoint })).sent,0)
+  assert.equal((await call(ana,'test',{ endpoint:'' })).status,400)
+  assert.equal((await call(ana,'test',{ endpoint })).sent,1)
+  assert.equal(push.mock.callCount(),1)
+  assert.equal(push.mock.calls[0].arguments[0].endpoint,endpoint)
+  push.mock.mockImplementation(async () => { throw Object.assign(Error(),{ statusCode:410 }) })
+  const result = await call(ana,'test',{ endpoint })
+  assert.equal(result.sent,0)
+  assert.equal(result.expired,true)
+  assert.deepEqual(saved['push-subscriptions'].map(item => item.subscription.endpoint),['https://web.push.apple.com/mac'])
+})
+
+test('En Safari sin botones, tocar el aviso abre la marca y conserva el mes',async () => {
+  const events = {}
+  let work,notification,opened
+  const self = {
+    Notification:{ maxActions:0 },location:{ origin:'https://ideario.example' },
+    addEventListener:(key,handler) => { events[key] = handler },
+    registration:{ showNotification:async (_,options) => { notification = options } },
+    clients:{ matchAll:async () => [],openWindow:target => { opened = target } }
+  }
+  runInNewContext(readFileSync(new URL('../public/sw.js',import.meta.url),'utf8'),{ self,URL })
+  const waitUntil = promise => { work = promise }
+  const url = '/#brands/casa%20viva?mes=2027-01'
+  events.push({ data:{ json:() => ({ url,title:'Revisión',body:'Nueva entrega' }) },waitUntil })
+  await work
+  assert.equal(notification.actions,undefined)
+  assert.equal(notification.body,'Nueva entrega')
+  events.notificationclick({ notification:{ ...notification,close() {} },waitUntil })
+  await work
+  assert.equal(opened,self.location.origin + url)
+})
+
+test('iPhone e iPad requieren el icono de inicio y Mac permite activar desde Safari',async () => {
+  const js = readFileSync(new URL('../public/app.js',import.meta.url),'utf8')
+  const settings = js.slice(js.indexOf('const pushSupported ='),js.indexOf('function chromeDestination')) +
+    js.slice(js.indexOf('function pushKeyBytes'),js.indexOf('// Al iniciar sesión con Google:'))
+  for (const [platform,standalone,touch] of [['iPhone',false,5],['MacIntel',false,5],['iPhone',true,5],['MacIntel',false,0]]) {
+    const calls = []
+    const controls = {}
+    const form = { querySelector:key => controls[key] ??= { dataset:{},hidden:true,addEventListener(type,fn) { this[type] = fn } } }
+    controls['[data-push-settings]'] = form
+    const endpoint = 'https://web.push.apple.com/example'
+    const pushManager = {
+      getSubscription:async () => null,
+      subscribe:async options => {
+        assert.equal(options.userVisibleOnly,true)
+        assert.equal(options.applicationServerKey.length,65)
+        return { endpoint,toJSON:() => ({ endpoint }) }
+      }
+    }
+    const Notification = { permission:'default',requestPermission:async () => {
+      calls.push('permission')
+      return 'granted'
+    } }
+    const context = {
+      window:{ isSecureContext:true,Notification },nativeApp:null,Notification,form,
+      navigator:{ platform,userAgent:platform,standalone,maxTouchPoints:touch,serviceWorker:{ ready:Promise.resolve({ pushManager }) } },
+      matchMedia:() => ({ matches:false }),atob,btoa,clearTimeout,setTimeout,
+      accessRequest:async (path,method,body) => {
+        calls.push(path)
+        if (path === '/api/push/key') return webpush.generateVAPIDKeys()
+        if (path === '/api/push/test') assert.equal(body.endpoint,endpoint)
+        return { sent:1 }
+      }
+    }
+    runInNewContext(settings+'\nsetupPushSettings(form)',context)
+    await new Promise(resolve => setImmediate(resolve))
+    const enable = controls['[data-push-enable]']
+    if (touch && !standalone) {
+      assert.match(controls['[data-push-status]'].textContent,/pantalla de inicio/)
+      assert.equal(enable.hidden,true)
+      assert.deepEqual(calls,[])
+      continue
+    }
+    assert.equal(enable.hidden,false)
+    assert.deepEqual(calls,['/api/push/key'])
+    await enable.click()
+    assert.equal(controls['[data-push-test]'].hidden,false)
+    await controls['[data-push-test]'].click()
+    assert.deepEqual(calls,['/api/push/key','permission','/api/push/subscribe','/api/push/test'])
+  }
+})

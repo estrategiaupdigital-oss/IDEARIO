@@ -855,7 +855,7 @@ const build = '__IDEARIO_BUILD__'
 let appVersion = /^[a-f0-9]{12}$/.test(build) ? build : ''
 let versionNoticeShown = false
 const versionKey = 'ideario-version'
-const releaseNotes = 'Ahora puedes copiar Descripción, Caption y Texto o copy con un solo toque.'
+const releaseNotes = 'Activa los avisos en iPhone, iPad o Mac desde Editar perfil y envía una prueba a ese dispositivo.'
 
 async function applyUpdate() {
   if (saving || hasInlineDraft() || outlineBusy() || modal.open) {
@@ -1467,7 +1467,7 @@ async function registerNativePush() {
   return result
 }
 const pushSupported = () => nativeApp ? nativePushState() !== 'unavailable'
-  : 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !window.IDEARIO_PREVIEW
+  : 'serviceWorker' in navigator && 'Notification' in window && !window.IDEARIO_PREVIEW && (!appleDevice() || installedApp())
 // En un celular Android los avisos llegan solo por Ideario App: así al tocarlos se abre la app y no el navegador.
 const androidBrowser = () => !nativeApp && /Android/i.test(navigator.userAgent) && !window.IDEARIO_PREVIEW
 async function dropBrowserPush() {
@@ -1594,8 +1594,14 @@ function pushKeyBytes(key) {
   const base64 = (key + '='.repeat((4 - key.length % 4) % 4)).replace(/-/g,'+').replace(/_/g,'/')
   return Uint8Array.from(atob(base64),char => char.charCodeAt(0))
 }
-async function subscribePush() {
-  const registration = await navigator.serviceWorker.ready
+// Preparar la clave antes del toque para que Safari conserve la activación del usuario.
+async function prepareWebPush() {
+  let timer
+  const registration = await Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise((_,reject) => { timer = setTimeout(() => reject(Error('El servicio de avisos no respondió.')),12000) })
+  ]).finally(() => clearTimeout(timer))
+  if (!registration.pushManager) throw Error('Este navegador no admite notificaciones web.')
   const { publicKey } = await accessRequest('/api/push/key')
   const key = pushKeyBytes(publicKey)
   let subscription = await registration.pushManager.getSubscription()
@@ -1604,8 +1610,12 @@ async function subscribePush() {
     await subscription.unsubscribe()
     subscription = null
   }
-  subscription ??= await registration.pushManager.subscribe({ userVisibleOnly:true,applicationServerKey:key })
-  await accessRequest('/api/push/subscribe','POST',{ subscription:subscription.toJSON() })
+  return { manager:registration.pushManager,key,subscription }
+}
+
+async function connectWebPush(device) {
+  device.subscription ??= await device.manager.subscribe({ userVisibleOnly:true,applicationServerKey:device.key })
+  await accessRequest('/api/push/subscribe','POST',{ subscription:device.subscription.toJSON() })
 }
 function setupPushSettings(form) {
   const section = form.querySelector('[data-push-settings]')
@@ -1613,6 +1623,18 @@ function setupPushSettings(form) {
   const status = section.querySelector('[data-push-status]')
   const enable = section.querySelector('[data-push-enable]')
   const test = section.querySelector('[data-push-test]')
+  let device
+  function retry(message) {
+    status.textContent = message
+    test.hidden = true
+    enable.hidden = false
+    enable.textContent = 'Conectar de nuevo'
+  }
+  function connected() {
+    enable.hidden = true
+    test.hidden = false
+    status.textContent = 'Este dispositivo está registrado. Pulsa «Enviar prueba» para comprobar los avisos.'
+  }
   async function update() {
     enable.hidden = test.hidden = true
     if (nativeApp) {
@@ -1656,23 +1678,36 @@ function setupPushSettings(form) {
       status.innerHTML = 'En el celular los avisos llegan por <b>Ideario App</b>: al tocarlos se abre la app directamente. <a href="/descargas/Ideario-App.apk" download>Descargar Ideario App</a>'
       return
     }
+    if (!window.isSecureContext) {
+      status.textContent = 'Abre Ideario mediante HTTPS para activar los avisos.'
+      return
+    }
+    if (appleDevice() && !installedApp()) {
+      status.textContent = 'En iPhone o iPad con iOS o iPadOS 16.4 o posterior, abre Ideario en Safari. Toca Compartir → Añadir a pantalla de inicio. Abre la app desde el icono, inicia sesión y vuelve a Editar perfil → Notificaciones.'
+      return
+    }
     if (!pushSupported()) {
-      status.textContent = appleDevice() && !installedApp()
-        ? 'En iPhone o iPad primero añade Ideario a la pantalla de inicio (Compartir → Añadir a pantalla de inicio) y ábrela desde ese icono.'
-        : 'Este navegador no admite notificaciones.'
+      status.textContent = 'Este navegador no admite notificaciones. En dispositivos Apple, actualiza el sistema y usa Safari.'
       return
     }
     if (Notification.permission === 'denied') {
-      status.textContent = 'Las notificaciones están bloqueadas para Ideario. Permítelas en los ajustes del navegador o del teléfono.'
+      status.textContent = appleDevice()
+        ? 'Ve a Ajustes → Notificaciones → Ideario App y activa Permitir notificaciones. Vuelve a abrir la app.'
+        : 'Permite los avisos de Ideario en el navegador y en los ajustes de notificaciones del sistema. Después vuelve a abrir la app.'
       return
     }
-    const registration = await navigator.serviceWorker.ready
-    const active = Notification.permission === 'granted' && await registration.pushManager.getSubscription()
-    status.textContent = active
-      ? 'Activas en este dispositivo para menciones, tareas y fechas importantes.'
-      : 'Recibe avisos de menciones, tareas completadas o vencidas, cambios y el resumen semanal.'
-    enable.hidden = Boolean(active)
-    test.hidden = !active
+    try {
+      device = await prepareWebPush()
+      if (Notification.permission === 'granted' && device.subscription) {
+        await connectWebPush(device)
+        connected()
+      } else {
+        status.textContent = 'Recibe avisos de menciones, tareas y fechas importantes. Toca Activar y elige Permitir.'
+        enable.hidden = false
+      }
+    } catch (error) {
+      retry('No se pudo registrar este dispositivo. ' + error.message)
+    }
   }
   enable.addEventListener('click', async () => {
     if (enable.dataset.native === 'settings') return nativeApp.openNotificationSettings()
@@ -1686,23 +1721,34 @@ function setupPushSettings(form) {
       enable.disabled = false
       return update().catch(() => {})
     }
+    if (!device) return update().finally(() => { enable.disabled = false })
     try {
-      if (await Notification.requestPermission() !== 'granted') throw Object.assign(Error('No se concedió el permiso de notificaciones.'),{ spanish:true })
-      await subscribePush()
-      notify('Notificaciones activadas en este dispositivo.')
+      if (Notification.permission !== 'granted' && await Notification.requestPermission() !== 'granted') {
+        if (Notification.permission === 'denied') return update()
+        status.textContent = 'Autoriza las notificaciones para recibir avisos.'
+        return
+      }
+      await connectWebPush(device)
+      connected()
     } catch (error) {
-      status.textContent = error.spanish ? error.message : 'No se pudieron activar las notificaciones en este dispositivo. Revisa que el navegador las permita e inténtalo de nuevo.'
+      retry('No se pudieron activar los avisos. ' + error.message)
+    } finally {
       enable.disabled = false
-      return
     }
-    enable.disabled = false
-    update().catch(() => {})
   })
   test.addEventListener('click', async () => {
     test.disabled = true
     try {
-      const result = await accessRequest('/api/push/test','POST',{})
-      if (nativeApp && result.phones === undefined) status.textContent = result.sent ? 'Prueba enviada. Debería llegar en unos segundos.' : 'No hay dispositivos activos para tu cuenta.'
+      const result = await accessRequest('/api/push/test','POST',nativeApp ? {} : { endpoint:device.subscription.endpoint })
+      if (!nativeApp) {
+        if (result.sent) status.textContent = 'El servicio aceptó la prueba. Revisa las notificaciones de este dispositivo y el modo Concentración.'
+        else if (result.expired) {
+          await device.subscription.unsubscribe().catch(() => {})
+          device.subscription = null
+          retry('El registro de este dispositivo venció. Vuelve a conectarlo.')
+        } else if (!result.browsers) retry('Este dispositivo no está registrado en tu cuenta.')
+        else status.textContent = result.webError || 'El servicio no aceptó la prueba. Inténtalo de nuevo.'
+      } else if (result.phones === undefined) status.textContent = result.sent ? 'Prueba enviada. Debería llegar en unos segundos.' : 'No hay dispositivos activos para tu cuenta.'
       else if (nativeApp && !result.phones) status.textContent = 'El servidor no tiene registrado este teléfono. Toca «Conectar de nuevo».'
       else if (nativeApp && !result.phonesSent) status.textContent = 'Firebase no entregó el aviso: ' + (result.phoneError || 'sin detalle') + '. Muestra este mensaje a la administración.'
       else status.textContent = result.sent ? 'Prueba enviada' + (result.phones !== undefined ? ` (${result.phonesSent || 0} ${result.phonesSent === 1 ? 'teléfono' : 'teléfonos'} con la app, ${result.browsers || 0} ${result.browsers === 1 ? 'navegador' : 'navegadores'})` : '') + '. Debería llegar en unos segundos.' : 'No hay dispositivos activos para tu cuenta.'
@@ -8051,8 +8097,13 @@ async function startWorkspace() {
     else if (current === 'default') setTimeout(() => notify('Activa las notificaciones para recibir los avisos del equipo en este teléfono.','info',{ action:{ label:'Activar',run:() => registerNativePush().then(result => { if (result.state === 'granted') notify('Notificaciones activadas en este teléfono.') }).catch(() => {}) } }),2500)
   } else if (workspaceSession.user?.email && androidBrowser()) {
     dropBrowserPush()
+  } else if (workspaceSession.user?.email && appleDevice() && !installedApp() && !window.IDEARIO_PREVIEW) {
+    if (!localStorage.getItem('ideario-ios-install-hint')) {
+      localStorage.setItem('ideario-ios-install-hint','1')
+      setTimeout(() => notify('Para recibir avisos, añade Ideario a la pantalla de inicio desde Safari.','info',{ action:{ label:'Ver pasos',run:installApp } }),2500)
+    }
   } else if (workspaceSession.user?.email && pushSupported()) {
-    if (Notification.permission === 'granted') subscribePush().catch(() => {})
+    if (Notification.permission === 'granted') prepareWebPush().then(connectWebPush).catch(() => {})
     else if (Notification.permission === 'default' && !localStorage.getItem('ideario-push-hint')) {
       localStorage.setItem('ideario-push-hint','1')
       setTimeout(() => notify('Activa las notificaciones en Editar perfil para recibir avisos en este dispositivo.','info',{ action:{ label:'Activar',run:editProfile } }),2500)
