@@ -16,7 +16,8 @@ function setup() {
   const call = (user,body,task = 'uno') => team.handle(
     { method:body ? 'POST' : 'GET',url:'/api/team-notes?task=' + task },null,'/api/team-notes',user,
     (_,status,result) => ({ status,...result }),async () => ({ task,...body }))
-  return { call,state,restart:() => { team = open() } }
+  const inbox = user => team.handle({ method:'GET' },null,'/api/inbox',user,(_,status,result) => ({ status,...result }))
+  return { call,inbox,state,restart:() => { team = open() } }
 }
 
 test('Las observaciones se guardan por tarea fuera de los datos que se comparten',async () => {
@@ -56,4 +57,15 @@ test('Cada persona puede cambiar o retirar su reacción sin afectar las demás',
   assert.equal((await call(ana)).items[0].reaction,'👍')
   assert.equal((await call(sol)).items[0].reaction,'🔥')
   assert.deepEqual((await react(ana,'')).items[0].counts,{ '🔥':1 })
+})
+
+test('Las menciones internas identifican la observación de tarea y solo llegan a la persona mencionada',async () => {
+  const { call,inbox,restart } = setup()
+  await call(ana,{ action:'comment',text:'@Sol revisa esta pieza' })
+  restart()
+  const { items } = await inbox(sol)
+  assert.equal(items.length,1)
+  assert.equal(items[0].tag,'note-uno')
+  assert.equal(items[0].card.task,'uno')
+  assert.equal((await inbox(ana)).items.length,0)
 })

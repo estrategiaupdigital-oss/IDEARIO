@@ -382,14 +382,14 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
   }
 
   // Comentarios con @menciones.
-  function commentAdded(task,comment,state) {
+  function commentAdded(task,comment,state,internal = false) {
     const authorPerson = personByEmail(state,comment.email)
     const mentioned = mentionedPeople(comment.text,state.people).filter(person => plain(person.email) !== plain(comment.email))
     if (!mentioned.length) return
     notifyPeople(state,mentioned,{
       title:`${comment.author} te mencionó`,
       body:`${task.title || 'Tarea'}: ${comment.text.slice(0,140)}`,
-      url:brandDestination(state,[task]),tag:'comment-' + task.id,actorId:authorPerson?.id,
+      url:brandDestination(state,[task]),tag:(internal ? 'note-' : 'comment-') + task.id,direct:true,actorId:authorPerson?.id,
       card:taskCard(state,task,'Mención',`${comment.author}: ${comment.text.slice(0,140)}`)
     }).catch(() => {})
   }
@@ -521,7 +521,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
       writeJson('team-notes',updated)
       notes = updated
       for (const client of noteStreams) client.write(`event: team-notes\ndata: ${JSON.stringify(taskId)}\n\n`)
-      if (mentioned) commentAdded(task,mentioned,state)
+      if (mentioned) commentAdded(task,mentioned,state,true)
     }
     const people = new Map(state.people.filter(p => p.email).map(p => [p.email.trim().toLowerCase(),p]))
     const items = (Object.hasOwn(notes,taskId) ? notes[taskId] : []).map(note => {
