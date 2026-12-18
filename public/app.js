@@ -3739,12 +3739,13 @@ function renderBrandTaskGroups(tasks,brand,month) {
 function renderTaskOutline(tasks,label) {
   if (!tasks.length) return ''
   const renderItem = outlineItemRenderer()
-  const headings = ['N.º',taskFieldLabel('title'),taskFieldLabel('status'),taskFieldLabel('format'),'Fechas',taskFieldLabel('people'),taskFieldLabel('editLink'),'Acciones']
+  const headings = ['N.º',taskFieldLabel('title'),taskFieldLabel('status'),taskFieldLabel('format'),'Fechas',taskFieldLabel('people'),taskFieldLabel('editLink'),'Aprobado','Acciones']
   return `<div class="task-outline-head" aria-hidden="true">${headings.map(text => `<span title="${esc(text)}">${esc(text)}</span>`).join('')}</div>
     <ol class="task-outline" aria-label="Tareas: ${esc(label)}">${tasks.map(renderItem).join('')}</ol>`
 }
 
 function approval(task) {
+  if (task.approved) return ' is-approved'
   const option = task.statusOption && nameBy(state.taskStatuses || [],task.statusOption)
   return approvedClass(option?.name || baseStatusName(task.status,state))
 }
@@ -3788,6 +3789,7 @@ function renderOutlineItem(task,index,status) {
       </span>
       <span class="task-outline-people">${people.length ? taskPeople(task) : '<span class="task-outline-none">Sin asignar</span>'}</span>
       <span class="task-outline-review" title="${esc(taskFieldLabel('editLink'))}">${review ? taskLink(review,taskFieldLabel('editLink')) : '<span class="task-outline-none" aria-label="Sin link">—</span>'}</span>
+      <button type="button" class="task-outline-approve" data-action="toggle-approved" data-id="${esc(task.id)}" aria-pressed="${Boolean(task.approved)}" title="${task.approved ? 'Quitar la aprobación' : 'Marcar como aprobada'}">${menuIcon('check')}<span>${task.approved ? 'Aprobado' : 'Aprobar'}</span></button>
       <span class="task-outline-actions">
         <button type="button" class="task-outline-open" data-outline-toggle="${esc(task.id)}" aria-expanded="${open}" aria-controls="outline-${esc(task.id)}">${open ? 'Cerrar' : 'Abrir'}${menuIcon('chevron')}</button>
         ${taskDetails(task)}
@@ -6231,6 +6233,18 @@ const actions = {
   },
   logout: signOut,
   'brand-access': editBrandAccess,
+  'toggle-approved': key => {
+    const task = nameBy(state.tasks,key)
+    if (!task) return
+    const approved = !task.approved
+    change(data => {
+      const current = nameBy(data.tasks,key)
+      if (!current) throw Error('La tarea fue eliminada.')
+      if (approved) current.approved = true
+      else delete current.approved
+    }).then(ok => { if (ok !== false) notify(approved ? 'Tarea aprobada.' : 'Se quitó la aprobación.','success') })
+      .catch(() => {})
+  },
   'toggle-share-permission': key => {
     const person = nameBy(state.people,key)
     if (!person || !workspaceSession.admin) return

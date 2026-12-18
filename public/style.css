@@ -6017,3 +6017,49 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 :root:not(#a):not(#b):not(#c) .content .document .block:has(h2),
 :root.unified:not(#a):not(#b):not(#c) #app #contenido .document .block:has(h2){border:1px solid var(--accent-line);border-left-width:1px}
 :root:not(#a):not(#b):not(#c) :is(.notes-thread blockquote,.notes-reply){border:1px solid var(--line);border-radius:8px}
+
+/* ===== Botón Aprobado en la lista de tareas: la fila se vuelve de color sólido
+   y todo lo de adentro pasa a negro/gris para que contraste ===== */
+.task-outline-approve{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:7px 14px;
+  border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);
+  font:inherit;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer;
+  transition:background-color .18s ease,color .18s ease,border-color .18s ease,transform .15s ease
+}
+.task-outline-approve .menu-icon{width:15px;height:15px}
+.task-outline-approve:hover{border-color:var(--ink)}
+.task-outline-approve:active{transform:scale(.97)}
+.task-outline-approve:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(min-width:1181px){
+  :root:not(#a):not(#b):not(#c) #app :is(.task-outline-row,.task-outline-head){grid-template-columns:30px minmax(160px,1.5fr) minmax(112px,.8fr) minmax(92px,.7fr) 132px minmax(120px,1fr) minmax(64px,.5fr) 112px 136px}
+}
+@media(min-width:1181px) and (max-width:1450px){
+  :root:not(#a):not(#b):not(#c) #app :is(.task-outline-row,.task-outline-head){grid-template-columns:28px minmax(120px,1.3fr) minmax(132px,1fr) minmax(84px,.7fr) 118px minmax(92px,.9fr) minmax(52px,.45fr) 104px 128px;column-gap:9px}
+  .task-outline-approve{padding-inline:11px}
+}
+@media(max-width:1180px){
+  .task-outline-row{grid-template-areas:"num name date review actions" "num tags tags people approve"}
+  .task-outline-approve{grid-area:approve;justify-self:end}
+}
+@media(max-width:700px){
+  .task-outline-row{grid-template-areas:"name actions" "tags tags" "date review" "people approve"}
+  .task-outline-approve{min-height:40px}
+}
+:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved{background:var(--accent);border-color:var(--accent);box-shadow:none}
+:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-row{--ink:#0c0c0d;--muted:#2b2d2a;--line:#0c0c0d33;background:transparent;color:#0c0c0d}
+:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-row :is(.task-outline-name strong,.task-outline-date,.task-outline-date.is-late,.task-outline-date small,.task-outline-date .menu-icon,.task-outline-people,.task-outline-none,.quick-status>.menu-icon){color:#0c0c0d}
+:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-row .task-outline-date small{color:#2b2d2a}
+:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-row .task-outline-num{background:#0c0c0d1f;color:#0c0c0d}
+:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-row .task-pill{background:#0c0c0d;color:#f4f4f2;border-color:#0c0c0d}
+:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-row .task-pill *{color:inherit}
+:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-row .avatar{background:#3a3c39;color:#f4f4f2;border-color:var(--accent)}
+:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-row .task-link{background:#0c0c0d;color:#f4f4f2;border-color:#0c0c0d}
+:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-row .task-link *{color:inherit}
+:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-row .task-outline-open{background:#0c0c0d;color:var(--accent)}
+:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-row .task-details{color:#0c0c0d;border-color:#0c0c0d33;background:transparent}
+:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved .task-outline-approve{background:#0c0c0d;border-color:#0c0c0d;color:var(--accent)}
+:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved.is-open>.task-outline-row{background:transparent}
+:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-panel{background:var(--surface);border-radius:0 0 15px 15px}
+@media(max-width:700px){
+  :root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved:not(.is-open) :is(.task-outline-when,.task-outline-review){border-color:#0c0c0d26}
+}
