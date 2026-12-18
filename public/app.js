@@ -1190,6 +1190,7 @@ window.addEventListener('hashchange', () => {
   if (!state || workspaceSession.role !== 'team') return
   const { next,month } = workspaceLocation()
   if (next !== route || (month && brandMonth() !== month)) go(next,{ month })
+  openHashFocus()
 })
 const findPage = (data = state) => nameBy(data.pages, route.startsWith('page/') ? route.slice(5) : '')
 const initials = name => name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()
@@ -6305,6 +6306,12 @@ const actions = {
   'remove-task': key => { const task = nameBy(state.tasks,key); if (task) confirmRemoveTask(task) },
   'remove-link': (_,button) => removeTaskLink(button),
   'edit-task': key => { const task = nameBy(state.tasks,key); if (task) editTask(task) },
+  // Desde el robot: abre la tarea en su marca (o en su ventana si no tiene marca o está archivada).
+  'go-task': key => {
+    const task = nameBy(state.tasks,key)
+    if (!task) return
+    if (!brandKey(nameBy(state.projects,task.project)?.brand) || !openTaskFocus(task)) editTask(task)
+  },
   'new-project': () => editEntity('projects'),
   'edit-project': key => editEntity('projects',nameBy(state.projects,key)),
   'new-person': () => editEntity('people'),
@@ -7226,9 +7233,22 @@ function renderHomeBrandUsage(today) {
   </section>`
 }
 
+// Busca en un texto los nombres exactos de tareas activas (los más largos primero, sin repetir).
+function tasksNamedIn(text) {
+  const plain = plainText(text)
+  const found = []
+  const candidates = state.tasks.filter(task => isActiveTask(task) && (task.title || '').trim().length >= 4)
+    .sort((a,b) => b.title.length - a.title.length)
+  for (const task of candidates) {
+    const title = plainText(task.title)
+    if (plain.includes(title) && !found.some(other => plainText(other.title).includes(title))) found.push(task)
+    if (found.length >= 5) break
+  }
+  return found.map(task => task.id)
+}
 function assistantTaskRows(tasks, empty) {
   return tasks.length ? `<ul class="assistant-list">${tasks.map(task => `<li>
-    <button type="button" class="assistant-task" data-action="edit-task" data-id="${esc(task.id)}">
+    <button type="button" class="assistant-task" data-action="go-task" data-id="${esc(task.id)}">
       ${noticeAvatar(null,'calendar')}
       <span class="notice-copy"><strong>${esc(task.title)}</strong><span>${dateLabel(task.due)} · ${esc(assigneeNames(task))}</span></span>
       ${menuIcon('chevron')}
@@ -7464,7 +7484,9 @@ async function sendAssistantMessage(content, shortcut) {
     }
   }
   if (failed) question.local = true
-  assistantHistory.push({ role:'assistant',local:question.local,failed,content:reply || 'No recibí una respuesta del chat.',...agendaReply })
+  // Las tareas que el robot nombra en su respuesta aparecen debajo para abrirlas con un toque.
+  const named = !failed && reply && !agendaReply?.tasks ? tasksNamedIn(reply) : []
+  assistantHistory.push({ role:'assistant',local:question.local,failed,content:reply || 'No recibí una respuesta del chat.',...(named.length ? { tasks:named } : {}),...agendaReply })
   if (assistantHistory.length > 24) assistantHistory.splice(0,assistantHistory.length - 24)
   renderAssistantConversation(!local)
   reactAssistant(failed ? 'alert' : 'reply')
@@ -7903,6 +7925,89 @@ function openBrandTask(task,internal = false) {
   row?.querySelector('.task-outline-open')?.focus({ preventScroll:true })
   row?.scrollIntoView({ block:'start' })
 }
+// Abre la tarea en su marca y lleva al apartado exacto: una observación, un campo o los comentarios.
+function openTaskFocus(task,focus = {}) {
+  if (!task || !isActiveTask(task)) return false
+  if (!assistantPanel.hidden) {
+    assistantPanel.hidden = true
+    renderAssistantShell()
+  }
+  const comments = focus.ver === 'comentarios'
+  // En la vista Lista la tarea se abre en su fila, con sus observaciones; en Tabla, en su ventana.
+  const inRow = brandLayout === 'list'
+  openBrandTask(task,!inRow && Boolean(focus.nota))
+  if (comments) return showTaskComments(task),true
+  const scope = () => modal.open ? modal : app.querySelector(`[data-outline="${CSS.escape(task.id)}"]`)
+  const flash = element => {
+    if (!element) return
+    element.scrollIntoView({ block:'center',behavior:reducedMotion.matches ? 'auto' : 'smooth' })
+    element.classList.remove('focus-flash')
+    void element.offsetWidth
+    element.classList.add('focus-flash')
+    setTimeout(() => element.classList.remove('focus-flash'),2200)
+  }
+  if (focus.nota) {
+    // El hilo se carga aparte: se espera a que aparezca la observación.
+    const started = Date.now()
+    const find = () => {
+      const notes = scope()?.querySelector('team-notes')
+      const note = notes?.querySelector(`[data-note-id="${CSS.escape(focus.nota)}"]`)
+      if (note) return flash(note)
+      if (Date.now() - started < 5000) return setTimeout(find,150)
+      flash(notes)
+    }
+    find()
+    return true
+  }
+  if (focus.campo) {
+    if (!inRow && !modal.open) editTask(task)
+    const find = () => {
+      const where = scope()
+      const field = focus.campo === 'status' ? where?.querySelector('.task-outline-status, [name=status]')
+        : focus.campo === 'people' ? where?.querySelector('.task-outline-people-pick, [name=people]')
+        : where?.querySelector(`[name="${CSS.escape(focus.campo)}"]`)
+      const visible = field && field.getClientRects().length ? field : field?.closest('label, .task-copy-field, fieldset, .field-stack')
+      return visible?.closest('.task-copy-field, label, fieldset') || visible || where
+    }
+    // La tarea puede volver a dibujarse al terminar de cargar: se marca de nuevo si eso ocurre.
+    let marked = find()
+    flash(marked)
+    const started = Date.now()
+    const keep = () => {
+      if (Date.now() - started > 3000) return
+      if (!marked?.isConnected) {
+        marked = find()
+        flash(marked)
+      }
+      setTimeout(keep,200)
+    }
+    setTimeout(keep,200)
+  }
+  return true
+}
+function hashFocus() {
+  const [path,query] = location.hash.slice(1).split('?')
+  const params = new URLSearchParams(query)
+  const id = params.get('tarea')
+  if (!id) return null
+  const focus = { nota:params.get('nota') || '',campo:params.get('campo') || '',ver:params.get('ver') || '' }
+  for (const key of ['tarea','nota','campo','ver']) params.delete(key)
+  history.replaceState(history.state,'','#' + path + (params.size ? '?' + params : ''))
+  return { id,focus }
+}
+// Al tocar un aviso del celular o del navegador, el enlace trae la tarea y el apartado.
+async function openHashFocus() {
+  const target = hashFocus()
+  if (!target || !state) return
+  if (!nameBy(state.tasks,target.id)) await refresh().catch(() => {})
+  const task = nameBy(state.tasks,target.id)
+  if (task) openTaskFocus(task,target.focus)
+}
+const urlFocus = url => {
+  const params = new URLSearchParams(String(url || '').split('#')[1]?.split('?')[1] || '')
+  return { nota:params.get('nota') || '',campo:params.get('campo') || '',ver:params.get('ver') || '' }
+}
+
 async function viewInboxBrand(item) {
   if (saving || hasInlineDraft() || outlineBusy() || (modal.open && !modal.querySelector('.inbox'))) {
     notify('Guarda o cancela la edición antes de abrir la marca.','warning')
@@ -7911,7 +8016,13 @@ async function viewInboxBrand(item) {
   if (!item.read) markInboxRead(item)
   if (liveRevision > state.revision || (item.card?.task && !nameBy(state.tasks,item.card.task))) await refresh().catch(() => {})
   const task = item.card?.task && nameBy(state.tasks,item.card.task)
-  if (task && isActiveTask(task)) return openBrandTask(task,item.tag?.startsWith('note-'))
+  if (task && isActiveTask(task)) {
+    const focus = urlFocus(item.url)
+    // Avisos antiguos de observaciones no traen la nota: se abre el hilo de la tarea.
+    if (item.tag?.startsWith('note-') && !focus.nota) return openBrandTask(task,true)
+    if (item.tag?.startsWith('comment-') && !focus.ver) focus.ver = 'comentarios'
+    return openTaskFocus(task,focus)
+  }
   if (modal.open) modal.close()
   const { next,month } = workspaceLocation(new URL(item.url || '/',location.origin).hash)
   const key = brandKey(item.card?.brand)
@@ -8468,6 +8579,7 @@ async function startWorkspace() {
     if (!cachedShown) throw error
     notify('Sin conexión con el servidor: estás viendo la última copia guardada en este equipo. Se actualizará sola.','warning')
   }
+  openHashFocus()
   animateIdearioLogo()
   startLiveSync()
   loadClientActivity()

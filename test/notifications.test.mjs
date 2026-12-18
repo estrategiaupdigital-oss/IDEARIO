@@ -93,7 +93,7 @@ test('Revisión avisa solo a Mari y Verónica al añadir o cambiar un enlace vá
   const store = memoryStore({ 'push-subscriptions':subscriptions })
   const projects = [{ id:'p',brand:'  Café   / Sol & Mar  ' }]
   const task = { id:'t',title:'Portada',status:'doing',people:['d'],project:'p',planningMonth:'2027-01',due:'2026-12-10' }
-  const destination = '/#brands/caf%C3%A9%20%2F%20sol%20%26%20mar?mes=2027-01'
+  const destination = '/#brands/caf%C3%A9%20%2F%20sol%20%26%20mar?mes=2027-01&tarea=t&campo=editLink'
   let state = { people,projects,tasks:[task] }
   const team = createTeam(null,() => state,{},store)
   const inbox = user => team.handle({ method:'GET' },null,'/api/inbox',user,json)
@@ -125,7 +125,7 @@ test('Revisión avisa solo a Mari y Verónica al añadir o cambiar un enlace vá
   for (const user of [actor,designer]) assert.equal((await inbox(user)).unread,0)
 })
 
-test('Los avisos agrupados abren la marca compartida o la lista si hay varias marcas',async () => {
+test('Un aviso de una tarea abre esa tarea; los agrupados abren la marca compartida o la lista',async () => {
   const user = { ...ana,id:'m',name:'Mari' }
   const state = { people:[user],projects:[{ id:'a',brand:'Casa Viva' },{ id:'b',brand:'Otra' }],tasks:[] }
   const team = createTeam(null,() => state,{},memoryStore({}))
@@ -135,8 +135,8 @@ test('Los avisos agrupados abren la marca compartida o la lista si hay varias ma
     team.workspaceChanged(previous,state,sol)
     return (await team.handle({ method:'GET' },null,'/api/inbox',user,json)).items[0].url
   }
-  assert.equal(await notify([{ id:'1',project:'a' }]),'/#brands/casa%20viva?mes=undated')
-  assert.equal(await notify([{ id:'2',project:'a',publishOn:'2027-03-03',due:'2027-02-01' }]),'/#brands/casa%20viva?mes=2027-03')
+  assert.equal(await notify([{ id:'1',project:'a' }]),'/#brands/casa%20viva?mes=undated&tarea=1&campo=editLink')
+  assert.equal(await notify([{ id:'2',project:'a',publishOn:'2027-03-03',due:'2027-02-01' }]),'/#brands/casa%20viva?mes=2027-03&tarea=2&campo=editLink')
   assert.equal(await notify([{ id:'3',project:'a' },{ id:'4',project:'a',due:'2027-02-02' }]),'/#brands/casa%20viva?mes=all')
   assert.equal(await notify([{ id:'5',project:'a' },{ id:'6',project:'b' }]),'/#brands')
 })

@@ -71,6 +71,16 @@ function brandDestination(state,tasks) {
   return '/#brands/' + encodeURIComponent([...keys][0]) + '?mes=' + (months.size === 1 ? [...months][0] : 'all')
 }
 
+// Enlace directo a una tarea y, si se conoce, al apartado exacto: una observación (nota), un campo (campo)
+// o los comentarios con el cliente (ver=comentarios). La app abre la tarea y lleva hasta ese punto.
+export function taskDestination(state,task,focus = {}) {
+  const base = brandDestination(state,[task])
+  if (!task?.id || base === '/#brands') return base
+  const query = new URLSearchParams({ tarea:task.id })
+  for (const [key,value] of Object.entries(focus)) if (value) query.set(key,String(value))
+  return base + '&' + query
+}
+
 // Fechas de Colombia (mismo cálculo que el calendario de la app).
 const calendarObject = day => new Date(day + 'T12:00:00Z')
 const calendarISO = date => date.toISOString().slice(0,10)
@@ -294,13 +304,14 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
     let reassigned = false
     const outbox = new Map() // Un único aviso por cuenta, aunque haya varias tarjetas del mismo perfil.
     const actorEmail = plain(actorUser?.email)
-    const add = (person,task,line,kind) => {
+    const add = (person,task,line,kind,field) => {
       const email = plain(person?.email)
       if (!email || (email === actorEmail && !(kind && isReviewer(person)))) return
       if (!outbox.has(email)) outbox.set(email,{ person,items:new Map() })
       const items = outbox.get(email).items
       if (!items.has(task.id)) items.set(task.id,{ task,lines:[] })
       const entry = items.get(task.id)
+      if (field && (kind || !entry.field)) entry.field = field
       if (entry.lines.includes(line)) return
       if (kind) {
         entry[kind] = true
@@ -314,14 +325,14 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
         const previousLink = reviewLink(old)
         if (link && link !== previousLink) {
           const line = `${actorName} ${previousLink ? 'actualizó' : 'añadió'} el enlace de revisión`
-          for (const person of reviewers) add(person,task,line,'review')
+          for (const person of reviewers) add(person,task,line,'review','editLink')
         }
       }
       const current = assigneeIds(task).map(id => byId.get(id)).filter(Boolean)
       const previousIds = new Set(old ? assigneeIds(old) : [])
       if (old && (previousIds.size !== current.length || current.some(person => !previousIds.has(person.id)))) reassigned = true
       for (const person of current) {
-        if (!previousIds.has(person.id)) add(person,task,`${actorName} te puso como responsable`)
+        if (!previousIds.has(person.id)) add(person,task,`${actorName} te puso como responsable`,undefined,'people')
       }
       const directedFields = new Set()
       for (const key of ['title','description','copy','notes','postType']) {
@@ -334,7 +345,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
         const previous = new Set(mentionedPeople(old?.[key],people))
         for (const person of recipients) {
           if (previous.has(person)) continue
-          add(person,task,`${actorName} te mencionó`)
+          add(person,task,`${actorName} te mencionó`,undefined,key)
         }
       }
       if (!old) continue
@@ -342,13 +353,13 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
       const statusChanged = old.status !== task.status || (old.statusOption ?? '') !== (task.statusOption ?? '')
       for (const person of current) {
         if (!previousIds.has(person.id)) continue
-        if (changes.length && isDesigner(person) && !actorUser?.client) add(person,task,`Ajuste de ${actorName}: ${list(changes.map(key => fieldLabels[key]))}`)
-        if (statusChanged && task.status !== 'done' && (isDesigner(person) || designerActor)) add(person,task,`${actorName} cambió el estado a ${statusName(next,task)}`)
+        if (changes.length && isDesigner(person) && !actorUser?.client) add(person,task,`Ajuste de ${actorName}: ${list(changes.map(key => fieldLabels[key]))}`,undefined,changes[0])
+        if (statusChanged && task.status !== 'done' && (isDesigner(person) || designerActor)) add(person,task,`${actorName} cambió el estado a ${statusName(next,task)}`,undefined,'status')
       }
       if (statusChanged && task.status === 'done' && old.status !== 'done') {
         log.completed[task.id] = Date.now()
         for (const person of people) {
-          if (current.includes(person) || isReviewer(person)) add(person,task,`✅ Completada por ${actorName}`,'completed')
+          if (current.includes(person) || isReviewer(person)) add(person,task,`✅ Completada por ${actorName}`,'completed','status')
         }
       } else if (statusChanged && task.status !== 'done') {
         delete log.completed[task.id]
@@ -364,9 +375,9 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
       const url = brandDestination(next,entries.map(entry => entry.task))
       let payload
       if (entries.length === 1) {
-        const { task,lines,completed,review } = entries[0]
+        const { task,lines,completed,review,field } = entries[0]
         const body = lines.join(' · ')
-        payload = { title:task.title || 'Tarea',body,url,tag:'task-' + task.id,
+        payload = { title:task.title || 'Tarea',body,url:taskDestination(next,task,{ campo:field }),tag:'task-' + task.id,
           card:taskCard(next,task,completed ? 'Completada' : review ? 'Revisión' : 'Tarea',body) }
       } else {
         const completed = entries.filter(entry => entry.completed)
@@ -389,7 +400,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
     notifyPeople(state,mentioned,{
       title:`${comment.author} te mencionó`,
       body:`${task.title || 'Tarea'}: ${comment.text.slice(0,140)}`,
-      url:brandDestination(state,[task]),tag:(internal ? 'note-' : 'comment-') + task.id,direct:true,actorId:authorPerson?.id,
+      url:taskDestination(state,task,internal ? { nota:comment.id } : { ver:'comentarios' }),tag:(internal ? 'note-' : 'comment-') + task.id,direct:true,actorId:authorPerson?.id,
       card:taskCard(state,task,'Mención',`${comment.author}: ${comment.text.slice(0,140)}`)
     }).catch(() => {})
   }
@@ -505,8 +516,9 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
         if (!text || text.length > 1200) return json(res,400,{ error:'Escribe una observación de hasta 1200 caracteres.' })
         if (body.replyTo && !next.some(note => note.id === body.replyTo)) return json(res,409,{ error:'La observación a la que respondes ya no está disponible.' })
         const author = personByEmail(state,email)?.name || user.name || 'Equipo'
-        next.push({ id:randomUUID(),email,author,at:new Date().toISOString(),text,replyTo:body.replyTo || null,reactions:[] })
-        mentioned = { email,author,text }
+        const id = randomUUID()
+        next.push({ id,email,author,at:new Date().toISOString(),text,replyTo:body.replyTo || null,reactions:[] })
+        mentioned = { id,email,author,text }
       } else if (index < 0) {
         return json(res,404,{ error:'Esta observación ya no está disponible.' })
       } else if (body.action === 'delete') {
@@ -631,7 +643,7 @@ export function createTeam(storage,getState,env = process.env,store = fileStore(
     const card = task ? { ...taskCard(state,task,'Cliente',`${entry.author} — ${what}`),brand:entry.brandName || taskCard(state,task,'').brand } : plainCard('Cliente',`${entry.author} — ${what}`,{ brand:entry.brandName || '' })
     const ids = clientRecipientIds(entry,task)
     const recipients = ids ? state.people.filter(person => ids.includes(person.id)) : state.people
-    notifyPeople(state,recipients,{ title:`${entry.brandName} · ${entry.taskTitle || 'Publicación'}`,body:`${entry.author} — ${what}`,url:brandDestination(state,task ? [task] : []),tag:'client-' + entry.task,direct:Boolean(entry.mentionIds),card }).catch(() => {})
+    notifyPeople(state,recipients,{ title:`${entry.brandName} · ${entry.taskTitle || 'Publicación'}`,body:`${entry.author} — ${what}`,url:task ? taskDestination(state,task,entry.type === 'comment' ? { ver:'comentarios' } : { campo:entry.field }) : brandDestination(state,[]),tag:'client-' + entry.task,direct:Boolean(entry.mentionIds),card }).catch(() => {})
   }
 
   // Datos para el panel de estado: pantallas conectadas en vivo y dispositivos con avisos por correo.

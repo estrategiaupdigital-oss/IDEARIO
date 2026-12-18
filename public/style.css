@@ -5631,3 +5631,5 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   .task-outline-item{scroll-margin-top:64px}
   .agenda-list{min-height:0}
 }
+/* Al llegar desde un aviso o el robot: se marca el apartado exacto unos segundos */
+.focus-flash{outline:3px solid var(--accent);outline-offset:3px;border-radius:12px}
