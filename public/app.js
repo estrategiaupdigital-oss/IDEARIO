@@ -2724,6 +2724,7 @@ function renderSummary(openBrands) {
         <div class="fx-head"><h2>Tareas abiertas</h2><button class="fx-go" type="button" data-action="summary-filter" data-id="all" aria-label="Ver todas las tareas" title="Ver todas las tareas">${menuIcon('chevron')}</button></div>
         <strong class="fx-big">${openTasks.length}<small> de ${total}</small></strong>
         <p class="fx-sub"><span>${matching.late.length} ${matching.late.length === 1 ? 'vencida' : 'vencidas'}</span> <span>${unassigned} sin responsable</span></p>
+        <p class="fx-scope">Desde esta semana</p>
       </section>
       <section class="fx-card fx-next">
         <div class="fx-next-main">
@@ -3659,7 +3660,7 @@ function renderOutlineItem(task,index,choices,menu) {
         <span class="task-outline-date${task.publishOn ? '' : ' is-empty'}" title="${esc(taskFieldLabel('publishOn'))}"><small>${esc(shortTaskLabels.publishOn)}</small>${task.publishOn ? dateLabel(task.publishOn) : 'Sin fecha'}</span>
       </span>
       <span class="task-outline-people">${people.length ? taskPeople(task) : '<span class="task-outline-none">Sin asignar</span>'}</span>
-      <span class="task-outline-review" title="${esc(taskFieldLabel('editLink'))}">${review ? taskLink(review,taskFieldLabel('editLink')) : '<span class="task-outline-none">Sin link</span>'}</span>
+      <span class="task-outline-review" title="${esc(taskFieldLabel('editLink'))}">${review ? taskLink(review,taskFieldLabel('editLink')) : '<span class="task-outline-none" aria-label="Sin link">—</span>'}</span>
       <span class="task-outline-actions">
         <button type="button" class="task-outline-open" data-outline-toggle="${esc(task.id)}" aria-expanded="${open}" aria-controls="outline-${esc(task.id)}">${open ? 'Cerrar' : 'Abrir'}${menuIcon('chevron')}</button>
         ${taskDetails(task)}
@@ -4198,10 +4199,13 @@ function renderBrandTasks(brand) {
           </div>
         </div>
         <div class="brand-toolbar-actions" id="brand-actions">
-          <button class="btn" data-action="duplicate-month" ${monthPattern.test(month) && monthlyTasks.length ? '' : 'disabled'}>Duplicar mes</button>
-          <button class="btn" data-action="edit-field-labels">Editar nombres</button>
-          <button class="btn" data-action="edit-labels">Editar etiquetas</button>
-          <button class="btn" data-action="edit-task-colors">Colores de etiquetas</button>
+          <button class="btn" type="button" popovertarget="brand-more-tools" aria-haspopup="menu">${menuIcon('more')}Más opciones</button>
+          <div id="brand-more-tools" class="tab-menu" popover role="menu" aria-label="Más opciones">
+            <button type="button" class="tab-menu-item" role="menuitem" data-action="duplicate-month" ${monthPattern.test(month) && monthlyTasks.length ? '' : 'disabled'}>${menuIcon('duplicate')}<span>Duplicar mes</span></button>
+            <button type="button" class="tab-menu-item" role="menuitem" data-action="edit-field-labels">${menuIcon('edit')}<span>Editar nombres</span></button>
+            <button type="button" class="tab-menu-item" role="menuitem" data-action="edit-labels">${menuIcon('label')}<span>Editar etiquetas</span></button>
+            <button type="button" class="tab-menu-item" role="menuitem" data-action="edit-task-colors">${menuIcon('palette')}<span>Colores de etiquetas</span></button>
+          </div>
         </div>
       </div>
       <div class="brand-task-groups">${renderBrandTaskGroups(tasks,brand,month)}</div>
@@ -6323,7 +6327,7 @@ document.addEventListener('toggle', event => {
     menu.style.maxHeight = `min(560px, calc(100dvh - ${top + 12}px))`
     if (!touchScreen.matches) search.focus({ preventScroll:true })
   }
-  if (menu.id === 'cover-tools') {
+  if (menu.id === 'cover-tools' || menu.id === 'brand-more-tools') {
     menu.style.top = Math.min(top,innerHeight - menu.offsetHeight - 10) + 'px'
     menu.style.left = Math.max(10,box.right - menu.offsetWidth) + 'px'
     return
@@ -6972,9 +6976,9 @@ function renderAssistantHome({ date,today,total,percent = 0 }) {
   const alerts = assistantSnapshot('')
   return `<section class="assistant-home fx-card fx-robot" aria-labelledby="dashboard-title">
     <div class="fx-head"><h2 id="dashboard-title">Avance del equipo</h2><time class="dashboard-date" datetime="${today}">${esc(date)}</time></div>
-    <strong class="fx-big">${percent}%</strong>
+    <strong class="fx-big">${percent}%<small class="fx-scope-inline"> desde esta semana</small></strong>
     <div class="assistant-home-body">
-      <p><span>${alerts.overdue.length} ${alerts.overdue.length === 1 ? 'vencida' : 'vencidas'}</span> <span>${alerts.today.length} ${alerts.today.length === 1 ? 'entrega' : 'entregas'} hoy</span> <span>${alerts.ready.length} ${alerts.ready.length === 1 ? 'recordatorio' : 'recordatorios'}</span></p>
+      <p><span>${alerts.overdue.length} ${alerts.overdue.length === 1 ? 'vencida' : 'vencidas'} en total</span> <span>${alerts.today.length} ${alerts.today.length === 1 ? 'entrega' : 'entregas'} hoy</span> <span>${alerts.ready.length} ${alerts.ready.length === 1 ? 'recordatorio' : 'recordatorios'}</span></p>
     </div>
     <div class="assistant-home-art">
       ${assistantFigure()}
@@ -8310,7 +8314,7 @@ async function startWorkspace() {
         if (state && route === 'home') {
           const homeSummary = app.querySelector('.assistant-home-body p')
           const snapshot = assistantSnapshot('')
-          if (homeSummary) homeSummary.textContent = `${snapshot.overdue.length} vencidas · ${snapshot.today.length} ${snapshot.today.length === 1 ? 'entrega' : 'entregas'} hoy · ${snapshot.ready.length} recordatorios activos`
+          if (homeSummary) homeSummary.textContent = `${snapshot.overdue.length} ${snapshot.overdue.length === 1 ? 'vencida' : 'vencidas'} en total · ${snapshot.today.length} ${snapshot.today.length === 1 ? 'entrega' : 'entregas'} hoy · ${snapshot.ready.length} recordatorios activos`
         }
       })
     }
