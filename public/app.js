@@ -856,7 +856,7 @@ const build = '__IDEARIO_BUILD__'
 let appVersion = /^[a-f0-9]{12}$/.test(build) ? build : ''
 let versionNoticeShown = false
 const versionKey = 'ideario-version'
-const releaseNotes = 'Nueva navegación, acceso directo a marcas y pendientes, avisos que abren el cambio y filtros para clientes.'
+const releaseNotes = 'Inicio estrena una agenda con logos, un resumen interactivo del equipo y un espacio para hablar con Ario. También renovamos las portadas y la lista de tareas.'
 
 async function applyUpdate() {
   if (saving || hasInlineDraft() || outlineBusy() || modal.open) {
@@ -1952,11 +1952,16 @@ function listedBrands() {
   return entries
 }
 
-function brandTone(key) {
+function brandHash(key) {
   let hash = 0
   for (const char of key) hash = (hash * 31 + char.codePointAt(0)) >>> 0
+  return hash
+}
+
+function brandTone(key) {
+  const hash = brandHash(key)
   const tone = homeTones[((hash ^ (hash >>> 16)) >>> 0) % homeTones.length]
-  return `--brand-tone:var(--palette-${tone});--brand-ink:var(--palette-${tone}-ink);--brand-origin:${20 + hash % 61}%`
+  return `--brand-tone:var(--palette-${tone});--brand-ink:var(--palette-${tone}-ink)`
 }
 
 function brandLogo(name,photo) {
@@ -2746,9 +2751,12 @@ function renderAgenda(tasks,today) {
       const late = isOverdue(task,today)
       const day = task.due === today ? 'Hoy' : task.due === tomorrow ? 'Mañana' : dateLabel(task.due)
       const brand = project?.brand || project?.name || 'Sin marca'
+      const key = brandKey(project?.brand)
+      const logo = workspaceImage(state.brandProfiles?.find(item => item.key === key)?.photo)
       const label = [brand,assigneeNames(task)].join(' · ')
       return `<div class="agenda-row">
         <button type="button" data-action="find-task" data-id="${esc(task.id)}" title="Abrir tarea en ${esc(brand)}">
+          <span class="agenda-logo" style="${brandTone(key || brand)}">${brandLogo(brand,logo)}</span>
           <span class="agenda-title"><strong>${esc(task.title || 'Sin nombre')}</strong>
           <small title="${esc(label)}">${esc(label)}</small></span>
           <span class="agenda-due${late ? ' late' : task.due === today ? ' today' : ''}">${menuIcon(late ? 'alert' : 'calendar')}<span class="sr-only">${late ? 'Vencida' : 'Entrega'}</span>${esc(day)}</span>
@@ -2825,7 +2833,7 @@ function renderSummary(openBrands) {
     </div>
     <div class="home-day">
       <section class="agenda fx-card" aria-labelledby="agenda-title">${renderAgenda(tasks,today)}</section>
-      ${renderAssistantHome({ date,today,total,percent })}
+      ${renderAssistantHome({ matching,total,percent })}
     </div>
     <h2 class="home-section-title">Resumen del equipo</h2>
     <div class="home-fx">
@@ -3281,9 +3289,18 @@ function brandSummary(tasks,today) {
   return { open,health,stats }
 }
 
-function brandArtwork(cover,frame) {
-  return `<div class="brand-art" aria-hidden="true">${cover
-    ? `<img class="brand-cover-image" loading="lazy" decoding="async" src="${esc(cover)}" style="${brandCoverStyle(frame)}" alt="">` : ''}</div>`
+function brandArtwork(key,cover,frame) {
+  if (cover) return `<div class="brand-art" aria-hidden="true"><img class="brand-cover-image" loading="lazy" decoding="async" src="${esc(cover)}" style="${brandCoverStyle(frame)}" alt=""></div>`
+  // La misma marca conserva su ilustración al cambiar de vista u ordenar el directorio.
+  const patterns = [
+    '<path d="M-15 80 Q88 -45 175 44 T370 0" stroke-width="43"/><path d="M-15 112 Q88 -13 175 76 T370 32" stroke-width="5"/>',
+    '<circle cx="88" cy="2" r="50" stroke-width="45"/><circle cx="88" cy="2" r="85" stroke-width="5"/><circle cx="271" cy="91" r="72" stroke-width="54"/>',
+    '<path d="M-20 82 60 2l80 80 80-80 80 80 80-80" stroke-width="33"/><path d="M-20 48 60-32l80 80 80-80 80 80 80-80" stroke-width="6"/>',
+    '<path d="M0 108 100-18m-6 126L194-18m-6 126L288-18m-6 126L382-18" stroke-width="42"/>',
+    '<path d="M-30 88Q60 -30 150 88T330 88T510 88" stroke-width="74"/><path d="M-30 30Q60 -88 150 30T330 30T510 30" stroke-width="9"/>'
+  ]
+  const index = (brandHash(key) >>> 2) % patterns.length
+  return `<div class="brand-art brand-print" aria-hidden="true"><svg viewBox="0 0 360 88" preserveAspectRatio="none" fill="none" stroke="currentColor">${patterns[index]}</svg></div>`
 }
 
 function renderBrandOverview({ key,name,tasks },today) {
@@ -3294,7 +3311,7 @@ function renderBrandOverview({ key,name,tasks },today) {
   const photo = workspaceImage(profile?.photo)
   const cover = workspaceImage(profile?.cover)
   return `<article class="brand-overview-card" data-brand-name="${esc(searchKey(name))}" data-health="${health}" style="${brandTone(key)}">
-    ${brandArtwork(cover,profile?.coverFrame)}
+    ${brandArtwork(key,cover,profile?.coverFrame)}
     <span class="brand-health">${brandHealth[health]}</span>
     <h2><button type="button" class="brand-card-link" data-action="open-brand" data-id="${esc(brandRoute(key))}" title="Abrir tablero de ${esc(name)}">
       ${brandLogo(name,photo)}<span class="sr-only">Abrir tablero de </span><span class="brand-card-name">${esc(name)}</span>${menuIcon('chevron')}
@@ -3718,7 +3735,9 @@ function renderBrandTaskGroups(tasks,brand,month) {
 function renderTaskOutline(tasks,label) {
   if (!tasks.length) return ''
   const renderItem = outlineItemRenderer()
-  return `<ol class="task-outline" aria-label="Tareas: ${esc(label)}">${tasks.map(renderItem).join('')}</ol>`
+  const headings = ['N.º',taskFieldLabel('title'),taskFieldLabel('status'),taskFieldLabel('format'),'Fechas',taskFieldLabel('people'),taskFieldLabel('editLink'),'Acciones']
+  return `<div class="task-outline-head" aria-hidden="true">${headings.map(text => `<span title="${esc(text)}">${esc(text)}</span>`).join('')}</div>
+    <ol class="task-outline" aria-label="Tareas: ${esc(label)}">${tasks.map(renderItem).join('')}</ol>`
 }
 
 function quickStatusRenderer() {
@@ -4261,7 +4280,7 @@ function renderBrandTasks(brand) {
   const coverMonth = monthPattern.test(month) ? monthLabel(month).replace(/^./,c => c.toUpperCase()) : month === 'undated' ? 'Sin mes' : 'Todos los meses'
   return `<section class="brand-board">
     <div class="brand-cover brand-banner${compactBrand ? ' compact-brand' : ''}" style="${brandTone(brand.key)}">
-      ${brandArtwork(cover,profile?.coverFrame)}
+      ${brandArtwork(brand.key,cover,profile?.coverFrame)}
       <div class="brand-banner-tools">
         <button type="button" data-action="nav" data-id="brands" aria-label="Volver a Marcas">${menuIcon('chevron')}Marcas</button>
         ${cover ? `<button type="button" popovertarget="cover-tools" aria-haspopup="dialog">${menuIcon('image')}Portada${menuIcon('chevron')}</button>
@@ -7195,27 +7214,42 @@ function assistantSnapshot(person = assistantPerson ?? personalAlertsId()) {
   }
 }
 
-function renderAssistantHome({ date,today,total,percent = 0 }) {
-  const alerts = assistantSnapshot('')
-  return `<section class="assistant-home fx-card fx-robot" aria-labelledby="dashboard-title">
-    <div class="fx-head"><h2 id="dashboard-title">Avance del equipo</h2><time class="dashboard-date" datetime="${today}">${esc(date)}</time></div>
-    <strong class="fx-big">${percent}%<small class="fx-scope-inline"> desde esta semana</small></strong>
-    <progress class="team-progress" max="100" value="${percent}" aria-label="Avance del equipo"></progress>
-    <div class="assistant-home-body">
-      <p><span>${alerts.overdue.length} ${alerts.overdue.length === 1 ? 'vencida' : 'vencidas'} en total</span> <span>${alerts.today.length} ${alerts.today.length === 1 ? 'entrega' : 'entregas'} hoy</span> <span>${alerts.ready.length} ${alerts.ready.length === 1 ? 'recordatorio' : 'recordatorios'}</span></p>
-    </div>
-    <div class="assistant-home-art">
-      ${assistantFigure()}
-      <button class="robot-touch" type="button" aria-label="Saludar al robot" title="Tócame una, dos o tres veces"></button>
-      <span class="assistant-say" aria-hidden="true"></span>
-      <button class="robot-chat" type="button" data-assistant="open-chat" aria-label="Abrir chat del asistente" aria-controls="assistant-panel">${menuIcon('chat')}Chat</button>
-    </div>
-    <div class="assistant-home-actions">
-      ${assistantDotLink()}
-      <button class="btn" type="button" data-assistant="open-alerts">Ver avisos ${menuIcon('bell')}</button>
-      <button class="btn" type="button" data-action="nav" data-id="brands">Ver marcas ${menuIcon('brands')}</button>
-    </div>
-  </section>`
+function renderAssistantHome({ matching,total,percent }) {
+  const done = matching.done.length
+  return `<aside class="day-side" aria-label="Equipo y asistente">
+    <section class="day-report" aria-labelledby="dashboard-title">
+      <div class="day-progress">
+        <div class="day-ring" aria-hidden="true">
+          <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><circle cx="50" cy="50" r="44" pathLength="100" stroke-dasharray="${percent} 100"/></svg>
+          <strong>${total ? percent + '%' : '—'}</strong>
+        </div>
+        <div><h2 id="dashboard-title">Avance del equipo</h2>
+          <p>${total ? `${done} de ${total} ${total === 1 ? 'tarea completada' : 'tareas completadas'}` : 'Sin tareas registradas'}</p>
+          <small>Desde esta semana</small>
+        </div>
+      </div>
+      <div class="day-stages">
+        ${metrics.filter(([key]) => ['todo','doing','review'].includes(key)).map(([key,label,icon]) =>
+          `<button type="button" data-action="summary-filter" data-id="${key}" aria-controls="summary-tasks" aria-pressed="${summaryFilter === key}" aria-label="Ver ${label.toLowerCase()}: ${matching[key].length}">
+            <span>${menuIcon(icon)}${key === 'todo' ? 'Por hacer' : label}</span><strong>${matching[key].length}</strong>
+          </button>`).join('')}
+      </div>
+    </section>
+    <section class="fx-robot day-ario" aria-label="Ario">
+      <div class="assistant-home-art">
+        ${assistantFigure()}
+        <button class="robot-touch" type="button" aria-label="Saludar al robot" title="Tócame una, dos o tres veces"></button>
+        <span class="assistant-say" aria-hidden="true"></span>
+      </div>
+      <div class="day-ario-tools">
+        <button class="talk-ario" type="button" data-assistant="open-chat" aria-controls="assistant-panel">${menuIcon('chat')}Hablar con Ario</button>
+        <div>${assistantDotLink()}
+          <button type="button" data-assistant="open-alerts">${menuIcon('bell')}Avisos <b class="day-alert-count" hidden></b></button>
+          <button type="button" data-action="nav" data-id="brands">${menuIcon('brands')}Marcas</button>
+        </div>
+      </div>
+    </section>
+  </aside>`
 }
 
 // Barras por mes: total de entregas y completadas (como "Price analytics").
@@ -7324,6 +7358,11 @@ function renderAssistantShell(announce = false) {
   const badge = assistantBubble.querySelector('#assistant-badge')
   badge.textContent = count > 99 ? '99+' : String(count)
   badge.hidden = count === 0
+  const homeBadge = app.querySelector('.day-alert-count')
+  if (homeBadge) {
+    homeBadge.textContent = badge.textContent
+    homeBadge.hidden = badge.hidden
+  }
   assistantBubble.hidden = route === 'home'
   assistantBubble.setAttribute('aria-expanded',String(!assistantPanel.hidden))
   const service = assistantProvider === 'gemini' ? 'Gemini' : 'OpenAI'
@@ -8663,14 +8702,7 @@ async function startWorkspace() {
     if (!document.hidden && !modal.open && !dragging && !inlineEdit && !outlineBusy()) {
       // Con la sincronización en vivo activa, la consulta completa solo se hace si hay cambios o cada 30 s.
       const due = !liveSync || liveRevision > (state?.revision ?? -1) || Date.now() - lastRefresh > 30000
-      ;(due ? refresh() : Promise.resolve()).catch(() => {}).finally(() => {
-        renderAssistantShell(true)
-        if (state && route === 'home') {
-          const homeSummary = app.querySelector('.assistant-home-body p')
-          const snapshot = assistantSnapshot('')
-          if (homeSummary) homeSummary.textContent = `${snapshot.overdue.length} ${snapshot.overdue.length === 1 ? 'vencida' : 'vencidas'} en total · ${snapshot.today.length} ${snapshot.today.length === 1 ? 'entrega' : 'entregas'} hoy · ${snapshot.ready.length} recordatorios activos`
-        }
-      })
+      ;(due ? refresh() : Promise.resolve()).catch(() => {}).finally(() => renderAssistantShell(true))
     }
   },6000)
 }
