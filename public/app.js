@@ -310,7 +310,7 @@ function saveAppearance() {
 function applyAppearance(view = location.hash.slice(1)) {
   const root = document.documentElement
   // El fondo blanco usa siempre los colores claros.
-  const dark = appearance.backdrop === 'bento' || appearance.backdrop !== 'white' && (appearance.mode === 'dark' || (appearance.mode === 'system' && systemTheme.matches))
+  const dark = appearance.backdrop !== 'white' && (appearance.mode === 'dark' || (appearance.mode === 'system' && systemTheme.matches))
   const palette = appearancePalettes[appearance.palette]
   // El acento automático se mantiene al navegar cuando el tema está unificado.
   const slot = appearance.unified ? sectionColors.home : sectionColors[appearanceSection(view)] || 'gold'
@@ -356,7 +356,7 @@ function applyAppearance(view = location.hash.slice(1)) {
     }
     lastPalette = paletteKey
   }
-  const chrome = appearance.backdrop === 'neon' ? accent : appearance.backdrop === 'white' ? [255,255,255] : appearance.backdrop === 'bento' ? [10,10,10] :
+  const chrome = appearance.backdrop === 'neon' ? accent : appearance.backdrop === 'white' ? [255,255,255] : appearance.backdrop === 'bento' ? (dark ? [10,10,10] : [240,240,237]) :
     rgb(tint).map((value,i) => Math.round(value*.08 + (dark ? [10,11,14] : [244,245,248])[i]*.92))
   document.querySelector('meta[name="theme-color"]').content = '#' + chrome.map(value => value.toString(16).padStart(2,'0')).join('')
   lastAppearance = key
@@ -501,7 +501,7 @@ function editAppearance() {
     for (const button of presetsList) {
       const key = button.dataset.collection
       button.setAttribute('aria-pressed',String(appearance.palette === key && appearance.accent === 'section' &&
-        appearance.neon === Boolean(collections[key].neon) && appearance.unified && appearance.backdrop === 'graphite'))
+        appearance.neon === Boolean(collections[key].neon) && appearance.unified && appearance.backdrop === 'bento'))
     }
     undo.disabled = Object.keys(initial).every(key => appearance[key] === initial[key])
   }
@@ -600,7 +600,7 @@ function editAppearance() {
   undo.onclick = () => setTheme(initial)
   for (const button of presetsList) button.onclick = () => {
     const key = button.dataset.collection
-    setTheme({ palette:key,accent:'section',backdrop:'graphite',neon:Boolean(collections[key].neon),unified:true })
+    setTheme({ palette:key,accent:'section',backdrop:'bento',neon:Boolean(collections[key].neon),unified:true })
   }
   for (const key of ['mode','palette','backdrop']) {
     modal.querySelectorAll(`[data-theme-${key}]`).forEach(button => {

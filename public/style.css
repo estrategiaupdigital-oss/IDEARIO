@@ -6007,7 +6007,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 :root:not([data-theme=dark]):not(#a):not(#b){--theme-muted:color-mix(in srgb,var(--theme-tint) 10%,#3d424d)}
 :root:not([data-theme=dark]):not(#a):not(#b) .task-outline-date.is-late{color:#b91c1c}
 .timeline-mini-grid>button.outside-month{opacity:.9}
-:root:not(#a):not(#b):not(#c) #app #contenido .task-copy-field [data-copy-field]:disabled{color:var(--theme-muted);background:transparent;opacity:.8}
+:root:not(#a):not(#b):not(#c) #app #contenido .task-copy-field [data-copy-field]:disabled{color:var(--theme-muted);background:transparent;opacity:1}
 :root:not(#a):not(#b):not(#c) #app #contenido .task-copy-field [data-copy-field]:disabled *{color:inherit}
 :root:not(#a):not(#b):not(#c) #app #contenido .task-outline-none{color:color-mix(in srgb,var(--ink) 55%,var(--muted))}
 
@@ -6100,90 +6100,123 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 :root.bg-neon.unified:not(#a):not(#b):not(#c) #app #contenido :is(.section-kpis,.timeline-board-stats,.projects-stats)>div:first-child .menu-icon{color:var(--accent)}
 
 /* =====================================================================
-   Fondo «Bento» (referentes): negro profundo, tarjetas grafito muy redondeadas,
-   menú de píldoras arriba, números grandes y finos y una tarjeta protagonista
-   en neón sólido. Se elige en Apariencia → Fondo.
+   Tema principal «Bento» (referentes). Todos los temas de color usan esta misma
+   base: solo cambia el color de acento. Funciona en modo oscuro y claro.
    ===================================================================== */
+:root.bg-bento{
+  --b-canvas:#0a0a0a;--b-card:#171717;--b-raised:#212121;--b-pill:#1e1e1e;--b-pill-hover:#292929;--b-edge:#ffffff0c;
+  --b-ink:#f3f3f1;--b-muted:#9d9e9a;--b-line:#2a2a2a;--b-active:#f3f3f1;--b-on-active:#0a0a0a;--b-track:#232323;
+  --b-glow:color-mix(in srgb,var(--accent) 14%,transparent);--b-shadow:none;
+  --b-grad:linear-gradient(180deg,color-mix(in oklab,var(--accent) 55%,#2fe3d0),var(--accent));
+}
+:root.bg-bento[data-theme=light]{
+  --b-canvas:#efefec;--b-card:#ffffff;--b-raised:#f3f3f0;--b-pill:#ffffff;--b-pill-hover:#e9e9e5;--b-edge:#0000000d;
+  --b-ink:#101010;--b-muted:#5c5d58;--b-line:#e4e4e0;--b-active:#101010;--b-on-active:#ffffff;--b-track:#ececE8;
+  --b-glow:color-mix(in srgb,var(--accent) 22%,transparent);--b-shadow:0 1px 2px #0000000a;
+  --b-grad:linear-gradient(180deg,color-mix(in oklab,var(--accent) 60%,#14b8a6),color-mix(in oklab,var(--accent) 88%,#000))
+}
 :root.bg-bento:not(#a):not(#b){
-  --canvas:#0a0a0a;--chrome:#0a0a0a;--surface:#191919;--raised:#232323;--inset:#121212;--highlight:#202020;
-  --line:#2a2a2a;--panel-edge:#ffffff0d;--theme-ink:#f3f3f1;--theme-muted:#9d9e9a;--ink:var(--theme-ink);--muted:var(--theme-muted);
-  --r-card:28px;--r-inner:18px;--r-control:999px;
-  background:#0a0a0a
+  --canvas:var(--b-canvas);--chrome:var(--b-canvas);--surface:var(--b-card);--raised:var(--b-raised);--inset:var(--b-raised);--highlight:var(--b-raised);
+  --line:var(--b-line);--panel-edge:var(--b-edge);--theme-ink:var(--b-ink);--theme-muted:var(--b-muted);--ink:var(--b-ink);--muted:var(--b-muted);
+  --chart-accent:var(--accent);--chart-secondary:var(--b-track);
+  --r-card:28px;--r-inner:18px;--r-control:999px;background:var(--b-canvas)
 }
-:root.bg-bento body,:root.bg-bento #app,:root.bg-bento main{background:#0a0a0a}
-/* Tarjetas: grafito plano, sin sombras ni degradados, muy redondeadas */
-:root.bg-bento:not(#a):not(#b) #app #contenido :is(.day-report,.day-ario,.fx-card:not(.fx-open),.section-kpi,.dashboard-panel,.timeline-panel,.timeline-lane,.project-panel,.profile-pro-card,.brand-banner,.brand-workspace,.brand-overview-card,.calendar-board,.cal-side-main,.cal-side-details,.calendar-aside,.cal-quick,.document .collection,.table-wrap,.brand-week,.timeline-card,.metric,.person-card,.projects-stats>div,.timeline-board-stats>div){
-  background-color:#191919;background-image:none;border:1px solid #ffffff0b;box-shadow:none;border-radius:28px
+:root.bg-bento body,:root.bg-bento #app,:root.bg-bento main{background:var(--b-canvas)}
+/* Tarjetas: planas, muy redondeadas, sin degradados */
+:root.bg-bento:not(#a):not(#b) #app #contenido :is(.day-report,.day-ario,.fx-card:not(.fx-open),.section-kpi,.dashboard-panel,.timeline-panel,.timeline-lane,.project-panel,.profile-pro-card,.brand-banner,.brand-workspace,.brand-overview-card,.calendar-board,.cal-side-main,.cal-side-details,.calendar-aside,.cal-quick,.document .collection,.table-wrap,.brand-week,.timeline-card,.metric,.person-card,.projects-stats>div,.timeline-board-stats>div,.document .block){
+  background-color:var(--b-card);background-image:none;border:1px solid var(--b-edge);box-shadow:var(--b-shadow);border-radius:28px
 }
-:root.bg-bento:not(#a):not(#b) #app #contenido :is(.timeline-card,.cal-quick,.table-wrap){border-radius:20px}
-/* Brillo suave como en los referentes, solo en la tarjeta del robot */
-:root.bg-bento:not(#a):not(#b) #app #contenido .day-ario{background-image:radial-gradient(60% 50% at 50% 38%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 70%)}
-/* Tarjeta protagonista en neón sólido con letra negra */
+:root.bg-bento:not(#a):not(#b) #app #contenido :is(.timeline-card,.cal-quick,.table-wrap,.document .block){border-radius:20px}
+:root.bg-bento:not(#a):not(#b) #app #contenido .day-ario{background-image:radial-gradient(60% 50% at 50% 38%,var(--b-glow),transparent 70%)}
+/* Tarjeta protagonista en color sólido (el acento del tema) */
 :root.bg-bento:not(#a):not(#b) #app #contenido :is(.section-kpis>.section-kpi:first-child,.projects-stats>div:first-child,.timeline-board-stats>div:first-child){
-  --ink:#0a0a0a;--muted:#2c3a0c;--theme-ink:#0a0a0a;--theme-muted:#2c3a0c;--line:#0a0a0a26;
-  background:var(--accent);border-color:var(--accent);color:#0a0a0a
+  --ink:var(--on-accent);--muted:var(--on-accent);--theme-ink:var(--on-accent);--theme-muted:var(--on-accent);--line:color-mix(in srgb,var(--on-accent) 16%,transparent);
+  background:var(--accent);border-color:var(--accent);color:var(--on-accent)
 }
-:root.bg-bento:not(#a):not(#b) #app #contenido :is(.section-kpis>.section-kpi:first-child,.projects-stats>div:first-child,.timeline-board-stats>div:first-child) :is(h2,h3,p,small,span,strong,dd,dt,.menu-icon,button){color:#0a0a0a}
+:root.bg-bento:not(#a):not(#b) #app #contenido :is(.section-kpis>.section-kpi:first-child,.projects-stats>div:first-child,.timeline-board-stats>div:first-child) :is(h2,h3,p,small,span,strong,dd,dt,.menu-icon,button){color:var(--on-accent)}
+:root.bg-bento:not(#a):not(#b) #app #contenido .home-v3 .fx-card.fx-open{border-radius:28px;border:0}
 /* Títulos grandes y livianos */
-:root.bg-bento:not(#a):not(#b) #app #contenido :is(.home-welcome,.intro h1,.brand-banner-title h1,.calendar-board h1,.document h1){
-  font-family:"DM Sans",system-ui,sans-serif;font-weight:500;letter-spacing:-.04em
-}
-:root.bg-bento:not(#a):not(#b) #app #contenido :is(.dashboard-panel,.fx-card,.day-ario,.timeline-panel,.project-panel) :is(h2,h3){font-weight:500;letter-spacing:-.025em}
-/* Botones en píldora: los secundarios grafito sin borde, el principal neón */
+:root.bg-bento:not(#a):not(#b) #app #contenido :is(.home-welcome,.intro h1,.brand-banner-title h1,.calendar-board h1,.document h1){font-family:"DM Sans",system-ui,sans-serif;font-weight:500;letter-spacing:-.04em}
+:root.bg-bento:not(#a):not(#b) #app #contenido :is(.dashboard-panel,.fx-card,.day-ario,.timeline-panel,.project-panel,.day-report) :is(h2,h3){font-family:"DM Sans",system-ui,sans-serif;font-weight:500;letter-spacing:-.025em}
+/* Botones y controles en píldora */
 :root.bg-bento:not(#a):not(#b) #app #contenido :is(.btn:not(.primary),.profile-pro-btn:not(.is-main),.home-tools button:not([data-action=new-task]),.brand-shortcuts button,.brand-task-filters .btn,.brand-month-share .btn,.task-outline-approve){
-  background:#232323;border-color:transparent;color:var(--ink)
+  background:var(--b-raised);border-color:transparent;color:var(--ink)
 }
-:root.bg-bento:not(#a):not(#b) #app #contenido :is(.btn:not(.primary),.profile-pro-btn:not(.is-main),.home-tools button:not([data-action=new-task]),.brand-shortcuts button):hover{background:#2c2c2c}
-/* Barra superior: logo a la izquierda, menú de píldoras y acciones redondas */
-:root.bg-bento:not(#a):not(#b) #app main .top{background:#0a0a0a;border-color:transparent;box-shadow:none}
+:root.bg-bento:not(#a):not(#b) #app #contenido :is(.btn:not(.primary),.profile-pro-btn:not(.is-main),.home-tools button:not([data-action=new-task]),.brand-shortcuts button):hover{background:var(--b-pill-hover)}
+:root.bg-bento:not(#a):not(#b) #app #contenido :is(select,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),textarea){border-radius:16px}
+:root.bg-bento:not(#a):not(#b) #app #contenido select{border-radius:999px}
+/* Barra superior */
+:root.bg-bento:not(#a):not(#b) #app main .top{background:var(--b-canvas);border-color:transparent;box-shadow:none}
 :root.bg-bento:not(#a):not(#b) #app .top .top-tabs{background:transparent;border:0;box-shadow:none}
-:root.bg-bento:not(#a):not(#b) #app .top .top-tabs .top-tab{border-radius:999px;background:#1c1c1c;color:#d6d6d3;font-weight:500;box-shadow:none}
-:root.bg-bento:not(#a):not(#b) #app .top .top-tabs .top-tab:hover{background:#262626;color:#fff}
-:root.bg-bento:not(#a):not(#b) #app .top .top-tabs .top-tab[aria-current]{background:#f3f3f1;color:#0a0a0a;font-weight:600}
-:root.bg-bento:not(#a):not(#b) #app .top .top-actions>:is(.btn,.top-account){background:#1c1c1c;border-color:transparent;border-radius:999px}
-:root.bg-bento:not(#a):not(#b) #app .top .top-actions>.btn:hover{background:#262626}
+:root.bg-bento:not(#a):not(#b) #app .top .top-tabs .top-tab{border-radius:999px;background:var(--b-pill);color:var(--b-muted);font-weight:500;box-shadow:var(--b-shadow)}
+:root.bg-bento:not(#a):not(#b) #app .top .top-tabs .top-tab:hover{background:var(--b-pill-hover);color:var(--b-ink)}
+:root.bg-bento:not(#a):not(#b) #app .top .top-tabs .top-tab[aria-current]{background:var(--b-active);color:var(--b-on-active);font-weight:600}
+:root.bg-bento:not(#a):not(#b) #app .top .top-actions>:is(.btn,.top-account){background:var(--b-pill);border-color:transparent;border-radius:999px;color:var(--b-ink);box-shadow:var(--b-shadow)}
+:root.bg-bento:not(#a):not(#b) #app .top .top-actions>.btn:hover{background:var(--b-pill-hover)}
+:root.bg-bento:not(#a):not(#b) #app .top .top-actions>.top-plus{background:var(--accent);color:var(--on-accent)}
 @media(min-width:1280px){
-  /* En PC el menú lateral pasa a ser una fila de píldoras arriba, como en los referentes */
   :root.bg-bento.tabs-nav:not(#a):not(#b) #app main:has(>.top .top-tabs){--rail:0px;padding-left:0}
   :root.bg-bento.tabs-nav:not(#a):not(#b) #app main .top:has(.top-tabs){margin-left:0;min-height:76px;padding:14px 32px;gap:16px}
   :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top:has(.top-tabs) .top-brand{width:auto;height:30px}
   :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top:has(.top-tabs) .top-section{display:none}
-  :root.bg-bento.tabs-nav:not(#a):not(#b) #app main .top .top-tabs{
-    position:static;inset:auto;width:auto;flex-direction:row;align-items:center;overflow:visible;
-    padding:0;margin:0 auto;gap:6px;border:0;background:transparent;order:2
-  }
+  :root.bg-bento.tabs-nav:not(#a):not(#b) #app main .top .top-tabs{position:static;inset:auto;width:auto;flex-direction:row;align-items:center;overflow:visible;padding:0;margin:0 auto;gap:6px;border:0;background:transparent;order:2}
   :root.bg-bento.tabs-nav:not(#a):not(#b) #app main .top .top-tabs .top-tab{justify-content:center;min-height:42px;padding:0 18px;font-size:14px;gap:8px}
   :root.bg-bento.tabs-nav:not(#a):not(#b) #app main .top .top-tabs .top-tab>.menu-icon{display:none}
-  :root.bg-bento.tabs-nav:not(#a):not(#b) #app main .top .top-tabs .top-tab[aria-current=page]{background:#f3f3f1;color:#0a0a0a}
+  :root.bg-bento.tabs-nav:not(#a):not(#b) #app main .top .top-tabs .top-tab[aria-current=page]{background:var(--b-active);color:var(--b-on-active)}
   :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top .rail-only,:root.bg-bento.tabs-nav:not(#a):not(#b) #app .top .rail-brands{display:none}
   :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top .top-actions{order:3}
   :root.bg-bento.tabs-nav:not(#a):not(#b) #app #contenido.content{padding:22px 32px 100px;max-width:1440px;margin-inline:auto}
 }
-/* Celular: barra inferior en píldora grafito con la activa blanca */
-:root.bg-bento:not(#a):not(#b) #app .mobile-nav{background:#161616;border-color:#ffffff0d;box-shadow:0 10px 30px #0008}
-:root.bg-bento:not(#a):not(#b) #app .mobile-nav [aria-current] .mobile-nav-item{background:#f3f3f1;color:#0a0a0a}
-/* Avance del equipo: grafito con su anillo neón; las etapas como mini tarjetas */
-:root.bg-bento:not(#a):not(#b) #app #contenido .day-report .day-stages button{background:#232323;border-color:transparent;border-radius:18px}
-:root.bg-bento:not(#a):not(#b) #app #contenido .home-v3 .fx-card.fx-open{border-radius:28px}
-/* Barra superior compacta en pantallas medianas: solo iconos en las acciones */
 @media(min-width:1280px) and (max-width:1560px){
   :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top-actions .btn:is(.inbox-button,.client-activity-button) .top-action-label,
-  :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top .top-account-text{display:none}
+  :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top .top-account-text,:root.bg-bento.tabs-nav:not(#a):not(#b) #app .top-actions .btn.quick-find :is(span:not(.menu-icon),kbd){display:none}
   :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top-actions .btn.quick-find{width:44px;padding:0;justify-content:center}
   :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top-actions .quick-find::after{content:none}
-  :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top .top-actions :is(.btn,.top-account){min-width:44px;min-height:44px;justify-content:center}
+  :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top .top-actions>:is(.btn,.top-account){min-width:44px;min-height:44px;justify-content:center}
   :root.bg-bento.tabs-nav:not(#a):not(#b) #app main .top .top-tabs .top-tab{padding:0 14px}
 }
-:root.bg-bento:not(#a):not(#b) #app #contenido .day-report{--ink:var(--theme-ink);--muted:var(--theme-muted);--line:#2a2a2a;--raised:#232323;color:var(--ink)}
+/* Celular: barra inferior en píldora con la activa resaltada */
+:root.bg-bento:not(#a):not(#b) #app .mobile-nav{background:var(--b-card);border-color:var(--b-edge);box-shadow:0 10px 30px #0006}
+:root.bg-bento:not(#a):not(#b) #app .mobile-nav [aria-current] .mobile-nav-item{background:var(--b-active);color:var(--b-on-active)}
+/* Avance del equipo */
+:root.bg-bento:not(#a):not(#b) #app #contenido .day-report{--ink:var(--b-ink);--muted:var(--b-muted);--line:var(--b-line);--raised:var(--b-raised);background:var(--b-card);color:var(--ink);border-color:var(--b-edge)}
 :root.bg-bento:not(#a):not(#b) #app #contenido .day-report :is(h2,p,small,span,strong,.day-stages button,.day-ring strong){color:var(--ink)}
 :root.bg-bento:not(#a):not(#b) #app #contenido .day-report :is(p,small,.day-stages span){color:var(--muted)}
-:root.bg-bento:not(#a):not(#b) #app #contenido .day-report .menu-icon{color:var(--accent)}
-:root.bg-bento:not(#a):not(#b) #app #contenido .day-report .day-ring circle{stroke:#2c2c2c}
-:root.bg-bento:not(#a):not(#b) #app #contenido .day-report .day-ring circle+circle{stroke:var(--accent)}
+:root.bg-bento:not(#a):not(#b) #app #contenido .day-report .menu-icon{color:var(--accent-ink)}
+:root.bg-bento:not(#a):not(#b) #app #contenido .day-report .day-stages button{background:var(--b-raised);border-color:transparent;border-radius:18px}
+:root.bg-bento:not(#a):not(#b) #app #contenido .day-report .day-stages button[aria-pressed=true]{background:var(--b-active)}
+:root.bg-bento:not(#a):not(#b) #app #contenido .day-report .day-stages button[aria-pressed=true] *{color:var(--b-on-active)}
 :root.bg-bento:not(#a):not(#b) #app #contenido .day-report button:focus-visible{outline-color:var(--accent)}
-:root.bg-bento:not(#a):not(#b) #app #contenido .day-report .day-stages button[aria-pressed=true]{background:#f3f3f1}
-:root.bg-bento:not(#a):not(#b) #app #contenido .day-report .day-stages button[aria-pressed=true] *{color:#0a0a0a}
-@media(min-width:1280px) and (max-width:1560px){
-  :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top-actions .btn.quick-find :is(span:not(.menu-icon),kbd){display:none}
-}
-:root.bg-bento:not(#a):not(#b) #app #contenido .fx-days small{color:#c9c9c5}
+:root.bg-bento:not(#a):not(#b) #app #contenido .day-ring circle{stroke:var(--b-track);stroke-linecap:round}
+:root.bg-bento:not(#a):not(#b) #app #contenido .day-ring circle+circle{stroke:var(--accent)}
+:root.bg-bento:not(#a):not(#b) #app #contenido .fx-days small{color:inherit;opacity:.85}
+
+/* ===== Gráficos como en los referentes: barras en píldora con degradado ===== */
+:root.bg-bento:not(#a):not(#b) #app #contenido .fx-bar-track{width:min(100%,30px);margin-inline:auto;border-radius:999px;background:var(--b-track);overflow:hidden}
+:root.bg-bento:not(#a):not(#b) #app #contenido :is(.fx-bar-total,.fx-bar-done){border-radius:999px;box-shadow:none}
+:root.bg-bento:not(#a):not(#b) #app #contenido .fx-chart .fx-bar-total{background:color-mix(in srgb,var(--accent) 32%,var(--b-track));opacity:1}
+:root.bg-bento:not(#a):not(#b) #app #contenido .fx-chart .fx-bar-done{background:var(--b-grad)}
+:root.bg-bento:not(#a):not(#b) #app #contenido .fx-bar-total::after{content:none}
+:root.bg-bento:not(#a):not(#b) #app #contenido .fx-chart .fx-chip i.total{background:color-mix(in srgb,var(--accent) 32%,var(--b-track))}
+:root.bg-bento:not(#a):not(#b) #app #contenido .fx-chart .fx-chip i.done{background:var(--accent)}
+:root.bg-bento:not(#a):not(#b) #app #contenido .fx-chip{background:var(--b-raised);border-color:transparent;border-radius:999px}
+:root.bg-bento:not(#a):not(#b) #app #contenido .fx-bar.is-now small,:root.bg-bento:not(#a):not(#b) #app #contenido .fx-bar small{border-radius:999px}
+:root.bg-bento:not(#a):not(#b) #app #contenido .home-bar-fill{width:min(100%,30px);border-radius:999px;background:var(--b-grad);box-shadow:none;opacity:1;min-height:8px}
+:root.bg-bento:not(#a):not(#b) #app #contenido .home-bar:not([aria-pressed=true]):not(:hover) .home-bar-fill{background:var(--b-grad);opacity:.78;box-shadow:none}
+:root.bg-bento:not(#a):not(#b) #app #contenido .home-bar strong{font-weight:400;font-size:22px;letter-spacing:-.03em}
+:root.bg-bento:not(#a):not(#b) #app #contenido :is(.fx-brand-bar,.brand-progress>span,.projects-progress,.project-progress,progress){border-radius:999px;background:var(--b-track);overflow:hidden}
+:root.bg-bento:not(#a):not(#b) #app #contenido :is(.fx-brand-bar span,.brand-progress i){border-radius:999px;background:var(--b-grad)}
+
+/* ===== Ventanas (Apariencia, tareas, avisos) con el mismo estilo ===== */
+:root.bg-bento:not(#a):not(#b) dialog#modal[open]{--ink:var(--b-ink);--muted:var(--b-muted);--surface:var(--b-card);--raised:var(--b-raised);--line:var(--b-line);
+  background:var(--b-canvas);color:var(--b-ink);border:1px solid var(--b-edge);border-radius:32px}
+:root.bg-bento:not(#a):not(#b) dialog#modal[open]>header{border-color:transparent}
+:root.bg-bento:not(#a):not(#b) #modal :is(.theme-segments,.appearance-settings>div,.appearance-settings ul,.theme-choice,.appearance-robot,[data-robot-picker]){border-radius:24px}
+:root.bg-bento:not(#a):not(#b) #modal .theme-segments{background:var(--b-card);border:1px solid var(--b-edge);padding:5px;gap:4px}
+:root.bg-bento:not(#a):not(#b) #modal .theme-segments button{border-radius:999px;border:0;background:transparent;color:var(--b-muted);min-height:42px;font-weight:600}
+:root.bg-bento:not(#a):not(#b) #modal .theme-segments button[aria-pressed=true]{background:var(--b-active);color:var(--b-on-active)}
+:root.bg-bento:not(#a):not(#b) #modal .theme-choice{background:var(--b-card);border:1px solid var(--b-edge)}
+:root.bg-bento:not(#a):not(#b) #modal .theme-choice[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+:root.bg-bento:not(#a):not(#b) #modal footer .btn{border-radius:999px}
+:root.bg-bento:not(#a):not(#b) #modal footer .btn:not(.primary){background:var(--b-raised);border-color:transparent}
+:root.bg-bento:not(#a):not(#b) :is(.tab-menu,.account-menu,.task-picker,.cell-editor){background:var(--b-card);border:1px solid var(--b-edge);border-radius:24px;--ink:var(--b-ink);--muted:var(--b-muted);--surface:var(--b-card);--raised:var(--b-raised);--line:var(--b-line);color:var(--b-ink)}
