@@ -940,6 +940,56 @@ async function workspacePayload(text) {
   } catch { return { body:text,headers:{} } }
 }
 
+// Guardado liviano: se envía solo lo que cambió, más una huella del resultado completo.
+// El servidor aplica los cambios y comprueba la huella; si no coincide, se envía todo como antes.
+let patchSupported = true
+function workspacePatch(base,next) {
+  const changes = {}
+  const unique = list => Array.isArray(list) && list.every(item => item && typeof item === 'object' && typeof item.id === 'string') &&
+    new Set(list.map(item => item.id)).size === list.length
+  for (const key of new Set([...Object.keys(base),...Object.keys(next)])) {
+    if (key === 'revision') continue
+    const before = base[key], after = next[key]
+    if (after === undefined) {
+      if (before !== undefined) changes[key] = { drop:true }
+      continue
+    }
+    if (unique(before) && unique(after)) {
+      const old = new Map(before.map(item => [item.id,item]))
+      const items = after.filter(item => !old.has(item.id) || JSON.stringify(old.get(item.id)) !== JSON.stringify(item))
+      const order = after.map(item => item.id)
+      const sameOrder = order.length === before.length && order.every((id,index) => before[index].id === id)
+      if (items.length || !sameOrder) changes[key] = sameOrder ? { items } : { items,order }
+    } else if (JSON.stringify(before) !== JSON.stringify(after)) changes[key] = { set:after }
+  }
+  return changes
+}
+async function workspaceHash(text) {
+  const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))
+  return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2,'0')).join('')
+}
+async function saveWorkspace(base,draft,text) {
+  if (patchSupported && crypto.subtle && base.revision === draft.revision) {
+    let payload = null
+    try {
+      payload = await workspacePayload(JSON.stringify({ revision:draft.revision,changes:workspacePatch(base,draft),hash:await workspaceHash(text) }))
+    } catch {}
+    if (payload) {
+      const response = await fetchWithTimeout('/api/workspace', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json',...payload.headers }, body: payload.body
+      },45000)
+      if (response.status === 404 || response.status === 405) patchSupported = false
+      // 422: el servidor no pudo reproducir exactamente estos datos; se envían completos.
+      if (![404,405,422].includes(response.status)) return { response,patch:true }
+    }
+  }
+  const payload = await workspacePayload(text)
+  const response = await fetchWithTimeout('/api/workspace', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json',...payload.headers }, body: payload.body
+  },45000)
+  return { response,patch:false }
+}
+
 async function refresh() {
   lastRefresh = Date.now()
   // Si el servidor ya tiene la misma revisión responde 304 y no se vuelve a descargar todo.
@@ -994,6 +1044,7 @@ async function change(update) {
     var previous = state, optimistic = null
     const sameData = (a,b) => JSON.stringify({ ...a,revision:0 }) === JSON.stringify({ ...b,revision:0 })
     for (let attempt = 0; attempt < 3; attempt++) {
+      const base = state
       const draft = structuredClone(state)
       update(draft)
       // Se muestra el cambio al instante; si el servidor responde distinto, se corrige después.
@@ -1007,10 +1058,7 @@ async function change(update) {
       const text = JSON.stringify(draft)
       // Una foto nueva viaja como texto una sola vez: el servidor la guarda aparte y devuelve su enlace.
       const newImage = text.includes('"data:image/')
-      const payload = await workspacePayload(text)
-      const response = await fetchWithTimeout('/api/workspace', {
-        method: 'PUT', headers: { 'Content-Type': 'application/json',...payload.headers }, body: payload.body
-      },45000)
+      const { response,patch } = await saveWorkspace(base,draft,text)
       if (response.status === 409) {
         state = await response.json()
         continue
@@ -1023,11 +1071,12 @@ async function change(update) {
       const tasksBefore = previous.tasks.length
       const tag = response.headers.get('ETag') || ''
       const savedRevision = Number(/^"w(\d+)-/.exec(tag)?.[1])
-      if (attempt === 0 && !newImage && savedRevision === draft.revision + 1) {
+      if ((attempt === 0 || patch) && !newImage && savedRevision === draft.revision + 1) {
         // El servidor guardó exactamente lo enviado: no hace falta volver a descargarlo ni redibujar.
         response.body?.cancel().catch(() => {})
         draft.revision = savedRevision
         state = draft
+        if (attempt > 0) render()
       } else {
         const saved = await response.json()
         const changed = !sameData(saved,draft)

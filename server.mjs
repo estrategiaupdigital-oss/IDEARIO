@@ -106,6 +106,32 @@ if (store.kind !== 'firestore' && process.env.RENDER) {
   console.warn('ATENCIÓN: los datos se guardan en archivos del servidor y Render los borra al reiniciar. Configura FIREBASE_SERVICE_ACCOUNT.')
 }
 
+// Aplica los cambios enviados con PATCH sobre los datos actuales.
+// Listas con id: solo llegan los elementos cambiados y, si cambió el orden (o se agregó o quitó algo), la lista de ids.
+function applyWorkspacePatch(base,changes) {
+  if (!changes || typeof changes !== 'object' || Array.isArray(changes)) throw Error('patch')
+  const next = structuredClone(base)
+  for (const [key,change] of Object.entries(changes)) {
+    if (key === 'revision' || key === '__proto__' || key === 'constructor' || !change || typeof change !== 'object') throw Error('patch')
+    if (change.drop === true) { delete next[key]; continue }
+    if (Object.hasOwn(change,'set')) { next[key] = change.set; continue }
+    const list = Array.isArray(next[key]) ? next[key] : []
+    const items = Array.isArray(change.items) ? change.items : []
+    const byId = new Map(list.map(item => [item?.id,item]))
+    for (const item of items) {
+      if (typeof item?.id !== 'string') throw Error('patch')
+      byId.set(item.id,item)
+    }
+    if (Array.isArray(change.order)) {
+      next[key] = change.order.map(id => {
+        if (!byId.has(id)) throw Error('patch')
+        return byId.get(id)
+      })
+    } else next[key] = list.map(item => byId.get(item?.id) ?? item)
+  }
+  return next
+}
+
 // Guarda un cambio hecho desde el servidor (por ejemplo, desde un cronograma compartido) sobre los mismos datos del panel.
 async function updateWorkspace(mutate,actor) {
   const next = structuredClone(state)
@@ -180,7 +206,7 @@ createServer(async (req, res) => {
       if (req.headers['if-none-match'] === tag) return res.writeHead(304,{ 'ETag':tag,'Cache-Control':'no-store','X-Ideario-Version':version }).end()
       return json(res, 200, state, { ETag:tag })
     }
-    if (req.method !== 'PUT') return json(res, 405, {})
+    if (req.method !== 'PUT' && req.method !== 'PATCH') return json(res, 405, {})
     if (!req.headers['content-type']?.startsWith('application/json')) return json(res, 415, {})
     try {
       const chunks = []
@@ -197,7 +223,14 @@ createServer(async (req, res) => {
         catch (error) { return json(res, error?.code === 'ERR_BUFFER_TOO_LARGE' ? 413 : 400, {}) }
       }
       else if (req.headers['content-encoding'] && req.headers['content-encoding'] !== 'identity') return json(res, 415, {})
-      const next = JSON.parse(raw)
+      // PATCH: el celular envía solo lo que cambió y una huella del resultado completo para comprobarlo.
+      const patch = req.method === 'PATCH' ? JSON.parse(raw) : null
+      if (patch && patch.revision !== state.revision) return json(res, 409, state)
+      let next
+      if (patch) {
+        try { next = applyWorkspacePatch(state,patch.changes) } catch { return json(res, 422, {}) }
+        if (typeof patch.hash !== 'string' || createHash('sha256').update(JSON.stringify(next)).digest('hex') !== patch.hash) return json(res, 422, {})
+      } else next = JSON.parse(raw)
       if (!['tasks', 'pages', 'people', 'projects'].every(key => Array.isArray(next?.[key]))) {
         return json(res, 400, {})
       }
@@ -214,12 +247,14 @@ createServer(async (req, res) => {
         const sharing = list => JSON.stringify((list || []).filter(person => person?.canShareClients === true).map(person => person.id).sort())
         if (sharing(state.people) !== sharing(next.people)) return json(res, 403, { error:'Solo la administración puede dar o quitar el permiso de compartir con clientes.' })
       }
-      images.extract(next)
+      const newImages = images.extract(next)
       next.revision++
       store.write('workspace', next)
       const previous = state
       state = next
-      json(res, 200, state, { ETag:workspaceTag() })
+      // Si el celular ya tiene exactamente estos datos, basta con confirmar la revisión.
+      if (patch && !newImages && !raw.includes('"data:image/')) json(res, 200, { revision:state.revision }, { ETag:workspaceTag() })
+      else json(res, 200, state, { ETag:workspaceTag() })
       team.broadcast(state.revision)
       try { team.workspaceChanged(previous,next,access.userFor(req)) } catch (error) { console.error('Notificaciones:',error) }
       return
