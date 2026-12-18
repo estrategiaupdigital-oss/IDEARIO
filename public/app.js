@@ -1004,7 +1004,10 @@ async function change(update) {
         if (draft.tasks.filter(task => task.status === 'done').length > previous.tasks.filter(task => task.status === 'done').length) haptic('success')
         if (route === savedRoute) animateEntrance(app.querySelector('.content'),{ y:4,scale:1,opacity:.82,duration:180 })
       }
-      const payload = await workspacePayload(JSON.stringify(draft))
+      const text = JSON.stringify(draft)
+      // Una foto nueva viaja como texto una sola vez: el servidor la guarda aparte y devuelve su enlace.
+      const newImage = text.includes('"data:image/')
+      const payload = await workspacePayload(text)
       const response = await fetchWithTimeout('/api/workspace', {
         method: 'PUT', headers: { 'Content-Type': 'application/json',...payload.headers }, body: payload.body
       },45000)
@@ -1020,7 +1023,7 @@ async function change(update) {
       const tasksBefore = previous.tasks.length
       const tag = response.headers.get('ETag') || ''
       const savedRevision = Number(/^"w(\d+)-/.exec(tag)?.[1])
-      if (attempt === 0 && savedRevision === draft.revision + 1) {
+      if (attempt === 0 && !newImage && savedRevision === draft.revision + 1) {
         // El servidor guardó exactamente lo enviado: no hace falta volver a descargarlo ni redibujar.
         response.body?.cancel().catch(() => {})
         draft.revision = savedRevision
@@ -3354,14 +3357,14 @@ function editBrandName(brand = currentBrand()) {
   }, null, 'Guardar nombre')
 }
 
-// Imágenes del espacio de trabajo: se guardan como texto (data URL), pero en pantalla se muestran desde una
+// Imágenes del espacio de trabajo: el servidor las guarda aparte (/img/…). Una foto recién subida llega como texto (data URL); en pantalla se muestran desde una
 // copia en memoria (blob). Así cada redibujado no vuelve a copiar ni a descodificar cientos de KB por foto.
 const imageUrlCache = new Map()
 const workspaceImage = value => {
   if (!value || typeof value !== 'string') return ''
   const cached = imageUrlCache.get(value)
   if (cached !== undefined) return cached
-  let url = ''
+  let url = /^\/img\/[a-f0-9]{32}\.(?:webp|png)$/.test(value) ? value : ''
   if (/^data:image\/(?:webp|png);base64,[A-Za-z0-9+/=]+$/.test(value)) {
     url = value
     try {

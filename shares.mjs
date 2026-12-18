@@ -89,7 +89,7 @@ export function createShares({ store,origin,getState,updateWorkspace,comments,is
     const tasks = shareTasks(state,share)
     const ids = new Set(tasks.map(task => task.id))
     const profile = state.brandProfiles?.find(entry => entry.key === share.brand)
-    const photo = /^data:image\/(?:webp|png);base64,[A-Za-z0-9+/=]+$/.test(profile?.photo || '') ? profile.photo : ''
+    const photo = /^(?:data:image\/(?:webp|png);base64,[A-Za-z0-9+/=]+|\/img\/[a-f0-9]{32}\.(?:webp|png))$/.test(profile?.photo || '') ? profile.photo : ''
     return {
       brand:brandName(state,share.brand),month:share.month,photo,
       permissions:share.permissions,comments:share.comments,revision:state.revision,commentsVersion:data.commentsVersion || 0,

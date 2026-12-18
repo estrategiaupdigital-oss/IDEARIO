@@ -9,6 +9,7 @@ import { createAccess } from './access.mjs'
 import { createTeam } from './team.mjs'
 import { createShares } from './shares.mjs'
 import { openStore } from './store.mjs'
+import { createImages } from './images.mjs'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const storage = process.env.NEXO_DATA_DIR || join(root, 'data')
@@ -16,6 +17,13 @@ mkdirSync(storage, { recursive: true })
 const store = await openStore(storage)
 const read = file => JSON.parse(readFileSync(file, 'utf8'))
 let state = store.read('workspace') ?? read(join(root, 'seed.json'))
+// Las fotos se guardan aparte: si los datos aún traen fotos en texto, se pasan una sola vez a su enlace.
+const images = createImages(store)
+if (images.extract(state)) {
+  state.revision = (state.revision || 0) + 1
+  store.write('workspace', state)
+  console.log('Fotos guardadas aparte de los datos.')
+}
 const team = createTeam(storage,() => state,process.env,store)
 const access = createAccess(storage,process.env,fetch,{ store,getState:() => state,onComment:(task,comment,current) => {
   team.commentAdded(task,comment,current)
@@ -102,6 +110,7 @@ if (store.kind !== 'firestore' && process.env.RENDER) {
 async function updateWorkspace(mutate,actor) {
   const next = structuredClone(state)
   mutate(next)
+  images.extract(next)
   next.revision = state.revision + 1
   store.write('workspace', next)
   const previous = state
@@ -149,6 +158,7 @@ createServer(async (req, res) => {
       'X-Robots-Tag':'noindex','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY' })
     return res.end(readFileSync(join(root,'public','share.html')))
   }
+  if (path.startsWith('/img/')) return images.serve(req,res,path) === false ? res.writeHead(404).end() : undefined
   const sharedHandled = await shares.handle(req,res,url)
   if (sharedHandled !== false) return
   const handled = await access.handle(req,res,url,state,json,() => state)
@@ -204,6 +214,7 @@ createServer(async (req, res) => {
         const sharing = list => JSON.stringify((list || []).filter(person => person?.canShareClients === true).map(person => person.id).sort())
         if (sharing(state.people) !== sharing(next.people)) return json(res, 403, { error:'Solo la administración puede dar o quitar el permiso de compartir con clientes.' })
       }
+      images.extract(next)
       next.revision++
       store.write('workspace', next)
       const previous = state
@@ -240,7 +251,7 @@ createServer(async (req, res) => {
   if (path === '/api/backup' && req.method === 'GET') {
     if (!access.isAdmin(req)) return json(res, 403, { error:'Solo la administración puede descargar la copia.' })
     const backup = { creada:new Date().toISOString(), almacenamiento:store.kind }
-    for (const name of ['workspace','team-notes','client-access','client-shares','push-subscriptions','notification-log','notification-inbox']) backup[name] = store.read(name)
+    for (const name of ['workspace','team-notes','client-access','client-shares','push-subscriptions','notification-log','notification-inbox','images']) backup[name] = store.read(name)
     res.writeHead(200, { 'Content-Type':'application/json', 'Cache-Control':'no-store',
       'Content-Disposition':`attachment; filename="ideario-copia-${new Date().toISOString().slice(0,10)}.json"` })
     return res.end(JSON.stringify(backup))
