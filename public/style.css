@@ -6063,3 +6063,38 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 @media(max-width:700px){
   :root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved:not(.is-open) :is(.task-outline-when,.task-outline-review){border-color:#0c0c0d26}
 }
+
+/* ===== Estilo bento (referentes): tarjetas separadas y redondeadas, números grandes y finos,
+   botones y controles pequeños en píldora. Solo apariencia: no cambia contenido ni funciones ===== */
+:root:not(#a):not(#b):not(#c) #app #contenido{--bento-r:24px;--bento-gap:14px}
+/* Números grandes y finos */
+:root:not(#a):not(#b):not(#c) #app #contenido :is(.section-kpi strong,.brand-summary dd,.profile-pro-stats dd,.timeline-board-stats dd,.projects-stats dd,.day-stages strong,.day-ring strong){
+  font-family:"DM Sans",system-ui,sans-serif;font-weight:400;letter-spacing:-.045em;font-variant-numeric:tabular-nums;line-height:1
+}
+:root:not(#a):not(#b):not(#c) #app #contenido .section-kpi strong{font-size:clamp(34px,3.2vw,48px)}
+:root:not(#a):not(#b):not(#c) #app #contenido .brand-summary dd{font-size:30px}
+:root:not(#a):not(#b):not(#c) #app #contenido .day-stages strong{font-size:30px}
+:root:not(#a):not(#b):not(#c) #app #contenido .profile-pro-stats dd{font-size:24px}
+:root:not(#a):not(#b):not(#c) #app #contenido :is(.timeline-board-stats,.projects-stats) dd{font-size:clamp(28px,2.6vw,40px)}
+:root:not(#a):not(#b):not(#c) #app #contenido .fx-big{font-weight:400;letter-spacing:-.05em}
+/* Títulos con peso medio, como en los referentes */
+:root:not(#a):not(#b):not(#c) #app #contenido .intro h1,
+:root:not(#a):not(#b):not(#c) #app #contenido .home-start h1{font-weight:600;letter-spacing:-.045em}
+/* Indicadores en tarjetas separadas (bento) en lugar de una tira unida */
+:root:not(#a):not(#b):not(#c) #app #contenido .section-kpis{gap:var(--bento-gap);background:none;border:0;border-radius:0;overflow:visible}
+:root:not(#a):not(#b):not(#c) #app #contenido .section-kpis .section-kpi{border-radius:var(--bento-r);border:1px solid var(--panel-edge,var(--line));padding:18px 20px 20px;gap:18px;justify-content:space-between}
+/* Botones y controles pequeños en píldora */
+:root:not(#a):not(#b):not(#c) #app #contenido :is(.btn,.profile-pro-btn,.home-tools button,.brand-shortcuts button,.task-outline-open,.brand-task-filters .btn,.brand-month-share .btn,.talk-ario,.day-ario-tools button),
+:root:not(#a):not(#b):not(#c) #app .top .top-actions :is(.btn,.top-plus){border-radius:999px}
+:root:not(#a):not(#b):not(#c) #app #contenido .task-pill{border-radius:999px}
+@media(max-width:700px){
+  :root:not(#a):not(#b):not(#c) #app #contenido .section-kpis{gap:10px}
+  :root:not(#a):not(#b):not(#c) #app #contenido .section-kpis .section-kpi{padding:14px 16px 16px;gap:12px;border-radius:20px}
+  :root:not(#a):not(#b):not(#c) #app #contenido .section-kpi strong{font-size:34px}
+}
+/* En fondo neón la tarjeta protagonista va en negro con su neón (si fuera verde se perdería en el fondo) */
+:root.bg-neon.unified:not(#a):not(#b):not(#c) #app #contenido :is(.section-kpis,.timeline-board-stats,.projects-stats)>div:first-child{
+  --ink:#f4f4f2;--muted:#c9ccc6;--theme-ink:#f4f4f2;--theme-muted:#c9ccc6;background:#0c0c0d;border-color:#0c0c0d;color:#f4f4f2
+}
+:root.bg-neon.unified:not(#a):not(#b):not(#c) #app #contenido :is(.section-kpis,.timeline-board-stats,.projects-stats)>div:first-child :is(strong,dd,dt,span,.section-kpi-label){color:#f4f4f2}
+:root.bg-neon.unified:not(#a):not(#b):not(#c) #app #contenido :is(.section-kpis,.timeline-board-stats,.projects-stats)>div:first-child .menu-icon{color:var(--accent)}
