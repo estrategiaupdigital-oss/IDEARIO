@@ -6098,3 +6098,92 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 }
 :root.bg-neon.unified:not(#a):not(#b):not(#c) #app #contenido :is(.section-kpis,.timeline-board-stats,.projects-stats)>div:first-child :is(strong,dd,dt,span,.section-kpi-label){color:#f4f4f2}
 :root.bg-neon.unified:not(#a):not(#b):not(#c) #app #contenido :is(.section-kpis,.timeline-board-stats,.projects-stats)>div:first-child .menu-icon{color:var(--accent)}
+
+/* =====================================================================
+   Fondo «Bento» (referentes): negro profundo, tarjetas grafito muy redondeadas,
+   menú de píldoras arriba, números grandes y finos y una tarjeta protagonista
+   en neón sólido. Se elige en Apariencia → Fondo.
+   ===================================================================== */
+:root.bg-bento:not(#a):not(#b){
+  --canvas:#0a0a0a;--chrome:#0a0a0a;--surface:#191919;--raised:#232323;--inset:#121212;--highlight:#202020;
+  --line:#2a2a2a;--panel-edge:#ffffff0d;--theme-ink:#f3f3f1;--theme-muted:#9d9e9a;--ink:var(--theme-ink);--muted:var(--theme-muted);
+  --r-card:28px;--r-inner:18px;--r-control:999px;
+  background:#0a0a0a
+}
+:root.bg-bento body,:root.bg-bento #app,:root.bg-bento main{background:#0a0a0a}
+/* Tarjetas: grafito plano, sin sombras ni degradados, muy redondeadas */
+:root.bg-bento:not(#a):not(#b) #app #contenido :is(.day-report,.day-ario,.fx-card:not(.fx-open),.section-kpi,.dashboard-panel,.timeline-panel,.timeline-lane,.project-panel,.profile-pro-card,.brand-banner,.brand-workspace,.brand-overview-card,.calendar-board,.cal-side-main,.cal-side-details,.calendar-aside,.cal-quick,.document .collection,.table-wrap,.brand-week,.timeline-card,.metric,.person-card,.projects-stats>div,.timeline-board-stats>div){
+  background-color:#191919;background-image:none;border:1px solid #ffffff0b;box-shadow:none;border-radius:28px
+}
+:root.bg-bento:not(#a):not(#b) #app #contenido :is(.timeline-card,.cal-quick,.table-wrap){border-radius:20px}
+/* Brillo suave como en los referentes, solo en la tarjeta del robot */
+:root.bg-bento:not(#a):not(#b) #app #contenido .day-ario{background-image:radial-gradient(60% 50% at 50% 38%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 70%)}
+/* Tarjeta protagonista en neón sólido con letra negra */
+:root.bg-bento:not(#a):not(#b) #app #contenido :is(.section-kpis>.section-kpi:first-child,.projects-stats>div:first-child,.timeline-board-stats>div:first-child){
+  --ink:#0a0a0a;--muted:#2c3a0c;--theme-ink:#0a0a0a;--theme-muted:#2c3a0c;--line:#0a0a0a26;
+  background:var(--accent);border-color:var(--accent);color:#0a0a0a
+}
+:root.bg-bento:not(#a):not(#b) #app #contenido :is(.section-kpis>.section-kpi:first-child,.projects-stats>div:first-child,.timeline-board-stats>div:first-child) :is(h2,h3,p,small,span,strong,dd,dt,.menu-icon,button){color:#0a0a0a}
+/* Títulos grandes y livianos */
+:root.bg-bento:not(#a):not(#b) #app #contenido :is(.home-welcome,.intro h1,.brand-banner-title h1,.calendar-board h1,.document h1){
+  font-family:"DM Sans",system-ui,sans-serif;font-weight:500;letter-spacing:-.04em
+}
+:root.bg-bento:not(#a):not(#b) #app #contenido :is(.dashboard-panel,.fx-card,.day-ario,.timeline-panel,.project-panel) :is(h2,h3){font-weight:500;letter-spacing:-.025em}
+/* Botones en píldora: los secundarios grafito sin borde, el principal neón */
+:root.bg-bento:not(#a):not(#b) #app #contenido :is(.btn:not(.primary),.profile-pro-btn:not(.is-main),.home-tools button:not([data-action=new-task]),.brand-shortcuts button,.brand-task-filters .btn,.brand-month-share .btn,.task-outline-approve){
+  background:#232323;border-color:transparent;color:var(--ink)
+}
+:root.bg-bento:not(#a):not(#b) #app #contenido :is(.btn:not(.primary),.profile-pro-btn:not(.is-main),.home-tools button:not([data-action=new-task]),.brand-shortcuts button):hover{background:#2c2c2c}
+/* Barra superior: logo a la izquierda, menú de píldoras y acciones redondas */
+:root.bg-bento:not(#a):not(#b) #app main .top{background:#0a0a0a;border-color:transparent;box-shadow:none}
+:root.bg-bento:not(#a):not(#b) #app .top .top-tabs{background:transparent;border:0;box-shadow:none}
+:root.bg-bento:not(#a):not(#b) #app .top .top-tabs .top-tab{border-radius:999px;background:#1c1c1c;color:#d6d6d3;font-weight:500;box-shadow:none}
+:root.bg-bento:not(#a):not(#b) #app .top .top-tabs .top-tab:hover{background:#262626;color:#fff}
+:root.bg-bento:not(#a):not(#b) #app .top .top-tabs .top-tab[aria-current]{background:#f3f3f1;color:#0a0a0a;font-weight:600}
+:root.bg-bento:not(#a):not(#b) #app .top .top-actions>:is(.btn,.top-account){background:#1c1c1c;border-color:transparent;border-radius:999px}
+:root.bg-bento:not(#a):not(#b) #app .top .top-actions>.btn:hover{background:#262626}
+@media(min-width:1280px){
+  /* En PC el menú lateral pasa a ser una fila de píldoras arriba, como en los referentes */
+  :root.bg-bento.tabs-nav:not(#a):not(#b) #app main:has(>.top .top-tabs){--rail:0px;padding-left:0}
+  :root.bg-bento.tabs-nav:not(#a):not(#b) #app main .top:has(.top-tabs){margin-left:0;min-height:76px;padding:14px 32px;gap:16px}
+  :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top:has(.top-tabs) .top-brand{width:auto;height:30px}
+  :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top:has(.top-tabs) .top-section{display:none}
+  :root.bg-bento.tabs-nav:not(#a):not(#b) #app main .top .top-tabs{
+    position:static;inset:auto;width:auto;flex-direction:row;align-items:center;overflow:visible;
+    padding:0;margin:0 auto;gap:6px;border:0;background:transparent;order:2
+  }
+  :root.bg-bento.tabs-nav:not(#a):not(#b) #app main .top .top-tabs .top-tab{justify-content:center;min-height:42px;padding:0 18px;font-size:14px;gap:8px}
+  :root.bg-bento.tabs-nav:not(#a):not(#b) #app main .top .top-tabs .top-tab>.menu-icon{display:none}
+  :root.bg-bento.tabs-nav:not(#a):not(#b) #app main .top .top-tabs .top-tab[aria-current=page]{background:#f3f3f1;color:#0a0a0a}
+  :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top .rail-only,:root.bg-bento.tabs-nav:not(#a):not(#b) #app .top .rail-brands{display:none}
+  :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top .top-actions{order:3}
+  :root.bg-bento.tabs-nav:not(#a):not(#b) #app #contenido.content{padding:22px 32px 100px;max-width:1440px;margin-inline:auto}
+}
+/* Celular: barra inferior en píldora grafito con la activa blanca */
+:root.bg-bento:not(#a):not(#b) #app .mobile-nav{background:#161616;border-color:#ffffff0d;box-shadow:0 10px 30px #0008}
+:root.bg-bento:not(#a):not(#b) #app .mobile-nav [aria-current] .mobile-nav-item{background:#f3f3f1;color:#0a0a0a}
+/* Avance del equipo: grafito con su anillo neón; las etapas como mini tarjetas */
+:root.bg-bento:not(#a):not(#b) #app #contenido .day-report .day-stages button{background:#232323;border-color:transparent;border-radius:18px}
+:root.bg-bento:not(#a):not(#b) #app #contenido .home-v3 .fx-card.fx-open{border-radius:28px}
+/* Barra superior compacta en pantallas medianas: solo iconos en las acciones */
+@media(min-width:1280px) and (max-width:1560px){
+  :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top-actions .btn:is(.inbox-button,.client-activity-button) .top-action-label,
+  :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top .top-account-text{display:none}
+  :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top-actions .btn.quick-find{width:44px;padding:0;justify-content:center}
+  :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top-actions .quick-find::after{content:none}
+  :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top .top-actions :is(.btn,.top-account){min-width:44px;min-height:44px;justify-content:center}
+  :root.bg-bento.tabs-nav:not(#a):not(#b) #app main .top .top-tabs .top-tab{padding:0 14px}
+}
+:root.bg-bento:not(#a):not(#b) #app #contenido .day-report{--ink:var(--theme-ink);--muted:var(--theme-muted);--line:#2a2a2a;--raised:#232323;color:var(--ink)}
+:root.bg-bento:not(#a):not(#b) #app #contenido .day-report :is(h2,p,small,span,strong,.day-stages button,.day-ring strong){color:var(--ink)}
+:root.bg-bento:not(#a):not(#b) #app #contenido .day-report :is(p,small,.day-stages span){color:var(--muted)}
+:root.bg-bento:not(#a):not(#b) #app #contenido .day-report .menu-icon{color:var(--accent)}
+:root.bg-bento:not(#a):not(#b) #app #contenido .day-report .day-ring circle{stroke:#2c2c2c}
+:root.bg-bento:not(#a):not(#b) #app #contenido .day-report .day-ring circle+circle{stroke:var(--accent)}
+:root.bg-bento:not(#a):not(#b) #app #contenido .day-report button:focus-visible{outline-color:var(--accent)}
+:root.bg-bento:not(#a):not(#b) #app #contenido .day-report .day-stages button[aria-pressed=true]{background:#f3f3f1}
+:root.bg-bento:not(#a):not(#b) #app #contenido .day-report .day-stages button[aria-pressed=true] *{color:#0a0a0a}
+@media(min-width:1280px) and (max-width:1560px){
+  :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top-actions .btn.quick-find :is(span:not(.menu-icon),kbd){display:none}
+}
+:root.bg-bento:not(#a):not(#b) #app #contenido .fx-days small{color:#c9c9c5}

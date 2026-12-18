@@ -216,7 +216,7 @@ const robotStyles = {
   chef:{ label:'Chef', color:'#ff2828',left:'joy',right:'aqua',
     tone:'Práctico e ingenioso',greeting:'¡Manos a la masa!',intro:'¿Qué vamos a preparar hoy?',gesture:'wink' }
 }
-const appearance = { robot:'classic', mode:'dark', palette:'graphiteLime', accent:'section', customColor:'#7C5CFC', neon:false, unified:true, backdrop:'graphite' }
+const appearance = { robot:'classic', mode:'dark', palette:'graphiteLime', accent:'section', customColor:'#7C5CFC', neon:false, unified:true, backdrop:'bento' }
 const hexColor = value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)
 const idearioLetters = [
   ['i-cap','gold'],['d','purple'],['e','sky'],['a','orchid'],['r','red'],['i','green'],['o','cyan']
@@ -256,7 +256,13 @@ try {
   if (hexColor(saved?.customColor)) appearance.customColor = saved.customColor
   if (saved?.unified === false) appearance.unified = false
   if (typeof saved?.neon === 'boolean') appearance.neon = saved.neon
-  if (['neon','white'].includes(saved?.backdrop)) appearance.backdrop = saved.backdrop
+  if (['neon','white','graphite','bento'].includes(saved?.backdrop)) appearance.backdrop = saved.backdrop
+  // Estilo bento (referentes): se activa una sola vez para todos; se puede cambiar en Apariencia → Fondo.
+  if (!localStorage.getItem('ideario-bento-1')) {
+    Object.assign(appearance,{ backdrop:'bento',mode:'dark',palette:'graphiteLime',accent:'section',neon:false,unified:true })
+    localStorage.setItem('ideario-bento-1','1')
+    localStorage.setItem('nexo-appearance',JSON.stringify(appearance))
+  }
   appearance.accent = normalizedAccent()
 } catch {
   // Appearance remains usable when storage is unavailable.
@@ -304,7 +310,7 @@ function saveAppearance() {
 function applyAppearance(view = location.hash.slice(1)) {
   const root = document.documentElement
   // El fondo blanco usa siempre los colores claros.
-  const dark = appearance.backdrop !== 'white' && (appearance.mode === 'dark' || (appearance.mode === 'system' && systemTheme.matches))
+  const dark = appearance.backdrop === 'bento' || appearance.backdrop !== 'white' && (appearance.mode === 'dark' || (appearance.mode === 'system' && systemTheme.matches))
   const palette = appearancePalettes[appearance.palette]
   // El acento automático se mantiene al navegar cuando el tema está unificado.
   const slot = appearance.unified ? sectionColors.home : sectionColors[appearanceSection(view)] || 'gold'
@@ -323,6 +329,7 @@ function applyAppearance(view = location.hash.slice(1)) {
   root.classList.toggle('neon',appearance.neon)
   root.classList.toggle('bg-neon',appearance.backdrop === 'neon')
   root.classList.toggle('bg-white',appearance.backdrop === 'white')
+  root.classList.toggle('bg-bento',appearance.backdrop === 'bento')
   root.dataset.theme = dark ? 'dark' : 'light'
   root.dataset.palette = appearance.palette
   root.style.setProperty('--accent',`rgb(${accent.join(' ')})`)
@@ -349,7 +356,7 @@ function applyAppearance(view = location.hash.slice(1)) {
     }
     lastPalette = paletteKey
   }
-  const chrome = appearance.backdrop === 'neon' ? accent : appearance.backdrop === 'white' ? [255,255,255] :
+  const chrome = appearance.backdrop === 'neon' ? accent : appearance.backdrop === 'white' ? [255,255,255] : appearance.backdrop === 'bento' ? [10,10,10] :
     rgb(tint).map((value,i) => Math.round(value*.08 + (dark ? [10,11,14] : [244,245,248])[i]*.92))
   document.querySelector('meta[name="theme-color"]').content = '#' + chrome.map(value => value.toString(16).padStart(2,'0')).join('')
   lastAppearance = key
@@ -440,7 +447,7 @@ function editAppearance() {
       <div class="theme-choices">${presets}</div>
     </fieldset>
     <fieldset class="appearance-display appearance-backdrop"><legend>Fondo</legend>
-      <div class="appearance-backdrops theme-segments">${choices('backdrop',{ graphite:'Del tema', white:'Blanco', neon:'Neón' })}</div>
+      <div class="appearance-backdrops theme-segments">${choices('backdrop',{ bento:'Bento', graphite:'Del tema', white:'Blanco', neon:'Neón' })}</div>
     </fieldset>
     <section class="appearance-settings" aria-labelledby="appearance-colors-heading">
       <h3 id="appearance-colors-heading">Personalizar</h3>
