@@ -34,6 +34,8 @@ const access = createAccess(storage,process.env,fetch,{ store,getState:() => sta
 const files = {
   '/': ['index.html', 'text/html'],
   '/style.css': ['style.css', 'text/css'],
+  '/controls.js': ['controls.js', 'text/javascript'],
+  '/controls.css': ['controls.css', 'text/css'],
   '/app.js': ['app.js', 'text/javascript'],
   '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'],
   '/sw.js': ['sw.js', 'text/javascript'],

@@ -1,0 +1,35 @@
+/* Superficies y estados comunes */
+:root :is(.choice-menu,.task-picker[popover],.date-popover,.tab-menu,.account-menu,.brand-filter-panel,#task-options){
+  background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:17px;
+  box-shadow:0 12px 40px #0003,0 2px 8px #0001;scrollbar-width:thin;overscroll-behavior:contain
+}
+:root .choice-menu{position:fixed;inset:auto;margin:0;overflow:auto;padding:6px;max-width:calc(100vw - 16px)}
+:root .choice-menu:popover-open{display:flex;flex-direction:column;gap:3px}
+:root :is(.choice-menu,.tab-menu,.account-menu,.brand-filter-panel,.task-picker-options) :is([role=option],.tab-menu-item,[data-filter-value],[data-task-option]){
+  font:600 14px/1.35 "DM Sans",sans-serif;min-height:42px;border-radius:11px;text-align:left
+}
+:root .choice-menu button{
+  flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;
+  padding:10px 12px;color:inherit;border:0;background:transparent;cursor:pointer;overflow-wrap:anywhere
+}
+:root .choice-menu button[aria-selected=true]::after{
+  content:"";flex:none;width:10px;height:5px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(-45deg) translateY(-2px)
+}
+:root .choice-menu button:is(:hover,:focus-visible){background:var(--raised);outline:none}
+:root :is(.choice-menu button[aria-selected=true],.tab-menu-item[aria-current],.brand-filter-panel [aria-pressed=true],.task-picker-options button[aria-pressed=true]){
+  color:var(--accent-ink);background:color-mix(in srgb,var(--accent) 13%,var(--surface))
+}
+:root .choice-menu button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
+:root select[aria-expanded=true]{outline:2px solid var(--accent-ink);outline-offset:2px}
+@media(pointer:coarse){:root .choice-menu [role=option]{min-height:46px}}
+:root{--approved:#2bd489;--approved-bg:color-mix(in srgb,var(--approved) 14%,var(--surface))}
+:root #app #contenido :is(.agenda-row,.timeline-card,.task-outline-item,.cal-event,.timeline-event).is-approved,
+:root #app #contenido :is(.brand-table,.task-list-table) tr.is-approved>td,
+:root .client-plan :is(.cs-item,.cs-events button,article).is-approved{
+  background:var(--approved-bg);border-color:color-mix(in srgb,var(--approved) 58%,var(--line));color:var(--ink)
+}
+:root #app #contenido :is(.agenda-row,.timeline-card,.task-outline-item,.cal-event,.timeline-event).is-approved,
+:root #app #contenido tr.is-approved>td:first-child,
+:root .client-plan :is(.cs-item,.cs-events button,article).is-approved{box-shadow:inset 4px 0 var(--approved)}
+#app .is-approved .agenda-logo{margin-left:9px}
+#app .is-approved :is(.agenda-title,.task-outline-name) strong::before,.client-plan .is-approved .cs-title::before{content:"✓ ";font-weight:800}

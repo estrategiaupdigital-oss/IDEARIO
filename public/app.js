@@ -1,3 +1,5 @@
+import { approvedClass } from './controls.js'
+
 const app = document.querySelector('#app')
 const modal = document.querySelector('#modal')
 const toast = document.querySelector('#toast')
@@ -146,7 +148,7 @@ const appearancePalettes = {
 
   graphiteLime:{
     label:'Lima',group:'brand',baseIndex:0,
-    colors:['#ACF43D','#7FC6FF','#42DCA0','#FF7967','#49E2DA','#FD80B4','#BCA0FF','#FFB052','#F8ECAE'],
+    colors:['#BEFA23','#7FC6FF','#42DCA0','#FF7967','#49E2DA','#FD80B4','#BCA0FF','#FFB052','#F8ECAE'],
     names:['Lima','Azul','Menta','Coral','Turquesa','Rosa','Lavanda','Naranja','Crema']
   },
   nexo: {
@@ -214,7 +216,7 @@ const robotStyles = {
   chef:{ label:'Chef', color:'#ff2828',left:'joy',right:'aqua',
     tone:'Práctico e ingenioso',greeting:'¡Manos a la masa!',intro:'¿Qué vamos a preparar hoy?',gesture:'wink' }
 }
-const appearance = { robot:'classic', mode:'dark', palette:'nexo', accent:'section', customColor:'#7C5CFC', neon:true, unified:true, backdrop:'graphite' }
+const appearance = { robot:'classic', mode:'dark', palette:'graphiteLime', accent:'section', customColor:'#7C5CFC', neon:false, unified:true, backdrop:'graphite' }
 const hexColor = value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)
 const idearioLetters = [
   ['i-cap','gold'],['d','purple'],['e','sky'],['a','orchid'],['r','red'],['i','green'],['o','cyan']
@@ -253,7 +255,7 @@ try {
   if (paletteSlots.includes(saved?.accent) || saved?.accent === 'custom') appearance.accent = saved.accent
   if (hexColor(saved?.customColor)) appearance.customColor = saved.customColor
   if (saved?.unified === false) appearance.unified = false
-  if (saved?.neon === false) appearance.neon = false
+  if (typeof saved?.neon === 'boolean') appearance.neon = saved.neon
   if (['neon','white'].includes(saved?.backdrop)) appearance.backdrop = saved.backdrop
   appearance.accent = normalizedAccent()
 } catch {
@@ -322,6 +324,7 @@ function applyAppearance(view = location.hash.slice(1)) {
   root.classList.toggle('bg-neon',appearance.backdrop === 'neon')
   root.classList.toggle('bg-white',appearance.backdrop === 'white')
   root.dataset.theme = dark ? 'dark' : 'light'
+  root.dataset.palette = appearance.palette
   root.style.setProperty('--accent',`rgb(${accent.join(' ')})`)
   root.style.setProperty('--on-accent',onColor(accent))
   const ink = readableAccent(accent,dark)
@@ -774,7 +777,7 @@ function notify(message, type = toastType(String(message)), options = {}) {
   item.dataset.duration = options.duration ?? (options.action ? 9000 : type === 'error' || type === 'warning' ? 6000 : 4000)
   item.setAttribute('role',type === 'error' ? 'alert' : 'status')
   const actions = options.action ? `<button class="toast-action" type="button">${menuIcon('external')}${esc(options.action.label)}</button>
-    ${options.link ? `<a class="toast-link" href="${esc(options.link)}" target="_blank" rel="noopener noreferrer" data-safari-link>${menuIcon('link')}Link</a>` : ''}
+    ${options.link ? `<a class="toast-link" href="${esc(options.link)}" target="_blank" rel="noopener noreferrer" data-safari-link>${menuIcon('link')}Enlace</a>` : ''}
     <button class="toast-close" type="button">${menuIcon('close')}Cerrar</button>` : ''
   item.innerHTML = noticeCard({
     category:options.category || 'Ideario App',title:message,body:options.body,person:options.person,details:options.details,
@@ -856,7 +859,7 @@ const build = '__IDEARIO_BUILD__'
 let appVersion = /^[a-f0-9]{12}$/.test(build) ? build : ''
 let versionNoticeShown = false
 const versionKey = 'ideario-version'
-const releaseNotes = 'Inicio estrena una agenda con logos, un resumen interactivo del equipo y un espacio para hablar con Ario. También renovamos las portadas y la lista de tareas.'
+const releaseNotes = 'Elige la marca al crear tareas. Los avisos se agrupan por fecha y las tareas aprobadas se destacan en verde. También renovamos los menús y la cabecera.'
 
 async function applyUpdate() {
   if (saving || hasInlineDraft() || outlineBusy() || modal.open) {
@@ -867,7 +870,7 @@ async function applyUpdate() {
     // Actualizar los tres archivos juntos antes de recargar evita volver a abrir la copia anterior.
     if (navigator.serviceWorker?.controller && 'caches' in window) {
       const cache = await caches.open('ideario-shell-v1')
-      await cache.addAll(['/','/app.js','/style.css'].map(path => new Request(path,{ cache:'reload' })))
+      await cache.addAll(['/','/app.js','/style.css','/controls.js','/controls.css'].map(path => new Request(path,{ cache:'reload' })))
     }
     location.reload()
   } catch {
@@ -1534,6 +1537,7 @@ async function dropBrowserPush() {
     await subscription.unsubscribe()
   } catch {}
 }
+const isAppleBrowser = () => appleDevice() || /Mac/.test(navigator.platform) || /Macintosh/.test(navigator.userAgent)
 const appleDevice = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const installedApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
 
@@ -2163,11 +2167,11 @@ function renderWorkspace() {
     <main>
       <header class="top">
         <button class="top-menu" type="button" data-action="menu" aria-label="Menú completo: marcas, páginas y búsqueda" title="Menú completo" aria-controls="workspace-sidebar" aria-expanded="${mobileMenu}">${menuIcon('menu')}</button>
-        <strong class="top-section" title="${esc(title)}">${esc(title)}</strong>
+        <strong class="top-section" title="${esc(title)}"><span>${brand ? 'Marcas' : 'Mi espacio'}</span>${menuIcon('chevron')}${esc(title)}</strong>
         ${idearioLogo}
         ${topTabs()}
         <div class="top-actions">
-          <button class="btn quick-find" type="button" data-action="search" aria-label="Buscar en Ideario" aria-keyshortcuts="Control+k Meta+k" title="Buscar en Ideario (Ctrl o ⌘ + K)">${menuIcon('search')}</button>
+          <button class="btn quick-find" type="button" data-action="search" aria-label="Buscar en Ideario" aria-keyshortcuts="Control+k Meta+k" title="Buscar en Ideario (Ctrl o ⌘ + K)">${menuIcon('search')}<span>Buscar</span><kbd>${isAppleBrowser() ? '⌘ K' : 'Ctrl K'}</kbd></button>
           ${workspaceSession?.user?.email && !window.IDEARIO_PREVIEW ? `<button class="btn inbox-button" type="button" data-action="inbox" aria-label="${inboxLabel()}" title="Avisos">
             ${menuIcon('bell')}<span class="top-action-label">Avisos</span>${inboxBadge()}
           </button>` : ''}
@@ -2356,7 +2360,7 @@ function calendarCard(event, compact = false, showPeople = !compact) {
     ${!compact && meta ? `<small>${esc(meta)}</small>` : ''}
     ${people.length ? `<span class="cal-avatars" aria-label="${esc(people.map(person => person.name).join(', '))}">${people.slice(0,3).map(person => avatar(person,true)).join('')}${people.length > 3 ? `<small>+${people.length-3}</small>` : ''}</span>` : ''}`
   return task
-    ? `<button title="${esc(title)}" data-cal-tone="${calendarTone(event)}" class="cal-event cal-${kind} ${late ? 'cal-late' : ''}" data-action="edit-task" data-id="${esc(task.id)}">${content}</button>`
+    ? `<button title="${esc(title)}" data-cal-tone="${calendarTone(event)}" class="cal-event${approval(task)} cal-${kind} ${late ? 'cal-late' : ''}" data-action="edit-task" data-id="${esc(task.id)}">${content}</button>`
     : `<div data-cal-tone="${calendarTone(event)}" class="cal-event cal-${kind}">${content}</div>`
 }
 
@@ -2754,7 +2758,7 @@ function renderAgenda(tasks,today) {
       const key = brandKey(project?.brand)
       const logo = workspaceImage(state.brandProfiles?.find(item => item.key === key)?.photo)
       const label = [brand,assigneeNames(task)].join(' · ')
-      return `<div class="agenda-row">
+      return `<div class="agenda-row${approval(task)}">
         <button type="button" data-action="find-task" data-id="${esc(task.id)}" title="Abrir tarea en ${esc(brand)}">
           <span class="agenda-logo" style="${brandTone(key || brand)}">${brandLogo(brand,logo)}</span>
           <span class="agenda-title"><strong>${esc(task.title || 'Sin nombre')}</strong>
@@ -3129,7 +3133,7 @@ function renderTimelineTask(task,today,choices) {
   const names = esc(assigneeNames(task) || 'Sin asignar')
   const id = esc(task.id)
   const title = esc(task.title)
-  return `<article class="timeline-card" draggable="true" data-timeline-task="${id}">
+  return `<article class="timeline-card${approval(task)}" draggable="true" data-timeline-task="${id}">
     <button type="button" class="timeline-card-main" data-action="edit-task" data-id="${id}" aria-label="Editar tarea: ${title}">
       <span class="board-title">
         ${menuIcon(task.format ? 'page' : 'check')}
@@ -3217,7 +3221,7 @@ function renderBrandTimeline({ key,name },days,today,tasks,events) {
           ${items.map(({ task,kind }) => {
             const late = kind === 'delivery' && isOverdue(task,today)
             const label = kind === 'publication' ? 'Publicación' : late ? 'Entrega vencida' : 'Entrega'
-            return `<button type="button" class="timeline-event timeline-${kind} ${late ? 'timeline-late' : ''}" data-action="edit-task" data-id="${esc(task.id)}">
+            return `<button type="button" class="timeline-event${approval(task)} timeline-${kind} ${late ? 'timeline-late' : ''}" data-action="edit-task" data-id="${esc(task.id)}">
               <small>${label}</small><strong>${esc(task.title)}</strong><span>${esc(assigneeNames(task))}</span>
             </button>`
           }).join('')}` : ''}
@@ -3740,6 +3744,11 @@ function renderTaskOutline(tasks,label) {
     <ol class="task-outline" aria-label="Tareas: ${esc(label)}">${tasks.map(renderItem).join('')}</ol>`
 }
 
+function approval(task) {
+  const option = task.statusOption && nameBy(state.taskStatuses || [],task.statusOption)
+  return approvedClass(option?.name || baseStatusName(task.status,state))
+}
+
 function quickStatusRenderer() {
   const choices = statusOptions(state)
   const pairs = choices.map(({ id,name }) => [id,name])
@@ -3767,7 +3776,7 @@ function renderOutlineItem(task,index,status) {
   const late = isOverdue(task,localDay())
   const people = assignees(task)
   const review = safeHttpUrl(task.editLink || '')
-  return `<li class="task-outline-item${open ? ' is-open' : ''}" data-outline="${esc(task.id)}">
+  return `<li class="task-outline-item${approval(task)}${open ? ' is-open' : ''}" data-outline="${esc(task.id)}">
     <div class="task-outline-row">
       <span class="task-outline-num">${index + 1}</span>
       <button type="button" class="task-outline-name" data-outline-toggle="${esc(task.id)}" aria-expanded="${open}" aria-controls="outline-${esc(task.id)}"
@@ -4823,7 +4832,7 @@ function renderBrandTable(tasks,label,lazy) {
     const heading = key === 'teamNotes' ? 'Observación de tarea' : taskHeader(key,key === 'rowNumber' ? 'N.º' : inlineFields[key])
     return `<th scope="col" data-task-field="${key}">${heading}</th>`
   }).join('')
-  const row = (task,index) => `<tr>${brandColumns.map(key => {
+  const row = (task,index) => `<tr class="${approval(task)}">${brandColumns.map(key => {
     switch (key) {
       case 'rowNumber': return `<td data-task-field="rowNumber">${index + 1}</td>`
       case 'title': return taskCell(task,key,esc(task.title),'task-title-cell',taskDetails(task))
@@ -4928,7 +4937,7 @@ function renderList(tasks, today, lazy = false) {
   return `<div class="table-wrap task-list-table"><table role="table"><thead role="rowgroup"><tr role="row">${Object.entries(summaryColumns).map(([key,label]) => `<th scope="col" role="columnheader" data-task-field="${key}">${taskHeader(key,label)}</th>`).join('')}</tr></thead><tbody role="rowgroup">
   ${deferRows(tasks,task => {
     const late = today && isOverdue(task,today)
-    return `<tr role="row">
+    return `<tr role="row" class="${approval(task)}">
       ${taskCell(task,'title',esc(task.title),'task-title-cell',taskDetails(task))}
       ${taskCell(task,'status',taskStatus(task))}
       ${taskCell(task,'people',taskPeople(task))}
@@ -5536,10 +5545,18 @@ function confirmRemoveTask(task) {
 
 function editTask(task, initialStatus, presetDue, taskBrand = currentBrand(), previous = null) {
   const key = task?.id || id()
-  const brand = task ? null : taskBrand
-  const projects = brand ? state.projects.filter(p => brandKey(p.brand) === brand.key) : state.projects
-  const projectChoices = brand?.key ? projects.map(p => [p.id,p.name]) : entities(projects,'Sin proyecto')
-  const selectedProject = task?.project ?? previous?.project ?? (projectFilter || (brand?.key ? projects[0]?.id : ''))
+  const brands = [...brandEntries()].sort((a,b) => a[1].localeCompare(b[1],'es'))
+  let brand = task ? null : taskBrand ?? (route === 'timeline' ? selectedTimelineBrand() : null)
+  if (!task && !brands.length) brand = brandForKey('')
+  function projectControl(preferred) {
+    const projects = brand ? state.projects.filter(p => brandKey(p.brand) === brand.key) : task ? state.projects : []
+    const choices = brand?.key ? projects.map(p => [p.id,p.name]) : entities(projects,'Sin proyecto')
+    const project = nameBy(projects,preferred)?.id || (brand?.key ? projects[0]?.id : '')
+    return taskChoices('project',{ project },undefined,false,choices)
+  }
+  const brandOptions = [['','Elige una marca'],...brands.map(([key,name]) => [brandRoute(key),name]),[brandRoute(''),'Sin marca']]
+  const brandChoice = task ? '' : `<label class="task-brand"><span>${menuIcon('brands')}Marca</span>
+    <select required data-task-brand name="taskBrand" aria-label="Marca">${options(brandOptions,brand ? brandRoute(brand.key) : '')}</select></label>`
   const selectedPeople = task || previous ? assigneeIds(task || previous) : personFilter ? [personFilter] : []
   // Una tarea nueva siempre queda en un mes del tablero (el que se está viendo o el actual),
   // para que aparezca en la lista del mes y en el cronograma compartido con el cliente.
@@ -5550,6 +5567,7 @@ function editTask(task, initialStatus, presetDue, taskBrand = currentBrand(), pr
     : route === 'timeline' && monthPattern.test(timelineMonth) ? timelineMonth
     : localDay().slice(0,7)
   const form = editForm(task ? 'Editar tarea' : 'Nueva tarea',`<div class="task-editor-body">
+    ${brandChoice}
     <label class="task-name">${esc(taskFieldLabel('title'))}
       <input name="title" value="${esc(task?.title)}" required maxlength="150" placeholder="¿Qué hay que hacer?">
       <span aria-hidden="true" class="task-name-count"></span>
@@ -5561,7 +5579,7 @@ function editTask(task, initialStatus, presetDue, taskBrand = currentBrand(), pr
     <div id="task-main" role="tabpanel" aria-labelledby="task-main-tab">
       <fieldset class="task-editor-section"><legend>${menuIcon('projects')}Organización</legend>
         <div class="task-editor-grid">
-          ${taskChoices('project',{ project:selectedProject },undefined,false,projectChoices)}
+          <div class="task-brand-project">${projectControl(task?.project ?? previous?.project ?? projectFilter)}</div>
           ${taskChoices('priority',task || previous)}
           ${taskChoices('status',task,initialStatus)}
           ${taskChoices('format',task || previous)}
@@ -5597,9 +5615,14 @@ function editTask(task, initialStatus, presetDue, taskBrand = currentBrand(), pr
         return false
       }
       const people = fields.getAll('people')
-      const { status, statusNew, statusStage, format, formatNew, ...taskValues } = values
+      const { taskBrand, status, statusNew, statusStage, format, formatNew, ...taskValues } = values
       const saved = await change(data => {
-        if (brand?.key && brandKey(nameBy(data.projects,taskValues.project)?.brand) !== brand.key) throw Error('El proyecto cambió de marca')
+        if (!task) {
+          const project = nameBy(data.projects,taskValues.project)
+          if (!brand || brandRoute(brand.key) !== taskBrand || (taskValues.project && !project) || brandKey(project?.brand) !== brand.key) {
+            throw Error('Revisa la marca y el proyecto de la tarea.')
+          }
+        }
         const next = { id:key, ...taskValues, people, person:people[0] || '', status:task?.status || initialStatus }
         applyTaskChoice(data,next,'status',readTaskChoice(fields,'status'))
         applyTaskChoice(data,next,'format',readTaskChoice(fields,'format'))
@@ -5613,14 +5636,55 @@ function editTask(task, initialStatus, presetDue, taskBrand = currentBrand(), pr
     },
     task && (() => removeTask(task)))
   const title = form.elements.namedItem('title')
+  if (isAppleBrowser() && !previous) {
+    // Un gesto del sistema puede enviar cancel al diálogo mientras se escribe.
+    const protectDraft = event => {
+      const editor = modal.querySelector('.task-editor-body')
+      if (editor && (saving || (editor.querySelector('[name=title]').value.trim() && !confirm('¿Cerrar la tarea sin guardar los cambios?')))) {
+        event.preventDefault()
+      }
+    }
+    modal.addEventListener('cancel',protectDraft)
+    modal.addEventListener('close',() => modal.removeEventListener('cancel',protectDraft),{ once:true })
+  }
+  if (isAppleBrowser() && window.visualViewport && !previous) {
+    const viewport = window.visualViewport
+    const update = () => {
+      modal.style.setProperty('--visible-height',viewport.height + 'px')
+      modal.style.setProperty('--visible-top',viewport.offsetTop + 'px')
+    }
+    update()
+    viewport.addEventListener('resize',update)
+    viewport.addEventListener('scroll',update)
+    modal.addEventListener('close',() => {
+      viewport.removeEventListener('resize',update)
+      viewport.removeEventListener('scroll',update)
+      modal.style.removeProperty('--visible-height')
+      modal.style.removeProperty('--visible-top')
+    },{ once:true })
+  }
   if (!task) {
+    const picker = form.querySelector('[data-task-brand]')
+    const project = form.querySelector('.task-brand-project')
+    project.querySelector('button').disabled = !brand
+    picker.onchange = () => {
+      const selected = [...brands,['','Sin marca']].find(([key]) => brandRoute(key) === picker.value)
+      brand = selected ? { key:selected[0],name:selected[1] } : null
+      project.innerHTML = projectControl()
+      project.querySelector('button').disabled = !brand
+    }
     form.querySelector('footer').insertAdjacentHTML('beforeend',
       '<button type="submit" class="btn" data-create-next>Crear y añadir otra</button>')
     if (previous) form.querySelector('.task-editor-tabs').insertAdjacentHTML('beforebegin',
       '<p class="task-repeat-hint" role="status">Tarea creada. Conservamos proyecto, mes, responsables, prioridad y formato.</p>')
-    title.focus()
+    if (!touchScreen.matches && !isAppleBrowser()) (brand ? title : picker).focus({ preventScroll:true })
   }
   form.addEventListener('keydown',event => {
+    if (event.key === 'Enter' && event.target === title && !event.ctrlKey && !event.metaKey && !event.isComposing) {
+      event.preventDefault()
+      title.blur()
+      return
+    }
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing) {
       event.preventDefault()
       if (!saving) form.requestSubmit()
@@ -6435,9 +6499,13 @@ function positionTextPanel(panel,button) {
 function positionTaskPicker(picker,button) {
   const rect = button.getBoundingClientRect()
   picker.style.left = Math.max(8,Math.min(rect.left,window.innerWidth - picker.offsetWidth - 8)) + 'px'
-  const maxTop = window.innerHeight - picker.offsetHeight - 8
+  const viewport = window.visualViewport
+  const minTop = (viewport?.offsetTop || 0) + 8
+  const height = viewport?.height || innerHeight
+  picker.style.maxHeight = Math.min(360,height - 16) + 'px'
+  const maxTop = minTop + height - picker.offsetHeight - 16
   const top = rect.bottom + 4 <= maxTop ? rect.bottom + 4 : rect.top - picker.offsetHeight - 4
-  picker.style.top = Math.max(8,Math.min(top,maxTop)) + 'px'
+  picker.style.top = Math.max(minTop,Math.min(top,maxTop)) + 'px'
 }
 
 function applyBrandFilter(trigger, value) {
@@ -8156,26 +8224,25 @@ function inboxRow(item,now) {
   const group = inboxGroup(item)
   const icon = group === 'mentions' || group === 'clients' ? 'chat' : group === 'tasks' ? 'page' : item.url === '/#calendar' ? 'calendar' : 'bell'
   const date = new Date(item.at)
-  const day = now - date < 6 * 86400000 ? noticeWeekday.format(date) : noticeDate.format(date)
+  const category = inboxFilters[group] || 'Aviso'
   const mention = /^(.*?) (te mencionó.*)$/i.exec(title)
   const heading = mention ? `<strong>${esc(mention[1])}</strong> ${esc(mention[2])}` : `<strong>${esc(title)}</strong>`
   const comment = group === 'mentions' || group === 'clients'
   const link = inboxLink(item)
-  return `<li class="inbox-row">
+  return `<li class="inbox-row${item.read ? '' : ' unread'}">
     <button type="button" class="inbox-entry" data-inbox-open="${id}">
       ${noticeAvatar(person,icon)}
       <span class="inbox-text">
+        <span class="inbox-meta"><b>${esc(category)}</b><time datetime="${date.toISOString()}" title="${esc(date.toLocaleString('es-CO'))}">${esc(noticeClock.format(date))} · ${esc(inboxAge(item.at,now))}</time></span>
         <span class="inbox-title">${heading}</span>
         ${body && !comment ? `<span class="inbox-body">${esc(body)}</span>` : ''}
-        <span class="inbox-time"><time datetime="${date.toISOString()}" title="${esc(date.toLocaleString('es-CO'))}">${esc(day)} · ${esc(noticeClock.format(date))}</time>
-          <span>${esc(inboxAge(item.at,now))}</span></span>
         ${body && comment ? `<span class="inbox-quote">${esc(body)}</span>` : ''}
         ${details}
       </span>
     </button>
     ${hasBrandTarget(item) || link ? `<span class="inbox-ctas">
       ${hasBrandTarget(item) ? `<button type="button" class="inbox-cta" data-inbox-brand="${id}" aria-label="Ver ${item.card?.task ? 'tarea' : 'marca'} de ${esc(title)}">Ver</button>` : ''}
-      ${link ? `<a class="inbox-cta inbox-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer" data-safari-link data-inbox-link="${id}" aria-label="Abrir el link de ${esc(title)}">${menuIcon('link')}Link</a>` : ''}
+      ${link ? `<a class="inbox-cta inbox-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer" data-safari-link data-inbox-link="${id}" aria-label="Abrir el link de ${esc(title)}">${menuIcon('link')}Enlace</a>` : ''}
     </span>` : ''}
     ${item.read ? '' : `<button type="button" data-inbox-read="${id}" title="Marcar como leída" aria-label="Marcar como leída: ${esc(title)}">${menuIcon('check')}</button>`}
   </li>`
@@ -8204,7 +8271,17 @@ function renderInboxList(reset = false) {
   const now = Date.now()
   const empty = filter === 'all' ? 'Aquí aparecerán las notificaciones de tu equipo.' : 'No hay notificaciones en esta categoría.'
   const focus = document.activeElement?.closest('.inbox-row')?.querySelector('[data-inbox-open]')?.dataset.inboxOpen
-  list.innerHTML = items.length ? items.map(item => inboxRow(item,now)).join('') : `<li class="inbox-empty">${menuIcon('bell')}<p>${empty}</p></li>`
+  const today = localDay(new Date(now))
+  const yesterday = calendarShift(today,-1)
+  let lastDay = ''
+  list.innerHTML = items.length ? items.map(item => {
+    const date = new Date(item.at)
+    const day = localDay(date)
+    const label = day === today ? 'Hoy' : day === yesterday ? 'Ayer' : noticeDate.format(date)
+    const header = day === lastDay ? '' : `<li class="inbox-day">${esc(label)}</li>`
+    lastDay = day
+    return header + inboxRow(item,now)
+  }).join('') : `<li class="inbox-empty">${menuIcon('bell')}<p>${empty}</p></li>`
   list.scrollTop = scroll
   if (focus) Array.from(list.querySelectorAll('[data-inbox-open]')).find(button => button.dataset.inboxOpen === focus)?.focus({ preventScroll:true })
 }
@@ -8218,7 +8295,7 @@ async function markInboxRead(item) {
 function showInbox() {
   pendingAlerts.clear()
   toast.querySelectorAll('[data-message^="inbox-"]').forEach(item => dismissToast(item))
-  openDialog('Tus notificaciones',`<div class="inbox" data-filter="all">
+  openDialog('Notificaciones',`<div class="inbox" data-filter="all">
     <div class="inbox-filters" role="group" aria-label="Filtrar notificaciones">
       ${Object.entries(inboxFilters).map(([key,label]) => `<button type="button" data-inbox-filter="${key}" aria-controls="inbox-list">${label} <span></span></button>`).join('')}
     </div>
@@ -8226,7 +8303,7 @@ function showInbox() {
   </div>`)
   const root = modal.querySelector('.inbox')
   modal.querySelector('[data-close]').insertAdjacentHTML('beforebegin',`<div class="notice-tools">
-    <button type="button" data-inbox-all>${menuIcon('readAll')}Marcar todo como leído</button>
+    <button type="button" data-inbox-all>${menuIcon('readAll')}Marcar leídas</button>
     <button type="button" data-clear-inbox class="notice-clear">${menuIcon('trash')}Vaciar</button>
   </div>`)
   modal.querySelector('[data-inbox-all]').onclick = () => markInboxRead()
@@ -8835,6 +8912,8 @@ document.addEventListener('click',event => {
 // Botón Atrás (Android y navegador): primero cierra la ventana, el menú o la lista que esté abierta,
 // en lugar de cambiar de pantalla y dejarla abierta encima.
 ;(() => {
+  // En WebKit los gestos de navegación y el teclado gestionan sus propias ventanas.
+  if (isAppleBrowser()) return
   let pushed = false, ignore = 0, queued = false
   const openPopover = () => {
     // Los avisos (toaster) y una celda que ya se está guardando no cuentan como ventana abierta.

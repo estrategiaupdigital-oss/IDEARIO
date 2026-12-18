@@ -1,7 +1,7 @@
 // Carcasa de la app guardada en el equipo: abre al instante aunque el servidor esté despertando.
 // Siempre se pide la versión nueva en segundo plano; la app avisa con "Actualizar" cuando cambia.
 const SHELL = 'ideario-shell-v1'
-const shellFile = path => path === '/' || path === '/index.html' || path === '/app.js' || path === '/style.css' ||
+const shellFile = path => path === '/' || path === '/index.html' || path === '/app.js' || path === '/controls.js' || path === '/controls.css' || path === '/style.css' ||
   path === '/manifest.webmanifest' || path === '/assistant-robot.webp' || /^\/fonts\/[\w.-]+\.woff2$/.test(path) || /^\/icon-\d+\.png$/.test(path)
 
 self.addEventListener('install', event => event.waitUntil(self.skipWaiting()))
@@ -35,7 +35,7 @@ self.addEventListener('fetch', event => {
         const before = cached?.headers.get('ETag'), after = response.headers.get('ETag')
         cache.put(path,response.clone()).catch(() => {})
         // Código nuevo publicado: la app ofrece "Actualizar" para cargarlo.
-        if (cached && before && after && before !== after && ['/','/app.js','/style.css'].includes(path)) {
+        if (cached && before && after && before !== after && ['/','/app.js','/style.css','/controls.css','/controls.js'].includes(path)) {
           self.clients.matchAll({ type:'window' }).then(list => list.forEach(client => client.postMessage('ideario-update')))
         }
       }

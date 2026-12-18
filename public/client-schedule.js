@@ -1,3 +1,4 @@
+import { approvedClass } from './controls.js'
 // Las dos entradas de clientes usan las mismas vistas. Las acciones dependen del acceso.
 const stylesheet = document.createElement('link')
 stylesheet.rel = 'stylesheet'
@@ -72,7 +73,7 @@ function taskList(tasks,fields,actions) {
       return `<i aria-hidden="true">${esc(initials.toUpperCase())}</i>`
     }).join('')
     const late = task.due && task.due < now && task.stage !== 'done'
-    return `<li class="cs-item" data-item="${index}">
+    return `<li class="cs-item${approvedClass(task.status)}" data-item="${index}">
       <div class="cs-row">
         <span class="cs-index">${index+1}</span>
         <button class="cs-title" ${toggle} title="${esc(task.title)}">${esc(task.title || 'Sin nombre')}</button>
@@ -138,7 +139,7 @@ function calendar(events,day) {
         <button type="button" data-day="${offset(day,7)}" aria-label="Semana siguiente">${icon('M9 6l6 6-6 6')}</button>
       </div></header>
       <div class="cs-events">${week.map(key => events.get(key).map(({ task,kind,index }) => `
-        <button type="button" data-row="${index}" class="${day === key ? 'current' : ''}">
+        <button type="button" data-row="${index}" class="${approvedClass(task.status)} ${day === key ? 'current' : ''}">
           <time datetime="${key}">${dayName(key)}</time><span class="cs-kind ${kind === 'Entrega' ? 'delivery' : ''}">${kind}</span><strong>${esc(task.title)}</strong>${pill(task)}${arrow}
         </button>`).join('')).join('') || '<p>Sin entregas ni publicaciones esta semana.</p>'}</div>
     </div></section>`
@@ -146,7 +147,7 @@ function calendar(events,day) {
 
 function board(tasks,actions,stages) {
   const lanes = { todo:[],doing:[],review:[],done:[] }
-  tasks.forEach((task,i) => lanes[task.stage].push(`<article>
+  tasks.forEach((task,i) => lanes[task.stage].push(`<article class="${approvedClass(task.status)}">
     <button type="button" data-row="${i}">
       <span class="cs-card-top">${task.format ? `<span class="cs-pill">${esc(task.format)}</span>` : pill(task)}${arrow}</span>
       <strong>${esc(task.title)}</strong>
