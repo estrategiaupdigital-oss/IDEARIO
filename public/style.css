@@ -1882,7 +1882,7 @@ button[aria-current=page]>.menu-icon::before::before{
   .toast-item{cursor:default}
 }
 @media(prefers-reduced-motion:no-preference){
-  .toast-item:not(.shown,.leaving){animation:toast-in .32s cubic-bezier(.25,1,.5,1) both}
+  .toast-item:not(.shown,.leaving){animation:toast-in .3s cubic-bezier(.25,1,.5,1) both}
   .toast-item.nudge.shown{animation:toast-nudge .36s cubic-bezier(.25,1,.5,1)}
   .toast-item.leaving{animation:toast-out .22s cubic-bezier(.65,0,.35,1) forwards;pointer-events:none}
   .toast-item.leaving[data-leave=right]{animation-name:toast-out-right}
@@ -2370,11 +2370,19 @@ dialog:has(.connection-status){width:min(640px,94vw);max-width:min(640px,94vw)}
   .tabs-nav .top-avatar img{width:100%;height:100%;object-fit:cover}
   .tabs-nav .content{max-width:1480px;margin-inline:auto}
 }
-/* Tablet y PC pequeño: pestañas solo con ícono cuando no caben */
+@media(min-width:1181px) and (max-width:1580px){
+  .tabs-nav .top-tab{padding-inline:9px;gap:6px}
+}
+/* En pantallas intermedias los nombres tienen prioridad sobre los iconos. */
 @media(min-width:701px) and (max-width:1180px){
-  .tabs-nav .top-tab .top-tab-label{display:none}
-  .tabs-nav .top-tab{padding:0 12px}
-  .tabs-nav .top-tab[aria-current] .top-tab-label{display:inline}
+  .tabs-nav .top-tab .menu-icon{display:none}
+  .tabs-nav .top-tab{padding:0 9px;gap:5px}
+}
+@media(min-width:701px) and (max-width:970px){
+  :root.tabs-nav #app .top{flex-wrap:wrap;gap:6px;padding-block:6px}
+  :root.tabs-nav #app .top-tabs{order:4;width:100%}
+  :root.tabs-nav #app .top-actions{margin-left:auto}
+  :root.tabs-nav #app .top-tab{flex:1 0 auto;justify-content:center}
 }
 
 /* ===== Fondo neón (Apariencia → Fondo): la sección pinta el fondo; las tarjetas van encima ===== */
@@ -5111,8 +5119,7 @@ dialog.color-sheet::backdrop{background:#0008}
 }
 
 /* «Lista» de Marcas: una fila compacta por tarea; «Abrir» despliega la información completa para editarla. */
-.brand-view-bar,.brand-shortcuts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.brand-view-bar{justify-content:space-between}
+.brand-shortcuts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .brand-shortcuts:not(:has(button:not([hidden]))){display:none}
 .brand-shortcuts button:not([hidden]){
   display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:6px 12px;border:1px solid var(--line);
@@ -5374,3 +5381,113 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 .fx-big .fx-scope-inline{font-size:13px;font-weight:500;letter-spacing:0;color:var(--muted);white-space:nowrap}
 @media (max-width:700px){.fx-big .fx-scope-inline{display:block;margin-top:2px}}
 :root:not(#a):not(#b) #app .home-v3 .fx-robot .fx-big .fx-scope-inline{color:var(--muted);-webkit-text-fill-color:var(--muted)}
+
+/* Accesos del equipo y búsqueda entre marcas */
+.home-start,.home-tools,.home-tools button,.finder-tools{display:flex;align-items:center;gap:8px}
+.home-start{justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:20px}
+:root #app #contenido.content .home-v3 .home-start .home-welcome{margin:0}
+.home-tools button,.finder-tools button{
+  min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:7px 14px;border-radius:var(--r-control);border:1px solid var(--line);
+  font-size:14px;font-weight:650;background:var(--surface);color:var(--ink);cursor:pointer
+}
+.home-tools .menu-icon{width:17px;height:17px;color:inherit}
+.home-tools button:hover,.finder-tools button:hover{border-color:var(--accent)}
+.home-tools kbd{padding:2px 6px;border:1px solid var(--line);border-radius:5px;color:var(--muted);font:inherit;font-size:12px}
+.home-tools [data-action=all-pending],.finder-tools button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:transparent}
+.home-tools strong{background:color-mix(in srgb,currentColor 12%,transparent);border-radius:7px;padding:2px 7px;font-size:13px}
+:root #app .top-actions .quick-find{display:grid;place-items:center;padding:0;width:42px;height:42px;flex:none}
+:root .home-view #app main .top-actions .quick-find{display:none}
+#modal[open]:has(.finder){display:flex;flex-direction:column;width:min(640px,calc(100vw - 24px));height:min(660px,calc(100dvh - 32px));padding:20px}
+:root dialog#modal[open]:has(#query)>header{padding:0 0 10px;margin:0 0 12px}
+#modal:has(.finder)>header h2{display:flex;align-items:center;gap:10px;font-size:20px;margin:0}
+#modal:has(.finder)>header .menu-icon{width:20px;height:20px}
+#modal:has(.finder)>header [data-close]{min-width:40px;min-height:40px}
+.finder{display:flex;flex-direction:column;min-height:0;gap:10px;flex:1}
+#modal .finder #query{flex:none;min-height:46px;font-size:16px;background:var(--raised);color:var(--ink);padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-control)}
+.finder-tools{flex-wrap:wrap;gap:5px}
+.finder-tools [role=status]{font-size:12px;color:var(--muted);margin-left:auto}
+.finder-tools button{font-size:13px;padding:6px 11px;min-height:38px}
+.finder #results{min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0;border-top:1px solid var(--line);padding:3px}
+#modal .finder .result{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 8px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;color:var(--ink);cursor:pointer}
+#modal .finder .result:is(:hover,:focus-visible){background:var(--raised);border-radius:10px}
+#modal .finder :focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.find-icon{display:grid;place-items:center;background:var(--raised);width:36px;height:36px;border-radius:11px}
+.finder .menu-icon{width:18px;height:18px}
+.find-title,.find-meta{display:grid;gap:4px;min-width:0}
+.find-title strong{font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+.finder small{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.find-meta{justify-items:end;max-width:145px}
+.find-meta .task-pill{max-width:100%;font-size:12px}
+.find-meta .task-pill .menu-icon{width:13px;height:13px}
+.find-meta small.late{color:var(--danger);font-weight:650}
+.find-more{display:flex;margin:10px auto}
+.toast-brief .notice-card{align-items:center;gap:10px;padding:12px 46px 12px 14px}
+.toast-brief .notice-meta{display:none}
+.toast-brief .notice-picture{height:32px;width:32px}
+.toast-brief .notice-copy strong{padding:0;font-size:14px}
+.toast-brief .notice-copy>span{margin-top:3px;padding:0;background:none;font-size:13px;color:var(--muted)}
+.toast-brief .notice-card>.toast-close{top:50%;transform:translateY(-50%);height:42px;width:42px}
+@media(max-width:700px){
+  .home-start{gap:12px;margin-bottom:14px}
+  .home-tools{width:100%}
+  .home-tools button{flex:auto;min-height:44px;font-size:13px;padding:8px;gap:6px}
+  .home-tools kbd{display:none}
+  :root.dock-nav #app .mobile-nav{display:grid!important;grid-template-columns:1fr 1.1fr 1.5fr 1.65fr .9fr;gap:0;padding:4px}
+  :root.dock-nav #app .mobile-nav button .mobile-nav-item{flex-direction:column;gap:4px;padding:5px 0;width:100%;min-height:49px;border-radius:15px}
+  :root.dock-nav #app .mobile-nav button .mobile-nav-label{display:block;max-width:100%;font-size:clamp(10px,2.9vw,12px);font-weight:650;line-height:1.2}
+  :root.dock-nav #app .mobile-nav button .mobile-nav-item>.menu-icon{width:20px;height:20px}
+  :root #app #contenido .brand-month-share{padding:0 0 4px;gap:6px;flex-wrap:nowrap}
+  :root #app #contenido .brand-month-share .brand-share-button{flex:1 1 auto;justify-content:center}
+  :root #app #contenido .brand-month-share .brand-delete-table{flex:0 0 44px;min-height:44px;padding:0;justify-content:center}
+  .brand-delete-table>span:not(.menu-icon){display:none}
+  :root #app #contenido .brand-board-head{margin:0 0 10px}
+  :root #app #contenido .brand-board-head p{font-size:12px;line-height:1.4}
+  :root #app #contenido .brand-views{width:100%}
+  :root #app #contenido .brand-views>*{min-height:40px}
+  .brand-help{display:none}
+  .brand-banner .brand-art{height:64px}
+  .brand-banner .brand-logo-edit{margin-top:-12px}
+  .brand-banner .brand-banner-main{padding:10px 12px;gap:9px}
+  .brand-banner .brand-summary{padding-top:7px}
+  .brand-board .brand-banner{margin-bottom:12px}
+  :root #app #contenido .brand-board-head h2{font-size:19px;margin-bottom:0}
+  .brand-shortcuts{gap:4px}
+  .brand-shortcuts button[data-action=reset-brand-filters]:not([hidden]){padding-inline:8px}
+  .brand-shortcuts button[data-action=reset-brand-filters] .menu-icon{display:none}
+  .brand-shortcuts button:not([hidden]){flex:auto;justify-content:center;min-height:40px}
+  #modal[open]:has(.finder){height:min(680px,calc(100dvh - 20px));padding:12px}
+  :root dialog#modal[open]:has(#query)>header{margin:0 0 8px;padding:0 0 6px}
+  .finder-tools button{font-size:12px;padding:5px 9px;min-height:40px}
+  #modal .finder .result{gap:8px;padding:12px 3px}
+  .find-title strong{font-size:14px}
+  .find-meta{max-width:105px}
+  .find-meta small{font-size:11px}
+  #modal .finder .result[data-action=find-task]{grid-template-columns:minmax(0,1fr) auto}
+  .finder [data-action=find-task] .find-icon{display:none}
+  body:not(:has(dialog[open])) .toaster:has(>.toast-brief:only-child){top:auto;bottom:calc(82px + env(safe-area-inset-bottom,0px))}
+  @media(prefers-reduced-motion:no-preference){
+    body:not(:has(dialog[open])) .toaster:has(>.toast-brief:only-child) .toast-brief:not(.shown,.leaving){animation-name:toast-in}
+  }
+  .toast-item.toast-brief .notice-card{padding:10px 44px 10px 12px}
+}
+@media(max-width:360px){
+  :root.dock-nav #app .mobile-nav{left:4px;right:4px}
+  .finder-tools [role=status]{font-size:11px}
+  .home-tools [data-action=all-pending] .menu-icon{display:none}
+}
+
+#brandMonth .short-month{display:none}
+@media(max-width:420px){
+  #brandMonth:has(.short-month)>span:first-child{display:none}
+  #brandMonth .short-month{display:block;text-transform:capitalize}
+}
+@media(max-width:360px){
+  #brandMonth::before{display:none}
+  .brand-shortcuts button[data-action=my-pending] .menu-icon{display:none}
+}
+@media(max-height:420px){
+  #modal[open]:has(.finder){padding:8px 12px}
+  :root dialog#modal[open]:has(#query)>header{margin:0 0 6px;padding:0;border:0}
+  .finder{gap:4px}
+}

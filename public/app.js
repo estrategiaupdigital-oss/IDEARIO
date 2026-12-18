@@ -768,7 +768,8 @@ function notify(message, type = toastType(String(message)), options = {}) {
     return
   }
   const item = document.createElement('li')
-  item.className = 'toast-item'
+  const brief = !options.action && !options.details && (!options.body || options.category === 'Actualización')
+  item.className = brief ? 'toast-item toast-brief' : 'toast-item'
   item.dataset.message = key
   item.dataset.duration = options.duration ?? (options.action ? 9000 : type === 'error' || type === 'warning' ? 6000 : 4000)
   item.setAttribute('role',type === 'error' ? 'alert' : 'status')
@@ -855,7 +856,7 @@ const build = '__IDEARIO_BUILD__'
 let appVersion = /^[a-f0-9]{12}$/.test(build) ? build : ''
 let versionNoticeShown = false
 const versionKey = 'ideario-version'
-const releaseNotes = 'Crea varias tareas seguidas, filtra tus pendientes y cambia el estado desde Lista. En Avisos puedes ver solo los mensajes sin leer.'
+const releaseNotes = 'Busca marcas y tareas o abre tus pendientes desde Inicio.'
 
 async function applyUpdate() {
   if (saving || hasInlineDraft() || outlineBusy() || modal.open) {
@@ -894,7 +895,7 @@ function checkVersion(response) {
     localStorage.setItem(versionKey,current)
     localStorage.setItem('ideario-release-notes',releaseNotes)
     if (returning) notify('Ideario se actualizó.','success',{
-      category:'Actualización',duration:9000,
+      category:'Actualización',duration:6000,
       body:freshNotes ? releaseNotes : 'Ya estás usando la versión más reciente.'
     })
   } catch {}
@@ -2152,6 +2153,7 @@ function renderWorkspace() {
         ${idearioLogo}
         ${topTabs()}
         <div class="top-actions">
+          <button class="btn quick-find" type="button" data-action="search" aria-label="Buscar en Ideario" aria-keyshortcuts="Control+k Meta+k" title="Buscar en Ideario (Ctrl o ⌘ + K)">${menuIcon('search')}</button>
           ${workspaceSession?.user?.email && !window.IDEARIO_PREVIEW ? `<button class="btn inbox-button" type="button" data-action="inbox" aria-label="${inboxLabel()}" title="Avisos">
             ${menuIcon('bell')}<span class="top-action-label">Avisos</span>${inboxBadge()}
           </button>` : ''}
@@ -2213,6 +2215,7 @@ function localDay(date = new Date()) {
     .map((part, i) => String(part).padStart(i ? 2 : 4, '0')).join('-')
 }
 const isActiveTask = task => !task.deleted && !task.deletedAt
+const pendingForPerson = (task,id) => task.status !== 'done' && assigneeIds(task).includes(id)
 const isOverdue = (task, today) => task.status !== 'done' && Boolean(task.due) && task.due < today
 
 const brandKey = name => name?.trim().replace(/\s+/g,' ').normalize('NFC').toLocaleLowerCase('es') || ''
@@ -2717,8 +2720,16 @@ function renderSummary(openBrands) {
   const next = dates.find(task => task.due >= today) || dates[0]
   const daysLeft = next ? Math.round((Date.parse(next.due + 'T12:00:00') - Date.parse(today + 'T12:00:00')) / 864e5) : null
   const first = (myProfile().name || '').split(' ')[0]
+  const me = myPerson()
+  const pending = me ? state.tasks.filter(task => isActiveTask(task) && pendingForPerson(task,me.id)).length : 0
   return `<div class="overview home-v3">
-    <h1 class="home-welcome">Hola de nuevo${first ? ` <span>${esc(first)}</span>` : ''}</h1>
+    <div class="home-start">
+      <h1 class="home-welcome">Hola de nuevo${first ? ` <span>${esc(first)}</span>` : ''}</h1>
+      <div class="home-tools">
+        <button type="button" data-action="search">${menuIcon('search')}Buscar<kbd>${/Mac/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd></button>
+        ${me ? `<button type="button" data-action="all-pending">${menuIcon('check')}Mis pendientes <strong>${pending}</strong></button>` : ''}
+      </div>
+    </div>
     <div class="home-fx">
       <section class="fx-card fx-open">
         <div class="fx-head"><h2>Tareas abiertas</h2><button class="fx-go" type="button" data-action="summary-filter" data-id="all" aria-label="Ver todas las tareas" title="Ver todas las tareas">${menuIcon('chevron')}</button></div>
@@ -3613,7 +3624,7 @@ function renderBrandTaskGroups(tasks,brand,month) {
       <div class="brand-month-share">
         ${monthPattern.test(key) && brand.key ? shareMonthButton(brand.key,key) : ''}
         <button type="button" class="btn brand-delete-table" data-action="remove-brand-table"
-          data-id="${esc(JSON.stringify([brand.key,key || 'undated']))}" aria-label="Eliminar lista de ${esc(brand.name)} · ${esc(label)}">${menuIcon('trash')}Eliminar lista</button>
+          data-id="${esc(JSON.stringify([brand.key,key || 'undated']))}" title="Eliminar lista" aria-label="Eliminar lista de ${esc(brand.name)} · ${esc(label)}">${menuIcon('trash')}<span>Eliminar lista</span></button>
       </div>
       ${brandLayout === 'table' ? renderBrandTable(groupTasks,label,!open) : renderTaskOutline(groupTasks,label)}
     </details>`
@@ -4114,10 +4125,12 @@ function renderBrandMonthFilter(entries, selected) {
 function renderBrandFilter(id, label, entries, selected) {
   const isMonth = id === 'brandMonth'
   const active = entries.find(([value]) => value === selected) ?? entries[0]
+  const shortMonth = isMonth && monthPattern.test(active[0]) ?
+    monthAbbreviation.format(calendarObject(active[0] + '-01')) + ' ' + active[0].slice(0,4) : ''
   return `<div class="brand-filter">
     <button class="brand-filter-toggle" id="${id}" type="button" data-brand-filter="${esc(active[0])}"
       aria-label="${esc(label + ': ' + active[1])}" aria-haspopup="dialog" aria-controls="${id}-panel" aria-expanded="false">
-      <span>${esc(active[1])}</span>${menuIcon('chevron')}
+      <span>${esc(active[1])}</span>${shortMonth ? `<span class="short-month">${esc(shortMonth)}</span>` : ''}${menuIcon('chevron')}
     </button>
     <div id="${id}-panel" class="brand-filter-panel ${isMonth ? 'date-popover' : 'brand-filter-list'}"
       popover="auto" role="dialog" aria-label="${esc(label)}">
@@ -4166,25 +4179,23 @@ function renderBrandTasks(brand) {
       </div>
     </div>
     <div class="brand-board-head">
-      <div><h2>Tareas</h2><p aria-live="polite"><span class="brand-board-count">${brandTaskCount(tasks)}</span> · ${brandLayout === 'table' ? 'Selecciona una celda para editar.' : 'Toca un estado para cambiarlo o «Abrir» para editar la tarea.'}</p></div>
+      <div><h2>Tareas</h2><p aria-live="polite"><span class="brand-board-count">${brandTaskCount(tasks)}</span><span class="brand-help"> · ${brandLayout === 'table' ? 'Selecciona una celda para editar.' : 'Cambia el estado o abre la tarea para editarla.'}</span></p></div>
+      <div class="brand-shortcuts">
+        ${me ? `<button type="button" data-action="my-pending" aria-pressed="${mine}" title="Mis tareas sin completar en este mes">${menuIcon('check')}Mis pendientes</button>` : ''}
+        <button type="button" data-action="reset-brand-filters" ${filterCount || brandSearch ? '' : 'hidden'}>${menuIcon('close')}Limpiar filtros</button>
+      </div>
     </div>
     <div class="brand-workspace">
-      <div class="brand-view-bar">
       <nav class="brand-views" aria-label="Vistas de la marca">
         ${[['list','Lista','page'],['table','Tabla','menu']].map(([id,label,icon]) => brandLayout === id
           ? `<span class="brand-view-current" aria-current="page">${menuIcon(icon)} ${label}</span>`
           : `<button type="button" data-action="brand-layout" data-id="${id}">${menuIcon(icon)} ${label}</button>`).join('')}
         <button type="button" data-action="brand-timeline" data-id="${esc(brand.key)}">${menuIcon('timeline')} Cronograma</button>
       </nav>
-      <div class="brand-shortcuts">
-        ${me ? `<button type="button" data-action="my-pending" aria-pressed="${mine}" title="Mis tareas sin completar en este mes">${menuIcon('check')}Mis pendientes</button>` : ''}
-        <button type="button" data-action="reset-brand-filters" ${filterCount || brandSearch ? '' : 'hidden'}>${menuIcon('close')}Limpiar filtros</button>
-      </div>
-      </div>
       <div class="brand-toolbar">
         <div class="brand-toolbar-main">
           <button class="btn primary" data-action="new-task">＋ Nueva tarea</button>
-          <label class="brand-task-search">${menuIcon('search')}<input type="search" enterkeyhint="search" id="brandSearch" aria-label="Buscar tareas" placeholder="Buscar tareas" value="${esc(brandSearch)}" autocomplete="off"></label>
+          <label class="brand-task-search">${menuIcon('search')}<input type="search" enterkeyhint="search" id="brandSearch" aria-label="Buscar tareas" placeholder="Buscar" value="${esc(brandSearch)}" autocomplete="off"></label>
         </div>
         <div class="filters brand-task-filters">
           ${renderBrandFilter('brandMonth','Mes del tablero',monthOptions(brandTasks,month,brand.key),month)}
@@ -5802,32 +5813,109 @@ function editBlock(page, block) {
   form.elements.type.onchange = fields
   fields()
 }
-function search() {
-  openDialog('Buscar en Ideario App', '<input id="query" type="search" enterkeyhint="search" autocomplete="off" placeholder="Buscar tareas y páginas…" aria-label="Buscar tareas y páginas"><div id="results"></div>')
-  const input = modal.querySelector('#query')
-  function results() {
-    const q = input.value.trim().toLocaleLowerCase('es')
-    const items = []
-    const matches = value => value?.toLocaleLowerCase('es').includes(q)
-    for (const page of state.pages) {
-      if (matches(page.title) || page.blocks.some(block => matches(block.text))) {
-        items.push(['nav','page/' + page.id,page.title,'Página'])
-        if (items.length === 12) break
-      }
-    }
-    if (items.length < 12) {
-      for (const task of state.tasks) {
-        if (matches(task.title) || matches(task.description)) {
-          items.push(['edit-task',task.id,task.title,'Tarea'])
-          if (items.length === 12) break
-        }
-      }
-    }
-    modal.querySelector('#results').innerHTML = items.map(([action,key,title,kind]) => `<button class="result" data-action="${action}" data-id="${esc(key)}"><strong>${esc(title)}</strong><small>${kind}</small></button>`).join('') || '<p>No hay resultados.</p>'
+function search(mine = false) {
+  if (outlineBusy() || saving) {
+    notify(saving ? 'Espera a que termine el guardado.' : 'Guarda o cancela la edición antes de buscar.','warning')
+    return
   }
-  input.oninput = results
-  input.focus()
-  results()
+  const me = myPerson()
+  const today = localDay()
+  const projects = new Map(state.projects.map(project => [project.id,project]))
+  const entries = listedBrands().map(([key,title]) => ({
+    title,action:'nav',id:brandRoute(key),detail:'Marca',icon:'brands',terms:searchKey(title)
+  }))
+  const tasks = state.tasks.filter(isActiveTask).map(task => {
+    const project = projects.get(task.project)
+    const brand = project?.brand || 'Sin marca'
+    const people = assigneeNames(task)
+    const detail = [brand,project?.name,people].filter(Boolean).join(' · ')
+    return { task,title:task.title || 'Sin nombre',id:task.id,action:'find-task',detail,
+      terms:searchKey([task.title,detail,task.description,task.postType,task.copy,task.format].join(' ')) }
+  }).sort((a,b) => Number(a.task.status === 'done') - Number(b.task.status === 'done') ||
+    (a.task.due || '9999').localeCompare(b.task.due || '9999'))
+  const pages = state.pages.map(page => ({
+    title:page.title,action:'nav',id:'page/' + page.id,detail:'Página',icon:'page',
+    terms:searchKey([page.title,...page.blocks.map(block => block.text)].join(' '))
+  }))
+  const pending = me ? tasks.filter(({ task }) => pendingForPerson(task,me.id)) : []
+  const all = [...entries,...tasks,...pages]
+  openDialog('Buscar en Ideario',`<div class="finder">
+    <input id="query" type="search" enterkeyhint="search" autocomplete="off" aria-label="Buscar en Ideario">
+    <div class="finder-tools">
+      ${me ? `<button type="button" data-scope="all">Todo</button><button type="button" data-scope="mine">Mis pendientes</button>` : ''}
+      <span role="status"></span>
+    </div>
+    <div id="results"></div>
+  </div>`,'search')
+  const finder = modal.querySelector('.finder')
+  const input = finder.querySelector('#query')
+  const results = finder.querySelector('#results')
+  const choices = statusOptions(state)
+  function row({ task,title,action,id,detail,icon }) {
+    const late = task && isOverdue(task,today)
+    const due = task?.due === today ? 'Hoy' : task ? dateLabel(task.due) : ''
+    const year = task?.due && task.due.slice(0,4) !== today.slice(0,4) ? ' ' + task.due.slice(0,4) : ''
+    return `<button type="button" class="result" data-action="${action}" data-id="${esc(id)}">
+      <span class="find-icon">${menuIcon(icon || 'check')}</span>
+      <span class="find-title"><strong>${esc(title)}</strong><small>${esc(detail)}</small></span>
+      ${task ? `<span class="find-meta">${taskStatus(task,choices)}<small class="${late ? 'late' : ''}">${late ? 'Vencida · ' : ''}${esc(due + year)}</small></span>` : menuIcon('chevron')}
+    </button>`
+  }
+  let matches
+  let shown
+  const more = document.createElement('button')
+  more.className = 'btn find-more'
+  more.type = 'button'
+  more.textContent = 'Mostrar más'
+  function append() {
+    const batch = matches.slice(shown,shown+25)
+    shown += batch.length
+    results.insertAdjacentHTML('beforeend',batch.map(row).join(''))
+    if (shown < matches.length) results.append(more)
+  }
+  more.onclick = () => {
+    const next = shown
+    more.remove()
+    append()
+    results.children[next]?.focus()
+  }
+  function update() {
+    input.placeholder = mine ? 'Filtrar mis pendientes' : 'Marcas, tareas o páginas'
+    for (const button of finder.querySelectorAll('[data-scope]')) {
+      button.setAttribute('aria-pressed',String((button.dataset.scope === 'mine') === mine))
+    }
+    const words = searchKey(input.value.trim()).split(/\s+/)
+    matches = (mine ? pending : all).filter(item => words.every(word => item.terms.includes(word)))
+    finder.querySelector('[role=status]').textContent = matches.length + (matches.length === 1 ? ' resultado' : ' resultados')
+    shown = 0
+    results.replaceChildren()
+    results.scrollTop = 0
+    if (matches.length) append()
+    else results.innerHTML = `<p class="empty">${mine && !pending.length ? 'No tienes tareas pendientes.' : 'Sin coincidencias. Prueba con otro nombre o marca.'}</p>`
+  }
+  for (const button of finder.querySelectorAll('[data-scope]')) {
+    button.onclick = () => { mine = button.dataset.scope === 'mine'; update() }
+  }
+  input.oninput = update
+  finder.onkeydown = event => {
+    if (event.isComposing) return
+    const first = results.querySelector('.result')
+    if (event.target === input && event.key === 'Enter') {
+      event.preventDefault()
+      first?.click()
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      const down = event.key === 'ArrowDown'
+      const current = event.target.closest('#results button')
+      if (!current && event.target !== input) return
+      if (!down && !current) return
+      event.preventDefault()
+      if (down) (current ? current.nextElementSibling : first)?.focus()
+      else (current.previousElementSibling || input).focus()
+    }
+  }
+  update()
+  if (!mine) input.focus()
+  else finder.querySelector('[aria-pressed=true]')?.focus()
 }
 function moveBlock(pageId, blockId, target) {
   return change(data => {
@@ -5977,7 +6065,12 @@ const actions = {
   'install-app': installApp,
   appearance: editAppearance,
   'edit-profile': editProfile,
-  search,
+  search: () => search(),
+  'all-pending': () => search(true),
+  'find-task': id => {
+    const task = nameBy(state.tasks,id)
+    if (task && isActiveTask(task)) openBrandTask(task)
+  },
   'timeline-brand': key => {
     timelineBrandKey = key
     renderWithMotion('.timeline-page')
@@ -6519,7 +6612,7 @@ document.addEventListener('keydown', event => {
   }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault()
-    if (!modal.open && state && !hasInlineDraft()) search()
+    if (!modal.open && state && workspaceSession.role === 'team' && !hasInlineDraft()) search()
   }
 })
 let dragging
@@ -7703,6 +7796,17 @@ function inboxLink(item) {
 function hasBrandTarget(item) {
   return item.card?.task || item.card?.brand || item.url?.startsWith('/#brands')
 }
+function openBrandTask(task,internal = false) {
+  const key = brandKey(nameBy(state.projects,task.project)?.brand)
+  openOutline = brandLayout === 'list' && !internal ? task.id : ''
+  go(brandRoute(key),{ month:monthOf(task) || 'undated' })
+  if (internal) return actions['task-team-notes'](task.id)
+  if (brandLayout === 'table') return editTask(task)
+  if (modal.open) modal.close()
+  const row = app.querySelector(`[data-outline="${CSS.escape(task.id)}"]`)
+  row?.querySelector('.task-outline-open')?.focus({ preventScroll:true })
+  row?.querySelector('.task-outline-row')?.scrollIntoView({ block:'center' })
+}
 async function viewInboxBrand(item) {
   if (saving || hasInlineDraft() || outlineBusy() || (modal.open && !modal.querySelector('.inbox'))) {
     notify('Guarda o cancela la edición antes de abrir la marca.','warning')
@@ -7711,19 +7815,7 @@ async function viewInboxBrand(item) {
   if (!item.read) markInboxRead(item)
   if (liveRevision > state.revision || (item.card?.task && !nameBy(state.tasks,item.card.task))) await refresh().catch(() => {})
   const task = item.card?.task && nameBy(state.tasks,item.card.task)
-  if (task && isActiveTask(task)) {
-    const key = brandKey(nameBy(state.projects,task.project)?.brand)
-    const internal = item.tag?.startsWith('note-')
-    openOutline = brandLayout === 'list' && !internal ? task.id : ''
-    go(brandRoute(key),{ month:monthOf(task) || 'undated' })
-    if (internal) return actions['task-team-notes'](task.id)
-    if (brandLayout === 'table') return editTask(task)
-    if (modal.open) modal.close()
-    const row = app.querySelector(`[data-outline="${CSS.escape(task.id)}"]`)
-    row?.querySelector('.task-outline-open')?.focus({ preventScroll:true })
-    row?.querySelector('.task-outline-row')?.scrollIntoView({ block:'center' })
-    return
-  }
+  if (task && isActiveTask(task)) return openBrandTask(task,item.tag?.startsWith('note-'))
   if (modal.open) modal.close()
   const { next,month } = workspaceLocation(new URL(item.url || '/',location.origin).hash)
   const key = brandKey(item.card?.brand)
