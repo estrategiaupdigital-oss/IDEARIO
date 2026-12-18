@@ -160,7 +160,7 @@ function board(tasks,actions,stages) {
 }
 
 export function createSchedule() {
-  let view = 'list',month = '',day = '',brand,expanded
+  let view = 'list',scope = '',month = '',day = '',brand,expanded
   const drafts = new Map()
   const root = document.createElement('div')
   root.className = 'client-plan'
@@ -170,7 +170,7 @@ export function createSchedule() {
       expanded = null
       drafts.clear()
       root.replaceChildren()
-      day = month = ''
+      day = month = scope = ''
     }
     if (!data.tasks.some(task => task.id === expanded)) expanded = null
     const months = [...new Set(data.tasks.map(task => task.month || 'undated'))].sort()
@@ -205,6 +205,10 @@ export function createSchedule() {
     function draw() {
       rememberDraft()
       tasks = data.tasks.filter(task => !month || (task.month || 'undated') === month)
+      const nowDay = today()
+      if (scope === 'open') tasks = tasks.filter(task => task.stage !== 'done')
+      if (scope === 'late') tasks = tasks.filter(task => task.stage !== 'done' && task.due && task.due < nowDay)
+      if (scope === 'done') tasks = tasks.filter(task => task.stage === 'done')
       const done = tasks.filter(task => task.stage === 'done').length
       const percent = tasks.length ? Math.round(done*100/tasks.length) : 0
       events = new Map()
@@ -226,20 +230,31 @@ export function createSchedule() {
           <button type="button" data-view-mode="calendar" aria-pressed="${view === 'calendar'}">${datesIcon}Cronograma</button>
         </div>
         ${!data.month && months.length ? `<select aria-label="Mes del tablero"><option value="">Todos los meses</option>${months.map(key => `<option value="${esc(key)}" ${month === key ? 'selected' : ''}>${key === 'undated' ? 'Sin mes' : monthName(key)}</option>`).join('')}</select>` : ''}
-        <div class="cs-progress"><span>${tasks.length} ${tasks.length === 1 ? 'tarea' : 'tareas'} · ${done} ${done === 1 ? 'completada' : 'completadas'}</span><progress value="${percent}" max="100" aria-label="Avance"></progress><b>${percent}%</b></div>
+        <select data-scope aria-label="Filtrar tareas">
+          ${[['','Todas las tareas'],['open','Pendientes'],['late','Vencidas'],['done','Completadas']].map(([key,label]) => `<option value="${key}" ${key === scope ? 'selected' : ''}>${label}</option>`).join('')}
+        </select>
+        <div class="cs-progress" role="status"><span>${tasks.length} ${tasks.length === 1 ? 'tarea' : 'tareas'} · ${done} ${done === 1 ? 'completada' : 'completadas'}</span><progress value="${percent}" max="100" aria-label="Avance"></progress><b>${percent}%</b></div>
       </div>
-      ${!tasks.length ? '<p class="cs-empty">Aún no hay tareas en este cronograma.</p>' : view === 'list' ? taskList(tasks,data.fields,actions) : `<div class="cs-calendar-wrap">${calendar(events,day)}</div>${board(tasks,actions,data.stages)}`}`
+      ${!tasks.length ? (scope ? '<p class="cs-empty">No hay tareas con este filtro. <button type="button" data-clear-scope>Ver todas</button></p>' : '<p class="cs-empty">Aún no hay tareas en este cronograma.</p>') : view === 'list' ? taskList(tasks,data.fields,actions) : `<div class="cs-calendar-wrap">${calendar(events,day)}</div>${board(tasks,actions,data.stages)}`}`
       const index = tasks.findIndex(task => task.id === expanded)
       if (view === 'list' && index >= 0) setOpen(index,true)
     }
     root.onchange = event => {
       if (!event.target.matches('.cs-tools select')) return
-      month = event.target.value
+      const filter = event.target.hasAttribute('data-scope')
+      if (filter) scope = event.target.value
+      else month = event.target.value
       day = ''
       draw()
-      root.querySelector('select')?.focus({ preventScroll:true })
+      root.querySelector(filter ? 'select[data-scope]' : 'select:not([data-scope])')?.focus({ preventScroll:true })
     }
     root.onclick = event => {
+      if (event.target.closest('[data-clear-scope]')) {
+        scope = day = ''
+        draw()
+        root.querySelector('[data-scope]').focus()
+        return
+      }
       const toggle = event.target.closest('[data-toggle]')
       if (toggle) {
         const index = Number(toggle.dataset.toggle)

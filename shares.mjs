@@ -146,10 +146,11 @@ export function createShares({ store,origin,getState,updateWorkspace,comments,is
         if (!text) return json(res,400,{ error:'Escribe un comentario de hasta 1200 caracteres.' })
         const kind = Object.hasOwn(commentKinds,body.kind) ? body.kind : 'comment'
         if (comments.list(entry => entry.task === task.id).length >= 300) return json(res,409,{ error:'Esta publicación alcanzó su límite de comentarios.' })
-        comments.add({ task:task.id,brand:share.brand,text,author,team:false,kind,at:new Date().toISOString() })
+        const commentId = randomBytes(12).toString('base64url')
+        comments.add({ id:commentId,task:task.id,brand:share.brand,text,author,team:false,kind,at:new Date().toISOString() })
         commit(draft => { draft.commentsVersion = (draft.commentsVersion || 0) + 1 })
         events('comments')
-        record({ type:'comment',brand:share.brand,brandName:brand,month:share.month,task:task.id,taskTitle:task.title,kind,kindLabel:commentKinds[kind],value:text,author })
+        record({ type:'comment',commentId,brand:share.brand,brandName:brand,month:share.month,task:task.id,taskTitle:task.title,kind,kindLabel:commentKinds[kind],value:text,author })
         return json(res,200,payload(share))
       }
       return json(res,404,{})

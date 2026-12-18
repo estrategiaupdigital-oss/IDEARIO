@@ -5633,3 +5633,101 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 }
 /* Al llegar desde un aviso o el robot: se marca el apartado exacto unos segundos */
 .focus-flash{outline:3px solid var(--accent);outline-offset:3px;border-radius:12px}
+
+/* Espacio de trabajo */
+:root #app .top .rail-only{display:none}
+:root #app #contenido,:root #modal{--r-card:16px;--r-inner:11px;--r-control:10px}
+:root #app .top :is(.top-actions,.top-tabs){box-shadow:none;background:transparent;border-color:transparent}
+:root #app .top .top-actions{gap:5px;padding:0}
+:root #app .top .top-actions :is(.btn,.top-plus,.top-avatar){border-radius:11px}
+:root #app .top .top-plus{background:var(--accent);color:var(--on-accent);border-color:transparent}
+:root #app .top .top-tabs .top-tab{box-shadow:none;border-radius:10px}
+:root #app #contenido .intro h1{font-size:clamp(26px,2.45vw,37px)}
+:root #app #contenido .section-kpis{gap:1px;background:var(--line);border:1px solid var(--line);border-radius:15px;overflow:hidden}
+:root.unified #app #contenido :is(.projects-stats,.timeline-board-stats,.section-kpis)>div[class]::after,
+:root.unified #app #contenido :is(.projects-stats,.timeline-board-stats,.section-kpis)>div:first-child::before{display:none}
+:root #app #contenido .section-kpis .section-kpi{border:0;border-radius:0;padding:14px 18px;min-height:0;gap:7px;box-shadow:none}
+:root #app #contenido .section-kpi strong{font-size:26px;line-height:1.1}
+:root #app #contenido .section-kpi .menu-icon{width:23px;height:23px}
+:root #app #contenido :is(.task-outline-row,.task-outline-open,.brand-task-filters .btn,.brand-month-share .btn,.brand-month-group summary,.timeline-card,.profile-pro-btn){border-radius:11px}
+:root #app #contenido .task-outline-open{font-weight:700}
+:root #app #contenido .task-outline-panel :is(input,textarea),:root #modal :is(input,textarea){scroll-margin-block:100px}
+:root #app #contenido .agenda-row:focus-within,:root #app #contenido .agenda-row:hover{background:var(--highlight)}
+:root #app #contenido .agenda-row{border-radius:8px}
+:root #modal .notice-actions button,:root #toast .notice-actions button{min-height:40px;border-radius:9px}
+:root #modal .task-editor-tabs button{min-height:44px}
+:root #modal .task-editor-section legend{letter-spacing:-.01em}
+:root #app .focus-flash,:root #modal .focus-flash{outline:2px solid var(--accent);outline-offset:-2px;scroll-margin:90px}
+@media(min-width:1280px){
+  :root.tabs-nav #app main:has(>.top .top-tabs){--rail:216px;padding-left:var(--rail)}
+  :root.tabs-nav #app main .top:has(.top-tabs){container-type:normal;min-height:72px;background:var(--surface);margin-left:calc(-1 * var(--rail));gap:20px;flex-wrap:nowrap;padding:10px 28px}
+  :root.tabs-nav #app .top:has(.top-tabs) .top-brand{width:calc(var(--rail) - 74px);object-fit:contain;height:33px}
+  :root.tabs-nav #app .top:has(.top-tabs) .top-section{display:block;order:2;font-size:16px;letter-spacing:-.02em;min-width:0;margin-right:auto}
+  :root.tabs-nav #app .top:has(.top-tabs) .top-menu{display:none}
+  :root.tabs-nav #app .top .top-tabs{
+    position:fixed;inset:72px auto 0 0;width:var(--rail);flex-direction:column;align-items:stretch;
+    overflow:auto;background:var(--surface);border:0;border-right:1px solid var(--line);border-radius:0;padding:18px 13px;gap:3px
+  }
+  :root.tabs-nav #app .top .top-tabs .top-tab,.rail-brands button{
+    display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:11px;padding:0 12px;
+    font-size:14px;min-height:42px;font-weight:600;border:0
+  }
+  :root.tabs-nav #app .top .top-tab-caret{margin-left:auto}
+  :root.tabs-nav #app .top .rail-brands{display:flex;flex-direction:column;gap:2px;border-top:1px solid var(--line);margin-top:14px;padding-top:10px}
+  .rail-brands button{color:var(--muted);background:transparent;border-radius:10px;min-height:39px;font-size:13px}
+  .rail-brands button:hover,.rail-brands button[aria-current]{background:var(--raised);color:var(--ink)}
+  .rail-brands button>span:last-child{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+  .rail-brands .rail-heading{justify-content:space-between;color:var(--ink);font-weight:750}
+  .rail-brands .brand-logo{flex:none;width:24px;height:24px;font-size:10px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,var(--brand-tone) 14%,var(--surface));color:var(--brand-ink);overflow:hidden}
+  .rail-brands img{width:100%;height:100%;object-fit:contain}
+  :root.tabs-nav #app .top-actions .btn:is(.inbox-button,.client-activity-button,.quick-find) .top-action-label{display:inline}
+  :root.tabs-nav #app .top-actions .btn.quick-find{display:flex;width:auto;padding-inline:13px;gap:9px}
+  :root.tabs-nav #app .top-actions .quick-find::after{content:"Buscar"}
+  :root.tabs-nav #app #contenido.content{padding:26px 28px 100px}
+  :root.tabs-nav #app #contenido .home-start .home-tools [data-action=search]{display:none}
+  :root.tabs-nav #app main .top .top-tabs .top-tab[aria-current]{background:var(--accent-soft);color:var(--accent-ink);box-shadow:none}
+  :root.tabs-nav #app #contenido .brand-banner:not(.compact-brand) .brand-art{height:96px}
+}
+@media(max-width:700px){
+  :root #app main .top{min-height:58px}
+  :root #app main .top .top-actions{gap:2px}
+  :root #app main .top .top-actions .btn{min-width:40px;min-height:42px}
+  :root.dock-nav #app .mobile-nav{border-radius:16px;background:var(--surface);box-shadow:0 4px 22px #09132220}
+  :root.dock-nav #app .mobile-nav button{min-height:46px;border-radius:11px}
+  :root #app #contenido .section-kpis .section-kpi{padding:10px;grid-template-columns:1fr auto;align-items:center;gap:4px}
+  :root #app #contenido .section-kpi-label{font-size:12px;gap:6px;line-height:1.25}
+  :root #app #contenido .section-kpis .section-kpi strong{font-size:19px}
+  :root #app #contenido .task-outline-open{min-height:43px}
+  :root #app #contenido .brand-board-head .brand-help{display:none}
+  :root #app #contenido .brand-board-head h2{font-size:21px;font-weight:700}
+  :root #app #contenido .agenda-head select{min-height:44px}
+}
+
+.brand-banner-title [data-action=toggle-brand-summary]{margin-left:auto;width:38px;height:38px}
+.brand-banner-title [aria-expanded=true] .menu-icon{transform:rotate(-90deg)}
+.brand-banner-title [aria-expanded=false] .menu-icon{transform:rotate(90deg)}
+.brand-banner.compact-brand :is(.brand-art,.brand-banner-tools,.brand-summary){display:none}
+.brand-banner.compact-brand .brand-banner-main{grid-template-columns:auto minmax(0,1fr);padding:12px 16px;gap:12px}
+.brand-banner.compact-brand .brand-logo-edit{margin:0}
+.brand-banner.compact-brand .brand-logo{width:54px;height:54px;border-radius:14px;font-size:17px}
+.brand-banner.compact-brand h1{font-size:21px}
+.brand-banner.compact-brand .brand-banner-title p{margin-top:2px}
+:root #app #contenido :is(.timeline-board-stats,.projects-stats)>div{border-radius:13px}
+:root #app #contenido .brand-workspace .brand-views>*{border-radius:10px}
+:root #app #contenido .profile-pro-card .profile-pro-btn{min-height:44px}
+:root #app #contenido .profile-pro-card .profile-pro-name{font-weight:700;letter-spacing:-.025em}
+@media(max-width:700px){
+  .brand-banner.compact-brand .brand-banner-main{padding:9px 10px;gap:8px}
+  .compact-brand .brand-banner-title>div{gap:5px}
+  .compact-brand .brand-banner-title h1{font-size:18px}
+  .compact-brand .brand-banner-title p{font-size:11px}
+  .brand-banner.compact-brand .brand-logo{width:44px;height:44px}
+  :root #app #contenido .brand-month-share{margin-block:4px}
+}
+@media(min-width:1280px) and (max-width:1450px){
+  :root.tabs-nav #app .task-outline-row{
+    grid-template-columns:28px minmax(140px,1.5fr) minmax(124px,1fr) minmax(88px,.7fr) 124px minmax(105px,1fr) minmax(76px,.65fr) auto;
+    column-gap:9px;padding-inline:10px
+  }
+  :root.tabs-nav #app .brand-toolbar .brand-task-search input{width:82px}
+}

@@ -173,3 +173,17 @@
   .cs-detail-grid dl{gap:8px}
   .cs-field{padding:10px}
 }
+
+.client-plan .cs-tools{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:10px;gap:8px}
+.client-plan .cs-tabs{border:0;background:var(--raised)}
+.client-plan .cs-tools select{border-radius:10px;font-size:14px;padding-inline:10px}
+.client-plan .cs-empty button{background:var(--accent);color:var(--on-accent);padding:10px 14px;border:0;border-radius:10px;font-weight:700}
+.client-plan .cs-list{gap:8px}
+.client-plan .cs-item{border-radius:14px}
+.client-plan .cs-item:has(.cs-open[aria-expanded=true]){border-color:var(--accent)}
+.client-plan .cs-open{min-height:42px;border-radius:10px}
+@media(max-width:700px){
+  .client-plan .cs-tools select{flex:1 1 130px;min-width:0;padding-inline:5px}
+  .client-plan .cs-tabs button{min-height:44px}
+  .client-plan .cs-progress{width:100%}
+}

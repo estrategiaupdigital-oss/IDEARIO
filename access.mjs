@@ -365,13 +365,13 @@ export function createAccess(storage,env = process.env,googleFetch = fetch,hooks
         const text = typeof body.text === 'string' ? body.text.trim() : ''
         if (!text || text.length > 1200) return json(res,400,{ error:'Escribe un comentario de hasta 1200 caracteres.' })
         if (comments.length >= 300) return json(res,409,{ error:'Este hilo alcanzó su límite de comentarios.' })
-        const comment = { task:taskId,brand,text,author:user.name,team,at:new Date().toISOString() }
+        const comment = { id:randomBytes(12).toString('base64url'),task:taskId,brand,text,author:user.name,team,at:new Date().toISOString() }
         if (!team && body.kind === 'observation') comment.kind = 'observation'
         commit(draft => draft.comments.push(comment))
         comments.push(comment)
         hooks.onComment?.(task,{ ...comment,email:user.email },current)
       }
-      return json(res,200,{ comments:comments.map(({ text,author,team,kind,at }) => ({ text,author,team,kind,at })) })
+      return json(res,200,{ comments:comments.map(({ id,text,author,team,kind,at }) => ({ id,text,author,team,kind,at })) })
     } catch {
       return json(res,400,{ error:'No se pudo completar la solicitud.' })
     }

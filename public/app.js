@@ -856,7 +856,7 @@ const build = '__IDEARIO_BUILD__'
 let appVersion = /^[a-f0-9]{12}$/.test(build) ? build : ''
 let versionNoticeShown = false
 const versionKey = 'ideario-version'
-const releaseNotes = 'Filtra la agenda por fecha o responsable y cambia el estado desde Inicio.'
+const releaseNotes = 'Nueva navegación, acceso directo a marcas y pendientes, avisos que abren el cambio y filtros para clientes.'
 
 async function applyUpdate() {
   if (saving || hasInlineDraft() || outlineBusy() || modal.open) {
@@ -1188,9 +1188,10 @@ function go(next, { showSidebar = false, month, person = '', source } = {}) {
 }
 window.addEventListener('hashchange', () => {
   if (!state || workspaceSession.role !== 'team') return
+  const target = hashFocus()
+  if (target) return openHashFocus(target)
   const { next,month } = workspaceLocation()
   if (next !== route || (month && brandMonth() !== month)) go(next,{ month })
-  openHashFocus()
 })
 const findPage = (data = state) => nameBy(data.pages, route.startsWith('page/') ? route.slice(5) : '')
 const initials = name => name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()
@@ -1926,13 +1927,20 @@ function startLiveSync() {
 
 function topTabs() {
   const active = route.startsWith('brands/') ? 'brands' : route.startsWith('page/') ? 'more' : route.split('/')[0]
-  const items = [['home','Resumen','house'],['brands','Marcas','brands'],['calendar','Calendario','calendar'],['timeline','Cronograma','clock'],['projects','Proyectos','projects'],['people','Equipo','people']]
+  const items = [['home','Inicio','house'],['brands','Marcas','brands'],['calendar','Calendario','calendar'],['timeline','Cronograma','clock'],['projects','Proyectos','projects'],['people','Equipo','people']]
   const tab = ([key,label,icon]) => key === 'brands'
     ? `<button type="button" class="top-tab top-tab-drop" popovertarget="tab-menu-brands" aria-haspopup="dialog" data-dock="brands" ${active === key ? 'aria-current="page"' : ''} title="${label}">${menuIcon(icon)}<span class="top-tab-label">${label}</span><span class="top-tab-caret" aria-hidden="true">▾</span></button>`
     : `<button type="button" class="top-tab" data-action="nav" data-id="${key}" data-dock="${key === 'people' || key === 'projects' ? 'more' : key}" ${active === key ? 'aria-current="page"' : ''} title="${label}">${menuIcon(icon)}<span class="top-tab-label">${label}</span></button>`
   return `<nav class="top-tabs" aria-label="Secciones">
     ${items.map(tab).join('')}
+    ${myPerson() ? `<button type="button" class="rail-only top-tab" data-action="all-pending">${menuIcon('check')}Mis pendientes</button>` : ''}
     <button type="button" class="top-tab top-tab-drop" popovertarget="tab-menu-more" aria-haspopup="menu" ${active === 'more' ? 'aria-current="page"' : ''} title="Más">${menuIcon('page')}<span class="top-tab-label">Más</span><span class="top-tab-caret" aria-hidden="true">▾</span></button>
+    <div class="rail-only rail-brands">
+      <button type="button" class="rail-heading" data-action="nav" data-id="brands">Todas las marcas ${menuIcon('chevron')}</button>
+      ${listedBrands().map(([key,name]) => `<button type="button" data-action="open-brand" data-id="${esc(brandRoute(key))}" title="${esc(name)}" style="${brandTone(key)}" ${route === brandRoute(key) ? 'aria-current="page"' : ''}>
+        ${brandLogo(name,workspaceImage(state.brandProfiles?.find(entry => entry.key === key)?.photo))}<span>${esc(name)}</span></button>`).join('')}
+      <button type="button" data-action="new-sidebar-brand">${menuIcon('plus')}Nueva marca</button>
+    </div>
   </nav>
   ${topBrandsMenu()}
   ${topMoreMenu()}`
@@ -2120,7 +2128,7 @@ function renderWorkspace() {
   const page = findPage()
   const brand = currentBrand()
   const sidebarScroll = app.querySelector('.sidebar-body')?.scrollTop
-  const title = brand?.name || page?.title || ({ home: 'Resumen', brands: 'Marcas', calendar: 'Calendario', timeline: 'Cronograma', projects: 'Proyectos', people: 'Equipo' })[route] || 'Página'
+  const title = brand?.name || page?.title || ({ home: 'Inicio', brands: 'Marcas', calendar: 'Calendario', timeline: 'Cronograma', projects: 'Proyectos', people: 'Equipo' })[route] || 'Página'
   const oldTimelineBoard = app.querySelector('.timeline-board-scroll')
   const openBrands = new Set([...app.querySelectorAll('.brand-week[open]')].map(el => el.dataset.brandKey))
   app.innerHTML = `
@@ -3650,6 +3658,8 @@ async function removeBrandCover() {
 }
 
 let brandLayout = (() => { try { return localStorage.getItem('nexo-brand-layout') === 'table' ? 'table' : 'list' } catch { return 'list' } })()
+let compactBrand = mobileLayout.matches
+try { compactBrand = (localStorage.getItem('ideario-compact-brand') ?? String(compactBrand)) === 'true' } catch {}
 let brandSearch = ''
 let brandStatusFilter = ''
 let brandSort = 'original'
@@ -4250,7 +4260,7 @@ function renderBrandTasks(brand) {
   const { stats } = brandSummary(monthlyTasks,localDay())
   const coverMonth = monthPattern.test(month) ? monthLabel(month).replace(/^./,c => c.toUpperCase()) : month === 'undated' ? 'Sin mes' : 'Todos los meses'
   return `<section class="brand-board">
-    <div class="brand-cover brand-banner" style="${brandTone(brand.key)}">
+    <div class="brand-cover brand-banner${compactBrand ? ' compact-brand' : ''}" style="${brandTone(brand.key)}">
       ${brandArtwork(cover,profile?.coverFrame)}
       <div class="brand-banner-tools">
         <button type="button" data-action="nav" data-id="brands" aria-label="Volver a Marcas">${menuIcon('chevron')}Marcas</button>
@@ -4268,7 +4278,9 @@ function renderBrandTasks(brand) {
         </button>
         <input type="file" accept="image/*" id="brandPhoto" hidden>
         <div class="brand-banner-title">
-          <div><h1>${esc(brand.name)}</h1><button type="button" data-action="rename-brand" aria-label="Cambiar nombre de la marca" title="Cambiar nombre de la marca">${menuIcon('edit')}</button></div>
+          <div><h1>${esc(brand.name)}</h1><button type="button" data-action="rename-brand" aria-label="Cambiar nombre de la marca" title="Cambiar nombre de la marca">${menuIcon('edit')}</button>
+            <button type="button" data-action="toggle-brand-summary" aria-label="Portada y resumen de marca" title="Portada y resumen de marca" aria-expanded="${!compactBrand}">${menuIcon('chevron')}</button>
+          </div>
           <p>${projects.length} ${projects.length === 1 ? 'proyecto' : 'proyectos'} <span>${menuIcon('calendar')}${esc(coverMonth)}</span></p>
         </div>
         ${stats}
@@ -6241,6 +6253,11 @@ const actions = {
       : '.sidebar-brand-month[aria-current="page"]'
     app.querySelector(focus)?.focus({ preventScroll:true })
   },
+  'toggle-brand-summary': (_,button) => {
+    compactBrand = button.closest('.brand-banner').classList.toggle('compact-brand')
+    button.setAttribute('aria-expanded',String(!compactBrand))
+    try { localStorage.setItem('ideario-compact-brand',String(compactBrand)) } catch {}
+  },
   'open-brand': (key,button) => {
     const source = reducedMotion.matches ? null : button?.closest('.brand-overview-card')?.getBoundingClientRect()
     go(key,{ person:personFilter,source })
@@ -6310,7 +6327,13 @@ const actions = {
   'go-task': key => {
     const task = nameBy(state.tasks,key)
     if (!task) return
-    if (!brandKey(nameBy(state.projects,task.project)?.brand) || !openTaskFocus(task)) editTask(task)
+    if (outlineBusy() || saving || hasInlineDraft()) return notify('Guarda tus cambios antes de abrir otra tarea.','warning')
+    if (!brandKey(nameBy(state.projects,task.project)?.brand) && isActiveTask(task)) {
+      assistantPanel.hidden = true
+      renderAssistantShell()
+      return editTask(task)
+    }
+    if (!openTaskFocus(task)) notify('Esta tarea ya no está disponible.','warning')
   },
   'new-project': () => editEntity('projects'),
   'edit-project': key => editEntity('projects',nameBy(state.projects,key)),
@@ -6513,7 +6536,8 @@ document.addEventListener('toggle', event => {
   const tab = app.querySelector(`[popovertarget="${menu.id}"]`)
   if (!tab) return
   const box = tab.getBoundingClientRect()
-  const top = Math.round(box.bottom + 10)
+  const rail = tab.closest('.top-tabs') && getComputedStyle(tab.parentElement).position === 'fixed'
+  const top = rail ? Math.max(12,Math.min(box.top,innerHeight - 440)) : Math.round(box.bottom + 10)
   if (menu.id === 'tab-menu-brands') {
     const search = menu.querySelector('[data-find-brand]')
     search.value = ''
@@ -6528,7 +6552,7 @@ document.addEventListener('toggle', event => {
     return
   }
   menu.style.top = top + 'px'
-  menu.style.left = Math.round(Math.max(12,Math.min(box.left,innerWidth - menu.offsetWidth - 12))) + 'px'
+  menu.style.left = Math.round(Math.max(12,Math.min(rail ? box.right + 18 : box.left,innerWidth - menu.offsetWidth - 12))) + 'px'
 },true)
 
 document.addEventListener('click', event => {
@@ -6600,6 +6624,10 @@ document.addEventListener('click', event => {
   }
   if (inlineEdit?.form.hasAttribute('popover') && !inlineEdit.form.contains(event.target) && !hasInlineDraft()) closeInlineEdit(false)
   const button = event.target.closest('[data-action]')
+  if (button?.closest('.rail-brands') && (saving || outlineBusy())) {
+    notify('Guarda la tarea antes de cambiar de marca.','warning')
+    return
+  }
   if (button?.closest('.brand-shortcuts') && outlineBusy()) {
     notify('Guarda o cancela la tarea abierta antes de cambiar los filtros.','warning')
     return
@@ -7158,7 +7186,7 @@ function assistantSnapshot(person = assistantPerson ?? personalAlertsId()) {
   const reminders = (state.reminders ?? []).filter(reminder => !reminder.done &&
     (person === '' || !reminder.person || reminder.person === person)).sort((a,b) => a.at.localeCompare(b.at))
   return {
-    person,
+    person,pending:tasks,
     today:tasks.filter(task => task.due === today),
     tomorrow:tasks.filter(task => task.due === tomorrow),
     overdue:tasks.filter(task => isOverdue(task,today)).sort((a,b) => a.due.localeCompare(b.due)),
@@ -7241,7 +7269,7 @@ function tasksNamedIn(text) {
     .sort((a,b) => b.title.length - a.title.length)
   for (const task of candidates) {
     const title = plainText(task.title)
-    if (plain.includes(title) && !found.some(other => plainText(other.title).includes(title))) found.push(task)
+    if (plain.includes(title) && !found.some(other => other.title.length > task.title.length && plainText(other.title).includes(title))) found.push(task)
     if (found.length >= 5) break
   }
   return found.map(task => task.id)
@@ -7250,7 +7278,7 @@ function assistantTaskRows(tasks, empty) {
   return tasks.length ? `<ul class="assistant-list">${tasks.map(task => `<li>
     <button type="button" class="assistant-task" data-action="go-task" data-id="${esc(task.id)}">
       ${noticeAvatar(null,'calendar')}
-      <span class="notice-copy"><strong>${esc(task.title)}</strong><span>${dateLabel(task.due)} · ${esc(assigneeNames(task))}</span></span>
+      <span class="notice-copy"><strong>${esc(task.title)}</strong><span>${esc(nameBy(state.projects,task.project)?.brand || 'Sin marca')} · ${dateLabel(task.due)} · ${esc(assigneeNames(task))}</span></span>
       ${menuIcon('chevron')}
     </button></li>`).join('')}</ul>` : `<p class="assistant-empty">${empty}</p>`
 }
@@ -7406,11 +7434,11 @@ function syncComposer() {
 
 function assistantLocalReply(kind) {
   const tasks = assistantSnapshot()[kind]
-  const label = { today:'Entregas de hoy', tomorrow:'Entregas de mañana', overdue:'Tareas vencidas' }[kind]
+  const label = { today:'Entregas de hoy', tomorrow:'Entregas de mañana', overdue:'Tareas vencidas',pending:'Mis pendientes' }[kind]
   return {
     content:tasks.length ? `${label} (${tasks.length})` : `${label}: ninguna.`,
-    tasks:tasks.slice(0,5).map(task => task.id),
-    more:tasks.length > 5
+    tasks:(kind === 'pending' ? tasks : tasks.slice(0,5)).map(task => task.id),
+    more:kind !== 'pending' && tasks.length > 5
   }
 }
 
@@ -7450,9 +7478,10 @@ async function sendAssistantMessage(content, shortcut) {
     reactAssistant(motion)
     return
   }
-  const kind = shortcut || (/vencid|atrasad/.test(normalized) ? 'overdue' : /\bhoy\b/.test(normalized) ? 'today' : /manana/.test(normalized) ? 'tomorrow' : '')
+  const pending = /^(?:que tengo pendiente|(?:muestra(?:me)? |ver |cuales son )?(?:mis )?(?:tareas(?: pendientes)?|pendientes))$/.test(phrase)
+  const kind = shortcut || (pending ? 'pending' : /vencid|atrasad/.test(normalized) ? 'overdue' : /\bhoy\b/.test(normalized) ? 'today' : /manana/.test(normalized) ? 'tomorrow' : '')
   const agenda = kind && /tareas?|entregas?|pendientes?|vencid|atrasad|que (?:tengo|tenemos|toca) (?:para )?(?:hoy|manana)/.test(normalized)
-  const local = !assistantAvailable || Boolean(shortcut) || (assistantProvider === 'gemini' && Boolean(agenda))
+  const local = !assistantAvailable || pending || Boolean(shortcut) || (assistantProvider === 'gemini' && Boolean(agenda))
   const question = { role:'user',content,local }
   assistantHistory.push(question)
   let reply
@@ -7778,7 +7807,7 @@ async function editBrandAccess() {
   catch(error) { message.textContent = error.message }
 }
 
-async function showTaskComments(task) {
+async function showTaskComments(task,commentId) {
   if (!task) return
   openDialog('Comentarios',`<div class="task-comments">
     <h3>${esc(task.title)}</h3>
@@ -7795,12 +7824,17 @@ async function showTaskComments(task) {
   const message = root.querySelector('.access-message')
   const dateTime = new Intl.DateTimeFormat('es',{ dateStyle:'medium',timeStyle:'short',timeZone:'America/Bogota' })
   function showComments(comments) {
-    list.innerHTML = comments.length ? comments.map(comment => `<li>
+    list.innerHTML = comments.length ? comments.map(comment => `<li data-comment-id="${esc(comment.id || '')}">
       <div><strong>${esc(comment.author)}</strong> · ${comment.team ? 'Equipo de diseño' : 'Cliente'}${!comment.team && commentKinds[comment.kind] ? ` · <span class="comment-kind">${commentKinds[comment.kind]}</span>` : ''}</div>
       <small><time datetime="${esc(comment.at)}">${esc(dateTime.format(new Date(comment.at)))}</time></small>
       <p>${esc(comment.text)}</p>
     </li>`).join('') : '<li>Aún no hay comentarios.</li>'
-    if (list.lastElementChild) list.scrollTop = list.scrollHeight
+    const target = commentId && list.querySelector(`[data-comment-id="${CSS.escape(commentId)}"]`)
+    if (target) {
+      target.scrollIntoView({ block:'center' })
+      target.classList.add('focus-flash')
+    } else if (list.lastElementChild) list.scrollTop = list.scrollHeight
+    commentId = ''
   }
   submit.disabled = true
   form.onsubmit = async event => {
@@ -7935,8 +7969,17 @@ function openTaskFocus(task,focus = {}) {
   const comments = focus.ver === 'comentarios'
   // En la vista Lista la tarea se abre en su fila, con sus observaciones; en Tabla, en su ventana.
   const inRow = brandLayout === 'list'
+  if (comments) {
+    const key = brandKey(nameBy(state.projects,task.project)?.brand)
+    go(brandRoute(key),{ month:monthOf(task) || 'undated' })
+    showTaskComments(task,focus.comentario)
+    return true
+  }
   openBrandTask(task,!inRow && Boolean(focus.nota))
-  if (comments) return showTaskComments(task),true
+  if (focus.campo === 'project' && inRow) editTask(task)
+  if (modal.open && modal.querySelector('#task-resources')?.querySelector(`[name="${CSS.escape(focus.campo || '')}"]`)) {
+    modal.querySelector('#task-resources-tab').click()
+  }
   const scope = () => modal.open ? modal : app.querySelector(`[data-outline="${CSS.escape(task.id)}"]`)
   const flash = element => {
     if (!element) return
@@ -7963,11 +8006,8 @@ function openTaskFocus(task,focus = {}) {
     if (!inRow && !modal.open) editTask(task)
     const find = () => {
       const where = scope()
-      const field = focus.campo === 'status' ? where?.querySelector('.task-outline-status, [name=status]')
-        : focus.campo === 'people' ? where?.querySelector('.task-outline-people-pick, [name=people]')
-        : where?.querySelector(`[name="${CSS.escape(focus.campo)}"]`)
-      const visible = field && field.getClientRects().length ? field : field?.closest('label, .task-copy-field, fieldset, .field-stack')
-      return visible?.closest('.task-copy-field, label, fieldset') || visible || where
+      const field = where?.querySelector(`[name="${CSS.escape(focus.campo)}"]`)
+      return field?.closest('.task-choices,.date-field,.task-assignees,.task-copy-field,label,.field-stack') || field || where
     }
     // La tarea puede volver a dibujarse al terminar de cargar: se marca de nuevo si eso ocurre.
     let marked = find()
@@ -7990,22 +8030,27 @@ function hashFocus() {
   const params = new URLSearchParams(query)
   const id = params.get('tarea')
   if (!id) return null
-  const focus = { nota:params.get('nota') || '',campo:params.get('campo') || '',ver:params.get('ver') || '' }
-  for (const key of ['tarea','nota','campo','ver']) params.delete(key)
+  const focus = urlFocus(location.hash)
+  for (const key of ['tarea','nota','campo','ver','comentario']) params.delete(key)
   history.replaceState(history.state,'','#' + path + (params.size ? '?' + params : ''))
   return { id,focus }
 }
 // Al tocar un aviso del celular o del navegador, el enlace trae la tarea y el apartado.
-async function openHashFocus() {
-  const target = hashFocus()
+async function openHashFocus(target = hashFocus()) {
   if (!target || !state) return
+  if (saving || hasInlineDraft() || outlineBusy() || (modal.open && !modal.querySelector('.inbox,.client-activity'))) {
+    const brand = currentBrand()
+    history.replaceState(history.state,'','#' + (brand ? brandAddress(brand.key,brandMonth()) : route))
+    notify('Guarda la edición y vuelve a abrir el aviso.','warning')
+    return
+  }
   if (!nameBy(state.tasks,target.id)) await refresh().catch(() => {})
   const task = nameBy(state.tasks,target.id)
-  if (task) openTaskFocus(task,target.focus)
+  if (!openTaskFocus(task,target.focus)) notify('Esta tarea ya no está disponible.','warning')
 }
 const urlFocus = url => {
   const params = new URLSearchParams(String(url || '').split('#')[1]?.split('?')[1] || '')
-  return { nota:params.get('nota') || '',campo:params.get('campo') || '',ver:params.get('ver') || '' }
+  return { comentario:params.get('comentario'),nota:params.get('nota') || '',campo:params.get('campo') || '',ver:params.get('ver') || '' }
 }
 
 async function viewInboxBrand(item) {
@@ -8184,7 +8229,7 @@ function showInbox() {
     if (!open && !read && !view) return
     const item = inbox.items.find(entry => entry.id === (open?.dataset.inboxOpen ?? read?.dataset.inboxRead ?? view.dataset.inboxBrand))
     if (!item) return
-    if (view || (open && item.tag?.startsWith('note-'))) return viewInboxBrand(item)
+    if (view || (open && hasBrandTarget(item))) return viewInboxBrand(item)
     if (!item.read) markInboxRead(item)
     if (!open) return
     const match = /^(task|comment)-(.+)$/.exec(item.tag || '')
@@ -8192,7 +8237,6 @@ function showInbox() {
     const task = taskId && nameBy(state.tasks,taskId)
     if (task) return match?.[1] === 'comment' ? showTaskComments(task) : editTask(task)
     if (item.tag?.startsWith('client-') && clientActivity.enabled) return showClientActivity()
-    if (hasBrandTarget(item)) return viewInboxBrand({ ...item,read:true })
     modal.close()
     const hash = new URL(item.url || '/',location.origin).hash.slice(1)
     if (hash && hash !== route) go(hash)
@@ -8276,7 +8320,8 @@ function renderClientActivityList() {
       category:entry.brandName + (monthPattern.test(entry.month) ? ' · ' + monthLabel(entry.month) : ''),
       time:noticeTime(entry.at),title:activitySummary(entry),body:entry.value.slice(0,400),
       status:entry.reviewed ? 'Revisado' : 'Por revisar',tone:entry.reviewed ? 'read' : 'info',
-      actions:`<button type="button" data-activity-open="${esc(entry.task)}">${menuIcon('chat')}Responder</button>
+      actions:`<button type="button" data-activity-task="${esc(entry.id)}">${menuIcon('page')}Ver tarea</button>
+        <button type="button" data-activity-open="${esc(entry.task)}">${menuIcon('chat')}Responder</button>
         <button type="button" data-activity-go="${esc(JSON.stringify([entry.brand,entry.month]))}">${menuIcon('calendar')}Ver cronograma</button>
         ${entry.reviewed ? '' : `<button type="button" data-activity-review="${esc(entry.id)}">${menuIcon('check')}Revisado</button>`}`
     })}</li>`).join('') : '<li class="client-activity-empty">Cuando un cliente comente o edite su cronograma compartido, lo verás aquí.</li>'}</ol>`
@@ -8322,6 +8367,15 @@ function showClientActivity() {
     if (clear) return clearClientActivity(clear)
     const review = event.target.closest('[data-activity-review]')
     const all = event.target.closest('[data-review-all]')
+    const jump = event.target.closest('[data-activity-task]')
+    if (jump) {
+      const entry = clientActivity.activity.find(item => item.id === jump.dataset.activityTask)
+      if (entry) {
+        const focus = entry.type === 'comment' ? { ver:'comentarios',comentario:entry.commentId } : { campo:entry.field }
+        if (!openTaskFocus(nameBy(state.tasks,entry.task),focus)) notify('Esta tarea ya no está disponible.','warning')
+      }
+      return
+    }
     const open = event.target.closest('[data-activity-open]')
     const goTo = event.target.closest('[data-activity-go]')
     if (review || all) {
