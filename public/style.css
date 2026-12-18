@@ -5978,3 +5978,42 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   #modal .inbox-ctas{margin:0 10px 10px 51px}
   #modal .inbox-cta{min-height:42px}
 }
+
+/* ===== Legibilidad en fondo neón: lo que va directo sobre el verde lleva letra oscura;
+   lo que va dentro de una tarjeta conserva la letra del tema ===== */
+:root.bg-neon:not(#a):not(#b):not(#c) #app .top :is(.top-tabs,.top-section,.top-actions>.btn:is(.inbox-button,.client-activity-button)){
+  --theme-ink:#0c0c0d;--theme-muted:color-mix(in srgb,#0c0c0d 78%,var(--accent));
+  --ink:var(--theme-ink);--muted:var(--theme-muted);color:var(--ink)
+}
+:root.bg-neon:not(#a):not(#b):not(#c) #app .top .top-tabs :is(.top-tab,.rail-brands button){color:var(--muted)}
+:root.bg-neon:not(#a):not(#b):not(#c) #app .top .top-tabs :is(.top-tab,.rail-brands button):hover{background:color-mix(in srgb,#0c0c0d 9%,transparent);color:var(--ink)}
+:root.bg-neon:not(#a):not(#b):not(#c) #app .top .top-tabs :is(.top-tab,.rail-brands button)[aria-current]{background:#0c0c0d;color:var(--accent)}
+:root.bg-neon:not(#a):not(#b):not(#c) #app .top .top-tabs .rail-heading{color:var(--ink)}
+:root.bg-neon:not(#a):not(#b):not(#c) #app .top .rail-brands{border-color:color-mix(in srgb,#0c0c0d 16%,transparent)}
+:root.bg-neon:not(#a):not(#b):not(#c) #app .top .top-actions>.btn:is(.inbox-button,.client-activity-button){color:var(--ink);background:transparent}
+:root.bg-neon:not(#a):not(#b):not(#c) #app #contenido :is(.fx-robot,.day-ario,.home-tools [data-action=all-pending],.brand-shortcuts button){
+  --ink:var(--theme-ink);--muted:var(--theme-muted);color:var(--ink)
+}
+:root.bg-neon:not(#a):not(#b):not(#c) #app #contenido .day-ario-tools button:not(.talk-ario,.primary){color:var(--ink)}
+:root.bg-neon:not(#a):not(#b):not(#c) #app #contenido :is(.home-tools [data-action=all-pending],.brand-shortcuts button) :is(strong,b,span){color:inherit}
+:root.bg-neon:not(#a):not(#b):not(#c) #app #contenido .brand-board-head{
+  --ink:#0c0c0d;--muted:color-mix(in srgb,#0c0c0d 78%,var(--accent));color:var(--ink)
+}
+:root.bg-neon:not(#a):not(#b):not(#c) #app #contenido .brand-board-head :is(h2,h3,p,span,small){color:inherit}
+:root.bg-neon:not(#a):not(#b):not(#c) #app #contenido .brand-board-head :is(p,small,.brand-help,.brand-board-count){color:var(--muted)}
+:root:not(#a):not(#b):not(#c) #app #contenido .cal-day:is(.cal-current,[data-cal-tone]) .cal-day-head small{color:inherit}
+:root:not(#a):not(#b):not(#c) #app #contenido .task-copy-field [data-copy-field]:not(:disabled){color:var(--theme-ink)}
+:root:not(#a):not(#b):not(#c) #app #contenido .task-copy-field [data-copy-field]:not(:disabled) *{color:inherit}
+:root:not([data-theme=dark]):not(#a):not(#b){--theme-muted:color-mix(in srgb,var(--theme-tint) 10%,#3d424d)}
+:root:not([data-theme=dark]):not(#a):not(#b) .task-outline-date.is-late{color:#b91c1c}
+.timeline-mini-grid>button.outside-month{opacity:.9}
+:root:not(#a):not(#b):not(#c) #app #contenido .task-copy-field [data-copy-field]:disabled{color:var(--theme-muted);background:transparent;opacity:.8}
+:root:not(#a):not(#b):not(#c) #app #contenido .task-copy-field [data-copy-field]:disabled *{color:inherit}
+:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-none{color:color-mix(in srgb,var(--ink) 55%,var(--muted))}
+
+/* ===== Sin rayitas de color a un lado: borde completo suave o fondo con tinte ===== */
+:root:not(#a):not(#b):not(#c) .cal-day-events .cal-event{border:1px solid color-mix(in srgb,var(--event-ink) 34%,var(--line));border-inline-start-width:1px}
+:root:not(#a):not(#b):not(#c) .person-settings .profile-message:not(:empty){border:0;border-radius:8px;background:var(--inset)}
+:root:not(#a):not(#b):not(#c) .content .document .block:has(h2),
+:root.unified:not(#a):not(#b):not(#c) #app #contenido .document .block:has(h2){border:1px solid var(--accent-line);border-left-width:1px}
+:root:not(#a):not(#b):not(#c) :is(.notes-thread blockquote,.notes-reply){border:1px solid var(--line);border-radius:8px}
