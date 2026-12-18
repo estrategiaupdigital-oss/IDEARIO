@@ -856,7 +856,7 @@ const build = '__IDEARIO_BUILD__'
 let appVersion = /^[a-f0-9]{12}$/.test(build) ? build : ''
 let versionNoticeShown = false
 const versionKey = 'ideario-version'
-const releaseNotes = 'Busca marcas y tareas o abre tus pendientes desde Inicio.'
+const releaseNotes = 'Filtra la agenda por fecha o responsable y cambia el estado desde Inicio.'
 
 async function applyUpdate() {
   if (saving || hasInlineDraft() || outlineBusy() || modal.open) {
@@ -2613,7 +2613,7 @@ function homeBrandGroups() {
     if (!groups.has(key)) groups.set(key,{ key,name:project.brand.trim(),tasks:[] })
     byProject.set(project.id,key)
   }
-  for (const task of state.tasks) groups.get(byProject.get(task.project))?.tasks.push(task)
+  for (const task of state.tasks) if (isActiveTask(task)) groups.get(byProject.get(task.project))?.tasks.push(task)
   return [...groups.values()].sort((a,b) => b.tasks.length - a.tasks.length || a.name.localeCompare(b.name,'es'))
 }
 
@@ -2697,6 +2697,90 @@ function renderHomeBrands(today) {
   }).join('')}</section>`
 }
 
+const agenda = { filter:'all',person:'',page:0 }
+const agendaLabels = { all:'Todas',today:'Hoy',late:'Vencidas',next:'Próximas',undated:'Sin fecha' }
+
+function renderAgenda(tasks,today) {
+  const perPage = mobileLayout.matches ? 3 : 5
+  if (agenda.person && agenda.person !== 'unassigned' && !nameBy(state.people,agenda.person)) agenda.person = ''
+  const groups = { today:[],late:[],next:[],undated:[] }
+  for (const task of tasks) {
+    if (task.status === 'done') continue
+    const people = assigneeIds(task)
+    if (agenda.person === 'unassigned' ? people.length : agenda.person && !people.includes(agenda.person)) continue
+    const group = !task.due ? 'undated' : task.due === today ? 'today' : task.due < today ? 'late' : 'next'
+    groups[group].push(task)
+  }
+  groups.late.sort((a,b) => a.due.localeCompare(b.due))
+  groups.next.sort((a,b) => a.due.localeCompare(b.due))
+  groups.all = [...groups.today,...groups.late,...groups.next,...groups.undated]
+  const items = groups[agenda.filter]
+  const last = Math.max(0,Math.ceil(items.length / perPage)-1)
+  agenda.page = Math.max(0,Math.min(agenda.page,last))
+  const start = agenda.page * perPage
+  const visible = items.slice(start,start + perPage)
+  const me = myPerson()
+  const people = [['','Todo el equipo'],...(me ? [[me.id,'Mis tareas']] : []),
+    ...state.people.filter(person => person !== me).map(person => [person.id,person.name]),['unassigned','Sin asignar']]
+  const status = quickStatusRenderer()
+  const tomorrow = calendarShift(today,1)
+  return `<div class="agenda-head">
+    <div><h2 id="agenda-title">Agenda</h2><small>Desde esta semana</small></div>
+    <label>${menuIcon('people')}<select aria-label="Filtrar tareas por responsable" data-agenda-person>${options(people,agenda.person)}</select></label>
+  </div>
+  <div class="agenda-filters" role="group" aria-label="Filtrar por fecha de entrega">
+    ${Object.entries(agendaLabels).map(([key,label]) => `<button type="button" data-agenda-filter="${key}" aria-pressed="${key === agenda.filter}">${label}<strong>${groups[key].length}</strong></button>`).join('')}
+  </div>
+  <div class="agenda-list">
+    ${visible.map(task => {
+      const project = nameBy(state.projects,task.project)
+      const late = isOverdue(task,today)
+      const day = task.due === today ? 'Hoy' : task.due === tomorrow ? 'Mañana' : dateLabel(task.due)
+      const brand = project?.brand || project?.name || 'Sin marca'
+      const label = [brand,assigneeNames(task)].join(' · ')
+      return `<div class="agenda-row">
+        <button type="button" data-action="find-task" data-id="${esc(task.id)}" title="Abrir tarea en ${esc(brand)}">
+          <span class="agenda-title"><strong>${esc(task.title || 'Sin nombre')}</strong>
+          <small title="${esc(label)}">${esc(label)}</small></span>
+          <span class="agenda-due${late ? ' late' : task.due === today ? ' today' : ''}">${menuIcon(late ? 'alert' : 'calendar')}<span class="sr-only">${late ? 'Vencida' : 'Entrega'}</span>${esc(day)}</span>
+          ${menuIcon('chevron')}
+        </button>
+        ${status(task)}
+      </div>`
+    }).join('') || `<div class="agenda-empty">${menuIcon('check')}<strong>${agenda.filter === 'today' ? 'No hay entregas pendientes hoy.' : agenda.filter === 'late' ? 'No hay tareas vencidas.' : 'No hay tareas con estos filtros.'}</strong>
+      ${agenda.filter !== 'all' || agenda.person ? '<button type="button" class="btn" data-agenda-reset>Ver todas las tareas abiertas</button>' : '<button type="button" class="btn" data-action="new-task">Crear una tarea</button>'}</div>`}
+  </div>
+  <footer>
+    <button type="button" data-action="nav" data-id="calendar">${menuIcon('calendar')}Calendario</button>
+    <span role="status">${items.length ? `${start+1}–${start+visible.length} de ${items.length}` : '0 tareas'}</span>
+    ${last ? `<button type="button" aria-label="Tareas anteriores" data-agenda-page="-1" ${!start ? 'disabled' : ''}>${menuIcon('chevron')}</button>
+      <button type="button" aria-label="Tareas siguientes" data-agenda-page="1" ${agenda.page === last ? 'disabled' : ''}>${menuIcon('chevron')}</button>` : ''}
+  </footer>`
+}
+
+function updateAgenda(control) {
+  const panel = control.closest('.agenda')
+  const { agendaFilter,agendaPage } = control.dataset
+  if (agendaFilter) agenda.filter = agendaFilter
+  if (control.hasAttribute('data-agenda-person')) agenda.person = control.value
+  if (control.hasAttribute('data-agenda-reset')) Object.assign(agenda,{ filter:'all',person:'' })
+  agenda.page = agendaPage ? agenda.page + Number(agendaPage) : 0
+  const today = localDay()
+  panel.innerHTML = renderAgenda(homeTasks(today),today)
+  const selector = agendaPage ? `[data-agenda-page="${agendaPage}"]:enabled` :
+    agendaFilter ? `[data-agenda-filter="${agendaFilter}"]` : '[data-agenda-person]'
+  const focus = panel.querySelector(selector) || panel.querySelector('[data-agenda-page]:enabled')
+  focus?.focus({ preventScroll:true })
+  animateEntrance(panel.querySelector('.agenda-list'),{ y:4,opacity:.75,duration:160 })
+}
+app.addEventListener('click',event => {
+  const button = event.target.closest('[data-agenda-filter],[data-agenda-page],[data-agenda-reset]')
+  if (button) updateAgenda(button)
+})
+app.addEventListener('change',event => {
+  if (event.target.matches('[data-agenda-person]')) updateAgenda(event.target)
+})
+
 function renderSummary(openBrands) {
   const now = new Date()
   const today = localDay(now)
@@ -2707,32 +2791,37 @@ function renderSummary(openBrands) {
   ]))
   const total = tasks.length
   const percent = total ? Math.round(matching.done.length / total * 100) : 0
-  const dates = tasks.filter(task => task.status !== 'done' && task.due)
-    .sort((a,b) => a.due.localeCompare(b.due)).slice(0,7)
   const nextPublication = tasks.filter(task => task.publishOn && task.publishOn >= today)
     .sort((a,b) => a.publishOn.localeCompare(b.publishOn))[0]
   const openTasks = tasks.filter(task => task.status !== 'done')
   const unassigned = openTasks.filter(task => !assigneeIds(task).length).length
   const undated = openTasks.filter(task => !task.due).length
-  const filtered = matching[summaryFilter] ?? tasks
+  const filtered = summaryFilter === 'open' ? openTasks : matching[summaryFilter] ?? tasks
   const date = new Intl.DateTimeFormat('es', { dateStyle: 'full' }).format(now)
 
-  const next = dates.find(task => task.due >= today) || dates[0]
+  const next = openTasks.filter(task => task.due >= today).sort((a,b) => a.due.localeCompare(b.due))[0]
   const daysLeft = next ? Math.round((Date.parse(next.due + 'T12:00:00') - Date.parse(today + 'T12:00:00')) / 864e5) : null
   const first = (myProfile().name || '').split(' ')[0]
   const me = myPerson()
   const pending = me ? state.tasks.filter(task => isActiveTask(task) && pendingForPerson(task,me.id)).length : 0
   return `<div class="overview home-v3">
     <div class="home-start">
-      <h1 class="home-welcome">Hola de nuevo${first ? ` <span>${esc(first)}</span>` : ''}</h1>
+      <div class="home-greeting"><h1 class="home-welcome">Hola${first ? `, ${esc(first)}` : ''}</h1>
+        <time datetime="${today}">${esc(date)}</time></div>
       <div class="home-tools">
         <button type="button" data-action="search">${menuIcon('search')}Buscar<kbd>${/Mac/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd></button>
         ${me ? `<button type="button" data-action="all-pending">${menuIcon('check')}Mis pendientes <strong>${pending}</strong></button>` : ''}
+        <button type="button" data-action="new-task">${menuIcon('plus')}Nueva tarea</button>
       </div>
     </div>
+    <div class="home-day">
+      <section class="agenda fx-card" aria-labelledby="agenda-title">${renderAgenda(tasks,today)}</section>
+      ${renderAssistantHome({ date,today,total,percent })}
+    </div>
+    <h2 class="home-section-title">Resumen del equipo</h2>
     <div class="home-fx">
       <section class="fx-card fx-open">
-        <div class="fx-head"><h2>Tareas abiertas</h2><button class="fx-go" type="button" data-action="summary-filter" data-id="all" aria-label="Ver todas las tareas" title="Ver todas las tareas">${menuIcon('chevron')}</button></div>
+        <div class="fx-head"><h2>Tareas abiertas</h2><button class="fx-go" type="button" data-action="summary-filter" data-id="open" aria-label="Ver tareas abiertas" title="Ver tareas abiertas">${menuIcon('chevron')}</button></div>
         <strong class="fx-big">${openTasks.length}<small> de ${total}</small></strong>
         <p class="fx-sub"><span>${matching.late.length} ${matching.late.length === 1 ? 'vencida' : 'vencidas'}</span> <span>${unassigned} sin responsable</span></p>
         <p class="fx-scope">Desde esta semana</p>
@@ -2741,30 +2830,13 @@ function renderSummary(openBrands) {
         <div class="fx-next-main">
           <h2>Próxima entrega</h2>
           ${next ? `<strong class="fx-big">${next.due.slice(8,10)}<small> ${esc(new Intl.DateTimeFormat('es',{ month:'short' }).format(new Date(next.due + 'T12:00:00')).replace('.',''))}</small></strong>
-          <button class="fx-next-task" type="button" data-action="edit-task" data-id="${esc(next.id)}">${esc(next.title)}</button>` : '<p class="fx-sub">Sin entregas con fecha.</p>'}
+          <button class="fx-next-task" type="button" data-action="edit-task" data-id="${esc(next.id)}">${esc(next.title)}</button>` : '<p class="fx-sub">Sin entregas próximas.</p>'}
         </div>
-        ${next ? `<div class="fx-days ${daysLeft < 0 ? 'is-late' : daysLeft <= 2 ? 'is-soon' : 'is-ok'}" aria-label="${daysLeft < 0 ? 'Vencida hace ' + -daysLeft + (daysLeft === -1 ? ' día' : ' días') : daysLeft === 0 ? 'Se entrega hoy' : 'Faltan ' + daysLeft + (daysLeft === 1 ? ' día' : ' días')}">
-          ${daysLeft === 0 ? '<strong class="fx-days-today">Hoy</strong>' : `<strong>${Math.abs(daysLeft)}</strong><small>${daysLeft < 0 ? (daysLeft === -1 ? 'día tarde' : 'días tarde') : (daysLeft === 1 ? 'día' : 'días')}</small>`}
+        ${next ? `<div class="fx-days ${daysLeft <= 2 ? 'is-soon' : 'is-ok'}" aria-label="${daysLeft === 0 ? 'Se entrega hoy' : 'Faltan ' + daysLeft + (daysLeft === 1 ? ' día' : ' días')}">
+          ${daysLeft === 0 ? '<strong class="fx-days-today">Hoy</strong>' : `<strong>${daysLeft}</strong><small>${daysLeft === 1 ? 'día' : 'días'}</small>`}
         </div>` : ''}
       </section>
-      ${renderAssistantHome({ date,today,total,percent })}
       ${renderMonthBars(today)}
-      <section class="fx-card fx-table dashboard-deadlines">
-        <div class="fx-head"><h2>Fechas límite</h2><button class="fx-go" type="button" data-action="nav" data-id="calendar" aria-label="Abrir calendario" title="Abrir calendario">${menuIcon('chevron')}</button></div>
-        ${dates.length ? `<div class="fx-rows" role="table" aria-label="Fechas límite">
-          <div class="fx-row fx-row-head" role="row"><span role="columnheader">Tarea</span><span role="columnheader">Fecha</span><span role="columnheader">Responsable</span><span role="columnheader">Estado</span></div>
-          ${dates.map(task => {
-            const late = isOverdue(task,today)
-            const stage = late ? 'late' : (metrics.some(([key]) => key === task.status) ? task.status : 'todo')
-            return `<button type="button" class="fx-row" role="row" data-action="edit-task" data-id="${esc(task.id)}">
-              <span role="cell" class="fx-task"><span class="home-deadline-icon ${stage}" aria-hidden="true">${late ? '!' : esc(initials(task.title))}</span><span><strong>${esc(task.title)}</strong><small>${esc(nameBy(state.projects,task.project)?.name || 'Sin proyecto')}</small></span></span>
-              <span role="cell">${task.due === today ? 'Hoy' : dateLabel(task.due)}</span>
-              <span role="cell">${esc(assigneeNames(task) || 'Sin responsable')}</span>
-              <span role="cell"><span class="fx-pill ${stage}"><i aria-hidden="true"></i>${late ? 'Vencida' : statusLabel(task.status)}</span></span>
-            </button>`
-          }).join('')}
-        </div>` : '<p class="empty-deadlines">No hay tareas abiertas con fecha límite.</p>'}
-      </section>
       <section class="fx-card fx-states" aria-label="Tareas por estado">
         <div class="fx-head"><h2>Por estado</h2></div>
         <div class="home-bars-row">${metrics.map(([key,label]) => {
@@ -2795,7 +2867,7 @@ function renderSummary(openBrands) {
       </div>
     </div>
     <section class="dashboard-task-section" id="summary-tasks" aria-label="Detalle de tareas">
-      <div class="dashboard-task-head"><div><h2>Detalle de tareas</h2><p aria-live="polite">${filtered.length} ${filtered.length === 1 ? 'tarea' : 'tareas'} · ${metrics.find(([key]) => key === summaryFilter)?.[1] || 'Todas'}</p></div>
+      <div class="dashboard-task-head"><div><h2>Detalle de tareas</h2><p aria-live="polite">${filtered.length} ${filtered.length === 1 ? 'tarea' : 'tareas'} · ${summaryFilter === 'open' ? 'Abiertas' : metrics.find(([key]) => key === summaryFilter)?.[1] || 'Todas'}</p></div>
       <div class="dashboard-task-actions"><button class="btn" data-action="edit-field-labels">Editar nombres</button><button class="btn" data-action="summary-filter" data-id="all" aria-pressed="${summaryFilter === 'all'}">Todas</button><button class="btn" data-action="nav" data-id="brands">Ver marcas</button></div></div>
       ${renderList(filtered,today)}
     </section>
@@ -3638,7 +3710,7 @@ function renderTaskOutline(tasks,label) {
   return `<ol class="task-outline" aria-label="Tareas: ${esc(label)}">${tasks.map(renderItem).join('')}</ol>`
 }
 
-function outlineItemRenderer() {
+function quickStatusRenderer() {
   const choices = statusOptions(state)
   const pairs = choices.map(({ id,name }) => [id,name])
   const menus = new Map()
@@ -3646,10 +3718,20 @@ function outlineItemRenderer() {
     if (!menus.has(selected)) menus.set(selected,options(pairs,selected))
     return menus.get(selected)
   }
-  return (task,index) => renderOutlineItem(task,index,choices,menu)
+  return task => `<span class="quick-status">
+        ${taskStatus(task,choices)}${menuIcon('chevron')}
+        <select data-timeline-status="${esc(task.id)}" aria-label="Cambiar estado de ${esc(task.title)}" title="Cambiar estado">
+          ${menu(task.statusOption || task.status)}
+        </select>
+      </span>`
 }
 
-function renderOutlineItem(task,index,choices,menu) {
+function outlineItemRenderer() {
+  const status = quickStatusRenderer()
+  return (task,index) => renderOutlineItem(task,index,status)
+}
+
+function renderOutlineItem(task,index,status) {
   const open = openOutline === task.id
   const project = nameBy(state.projects,task.project)
   const late = isOverdue(task,localDay())
@@ -3660,12 +3742,7 @@ function renderOutlineItem(task,index,choices,menu) {
       <span class="task-outline-num">${index + 1}</span>
       <button type="button" class="task-outline-name" data-outline-toggle="${esc(task.id)}" aria-expanded="${open}" aria-controls="outline-${esc(task.id)}"
         title="${esc([task.title,project?.name].filter(Boolean).join(' · '))}"><strong>${esc(task.title || 'Sin nombre')}</strong></button>
-      <span class="task-outline-tags"><span class="task-outline-status">${open ? taskStatus(task) : `<span class="quick-status">
-        ${taskStatus(task,choices)}${menuIcon('chevron')}
-        <select data-timeline-status="${esc(task.id)}" aria-label="Cambiar estado de ${esc(task.title)}" title="Cambiar estado">
-          ${menu(task.statusOption || task.status)}
-        </select>
-      </span>`}</span><span class="task-outline-format">${taskFormat(task)}</span></span>
+      <span class="task-outline-tags"><span class="task-outline-status">${open ? taskStatus(task) : status(task)}</span><span class="task-outline-format">${taskFormat(task)}</span></span>
       <span class="task-outline-when">
         <span class="task-outline-date${late ? ' is-late' : ''}${task.due ? '' : ' is-empty'}" title="${esc(taskFieldLabel('due'))}"><small>${esc(shortTaskLabels.due)}</small>${task.due ? dateLabel(task.due) : 'Sin fecha'}</span>
         <span class="task-outline-date${task.publishOn ? '' : ' is-empty'}" title="${esc(taskFieldLabel('publishOn'))}"><small>${esc(shortTaskLabels.publishOn)}</small>${task.publishOn ? dateLabel(task.publishOn) : 'Sin fecha'}</span>
@@ -3943,6 +4020,12 @@ function renderOutlinePanel(task) {
     shown.statusOption = option && option.id !== option.stage ? option.id : ''
   }
   return `<form class="task-outline-panel" id="outline-${esc(task.id)}" data-outline-form="${esc(task.id)}" ${draft ? 'data-dirty="1"' : ''} novalidate>
+    <nav class="outline-jumps" aria-label="Ir a una sección de la tarea">
+      <button type="button" data-jump="task-outline-texts">${menuIcon('page')}Contenido</button>
+      <button type="button" data-jump="task-outline-meta">${menuIcon('calendar')}Estado y fechas</button>
+      <button type="button" data-jump="team-notes">${menuIcon('chat')}Equipo</button>
+      <button type="button" data-jump="task-resource-group">${menuIcon('link')}Enlaces</button>
+    </nav>
     <label class="task-outline-title">${esc(taskFieldLabel('title'))}
       <textarea name="title" rows="2" maxlength="150" required autocomplete="off">${esc(value('title'))}</textarea></label>
     <div class="task-outline-cols">
@@ -3978,6 +4061,8 @@ function renderOutlinePanel(task) {
     </div>
     ${taskResourceFields(shown)}
     <footer class="task-outline-foot">
+      <span class="outline-dirty" role="status">Cambios sin guardar</span>
+      <button type="button" class="icon-btn" data-jump="task-outline-title" aria-label="Volver al nombre de la tarea" title="Volver al inicio">${menuIcon('chevron')}</button>
       <button type="button" class="btn" data-outline-cancel>Cancelar</button>
       <button type="submit" class="btn primary">Guardar cambios</button>
     </footer>
@@ -4010,7 +4095,7 @@ function toggleOutline(id) {
   const item = app.querySelector(`[data-outline="${CSS.escape(id)}"]`)
   if (openOutline && !mobileLayout.matches) item?.querySelector('.task-outline-panel [name="title"]')?.focus({ preventScroll:true })
   else item?.querySelector('.task-outline-open')?.focus({ preventScroll:true })
-  item?.scrollIntoView({ block:'nearest',behavior:reducedMotion.matches ? 'auto' : 'smooth' })
+  item?.scrollIntoView({ block:openOutline ? 'start' : 'nearest',behavior:reducedMotion.matches ? 'auto' : 'smooth' })
 }
 async function saveOutline(form) {
   const id = form.dataset.outlineForm
@@ -4063,6 +4148,16 @@ app.addEventListener('click',event => {
   if (toggle) return toggleOutline(toggle.dataset.outlineToggle)
   const form = event.target.closest('.task-outline-panel')
   if (!form) return
+  const jump = event.target.closest('[data-jump]')
+  if (jump) {
+    const key = jump.dataset.jump
+    const target = form.querySelector(key === 'team-notes' ? key : '.' + key)
+    if (!target) return
+    target.tabIndex = -1
+    target.focus({ preventScroll:true })
+    target.scrollIntoView({ block:'start',behavior:reducedMotion.matches ? 'instant' : 'smooth' })
+    return
+  }
   if (event.target.closest('[data-outline-cancel]')) {
     if (form.dataset.dirty && !confirm('¿Descartar los cambios de esta tarea?')) return
     delete form.dataset.dirty
@@ -6189,7 +6284,7 @@ const actions = {
       const showTasks = () => {
         if (!control?.isConnected) return
         const section = app.querySelector('#summary-tasks')
-        section.scrollIntoView({ block:'nearest' })
+        section.scrollIntoView({ block:'start' })
         animateEntrance(section,{ y:6,scale:1,opacity:.74,duration:200 })
       }
       if (reducedMotion.matches) showTasks()
@@ -7052,7 +7147,7 @@ function assistantSnapshot(person = assistantPerson ?? personalAlertsId()) {
   const tomorrow = calendarShift(today,1)
   const time = Date.now()
   const matches = task => person === '' || (person != null && assigneeIds(task).includes(person))
-  const tasks = state.tasks.filter(task => task.status !== 'done' && matches(task))
+  const tasks = state.tasks.filter(task => isActiveTask(task) && task.status !== 'done' && matches(task))
   const reminders = (state.reminders ?? []).filter(reminder => !reminder.done &&
     (person === '' || !reminder.person || reminder.person === person)).sort((a,b) => a.at.localeCompare(b.at))
   return {
@@ -7070,6 +7165,7 @@ function renderAssistantHome({ date,today,total,percent = 0 }) {
   return `<section class="assistant-home fx-card fx-robot" aria-labelledby="dashboard-title">
     <div class="fx-head"><h2 id="dashboard-title">Avance del equipo</h2><time class="dashboard-date" datetime="${today}">${esc(date)}</time></div>
     <strong class="fx-big">${percent}%<small class="fx-scope-inline"> desde esta semana</small></strong>
+    <progress class="team-progress" max="100" value="${percent}" aria-label="Avance del equipo"></progress>
     <div class="assistant-home-body">
       <p><span>${alerts.overdue.length} ${alerts.overdue.length === 1 ? 'vencida' : 'vencidas'} en total</span> <span>${alerts.today.length} ${alerts.today.length === 1 ? 'entrega' : 'entregas'} hoy</span> <span>${alerts.ready.length} ${alerts.ready.length === 1 ? 'recordatorio' : 'recordatorios'}</span></p>
     </div>
@@ -7082,7 +7178,7 @@ function renderAssistantHome({ date,today,total,percent = 0 }) {
     <div class="assistant-home-actions">
       ${assistantDotLink()}
       <button class="btn" type="button" data-assistant="open-alerts">Ver avisos ${menuIcon('bell')}</button>
-      <button class="btn" type="button" data-action="new-task">Nueva tarea ${menuIcon('plus')}</button>
+      <button class="btn" type="button" data-action="nav" data-id="brands">Ver marcas ${menuIcon('brands')}</button>
     </div>
   </section>`
 }
@@ -7092,7 +7188,7 @@ function renderMonthBars(today) {
   const month = today.slice(0,7)
   const months = Array.from({ length:10 },(_,i) => offsetMonth(month,i - 7))
   const data = months.map(m => {
-    const tasks = state.tasks.filter(task => monthOf(task) === m)
+    const tasks = state.tasks.filter(task => isActiveTask(task) && monthOf(task) === m)
     return [m,tasks.length,tasks.filter(task => task.status === 'done').length]
   })
   const max = Math.max(1,...data.map(([,n]) => n))
@@ -7805,7 +7901,7 @@ function openBrandTask(task,internal = false) {
   if (modal.open) modal.close()
   const row = app.querySelector(`[data-outline="${CSS.escape(task.id)}"]`)
   row?.querySelector('.task-outline-open')?.focus({ preventScroll:true })
-  row?.querySelector('.task-outline-row')?.scrollIntoView({ block:'center' })
+  row?.scrollIntoView({ block:'start' })
 }
 async function viewInboxBrand(item) {
   if (saving || hasInlineDraft() || outlineBusy() || (modal.open && !modal.querySelector('.inbox'))) {
