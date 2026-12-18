@@ -256,13 +256,18 @@ try {
   if (hexColor(saved?.customColor)) appearance.customColor = saved.customColor
   if (saved?.unified === false) appearance.unified = false
   if (typeof saved?.neon === 'boolean') appearance.neon = saved.neon
-  if (['neon','white','graphite','bento'].includes(saved?.backdrop)) appearance.backdrop = saved.backdrop
-  // Estilo bento (referentes): se activa una sola vez para todos; se puede cambiar en Apariencia → Fondo.
+  // Bento es el único fondo: los demás fondos y los temas se quitaron de Apariencia.
+  appearance.backdrop = 'bento'
   if (!localStorage.getItem('ideario-bento-1')) {
-    Object.assign(appearance,{ backdrop:'bento',mode:'dark',palette:'graphiteLime',accent:'section',neon:false,unified:true })
+    Object.assign(appearance,{ mode:'dark',palette:'graphiteLime',accent:'section',neon:false,unified:true })
     localStorage.setItem('ideario-bento-1','1')
-    localStorage.setItem('nexo-appearance',JSON.stringify(appearance))
   }
+  // Estilo limpio (referentes claros): se activa una sola vez en modo claro; se puede cambiar en Apariencia.
+  if (!localStorage.getItem('ideario-limpio-1')) {
+    appearance.mode = 'light'
+    localStorage.setItem('ideario-limpio-1','1')
+  }
+  localStorage.setItem('nexo-appearance',JSON.stringify(appearance))
   appearance.accent = normalizedAccent()
 } catch {
   // Appearance remains usable when storage is unavailable.
@@ -425,29 +430,9 @@ function editAppearance() {
   const choices = (key,items) => Object.entries(items).map(([value,label]) =>
     `<button type="button" class="btn" data-theme-${key}="${value}" aria-pressed="${appearance[key] === value}">${label}</button>`
   ).join('')
-  const presets = Object.entries(collections).map(([key,theme]) => {
-    const color = appearancePalettes[key].colors[0]
-    const fill = theme.neon ? neonColor(rgb(color)) : rgb(color)
-    return `<button type="button" class="theme-choice" data-collection="${key}" ${key === 'graphiteLime' ? 'data-lime-preset' : ''}
-      style="--theme-tint:${theme.tint};--sample:rgb(${fill.join(' ')});--sample-ink:${onColor(fill)}">
-      <span class="theme-model" aria-hidden="true">
-        <span class="model-nav"><i></i><i></i><i></i></span>
-        <span class="model-metric"><i></i><i></i></span>
-        <span class="model-graph">${[35,63,44,88,62,74].map(h => `<i style="height:${h}%"></i>`).join('')}</span>
-      </span>
-      <span class="theme-name">${theme.name}${menuIcon('check')}</span>
-    </button>`
-  }).join('')
   openDialog('Apariencia', `<div class="appearance-panel theme-studio">
     <fieldset class="appearance-display theme-mode"><legend>Modo de pantalla</legend>
       <div class="theme-segments">${choices('mode',appearanceModes)}</div>
-    </fieldset>
-    <fieldset class="appearance-display">
-      <legend>Temas</legend>
-      <div class="theme-choices">${presets}</div>
-    </fieldset>
-    <fieldset class="appearance-display appearance-backdrop"><legend>Fondo</legend>
-      <div class="appearance-backdrops theme-segments">${choices('backdrop',{ bento:'Bento', graphite:'Del tema', white:'Blanco', neon:'Neón' })}</div>
     </fieldset>
     <section class="appearance-settings" aria-labelledby="appearance-colors-heading">
       <h3 id="appearance-colors-heading">Personalizar</h3>
@@ -1127,6 +1112,17 @@ function routePosition(value) {
 // Medir solo los primeros bloques evita recorrer listas largas o animar toda la página.
 const motionGroups = '.home-v3,.home-fx,.brand-overview-grid,.people-grid,.calendar-shell,.timeline-page,.timeline-layout,.projects-page,.projects-layout,.projects-main,.brand-board,.brand-workspace,.document'
 let navigationFrame = 0
+// Gráficos: las barras crecen al entrar en una pantalla (solo transform, sin afectar el diseño).
+function growBars(content) {
+  const vertical = content.querySelectorAll('.fx-bar-total,.fx-bar-done,.home-bar-fill')
+  const horizontal = content.querySelectorAll('.fx-brand-bar>span,.brand-progress i')
+  const grow = (element,i,axis) => element.animate([
+    { transform:`scale${axis}(0)`,transformOrigin:axis === 'Y' ? '50% 100%' : '0 50%' },
+    { transform:'none',transformOrigin:axis === 'Y' ? '50% 100%' : '0 50%' }
+  ],{ duration:240,delay:Math.min(i * 18,120),easing:glide,fill:'backwards' })
+  vertical.forEach((element,i) => i < 40 && grow(element,i,'Y'))
+  horizontal.forEach((element,i) => i < 20 && grow(element,i,'X'))
+}
 function animateNavigation(from, to, source) {
   if (reducedMotion.matches || document.hidden || !app.animate) return
   const content = app.querySelector('.content')
@@ -1153,6 +1149,7 @@ function animateNavigation(from, to, source) {
     }
   }
   collect(content)
+  growBars(content)
   // En móvil el orden visual de las tarjetas puede cambiar con CSS Grid.
   visible.sort((a,b) => a.box.top - b.box.top || a.box.left - b.box.left)
   visible.slice(0,limit).forEach(({ element,box },i) => {
@@ -2546,7 +2543,8 @@ function weekRow(row,today,open) {
   const { key,brand,tasks,counts,people,pending,progress,due,tone,health } = row
   const photo = workspaceImage(state.brandProfiles?.find(item => item.key === key)?.photo)
   const names = people.map(p => p.name).join(', ')
-  return `<details class="brand-week" data-brand-key="${esc(key)}" ${open ? 'open' : ''}>
+  // Marcas al día (sin retrasos) o completadas: mismo efecto sólido que las tareas aprobadas.
+  return `<details class="brand-week${tone === 'doing' || tone === 'done' ? ' is-current' : ''}" data-brand-key="${esc(key)}" ${open ? 'open' : ''}>
     <summary class="week-grid">
       <span class="week-brand">${menuIcon('chevron')}<span class="week-logo" aria-hidden="true">${photo ? `<img src="${esc(photo)}" alt="" loading="lazy" decoding="async">` : esc(initials(brand))}</span><strong>${esc(brand)}</strong></span>
       <span class="week-pending" data-unit="${pending === 1 ? 'pendiente' : 'pendientes'}">${pending} <small>de ${tasks.length}</small><span class="sr-only"> pendientes</span></span>

@@ -13,7 +13,7 @@
 <link rel="modulepreload" href="/app.js">
 <script>
 // Tema guardado antes de pintar: sin destello de color al abrir.
-try{var a=JSON.parse(localStorage.getItem('nexo-appearance')||'{}'),n=!localStorage.getItem('ideario-bento-1'),b=n||a.backdrop==='bento',d=n||a.backdrop!=='white'&&(a.mode==='dark'||(a.mode!=='light'&&(!a.mode||matchMedia('(prefers-color-scheme: dark)').matches)));document.documentElement.dataset.theme=d?'dark':'light';if(b)document.documentElement.classList.add('bg-bento')}catch(e){}
+try{var a=JSON.parse(localStorage.getItem('nexo-appearance')||'{}'),n=!localStorage.getItem('ideario-limpio-1'),d=!n&&(a.mode==='dark'||(a.mode!=='light'&&(!a.mode||matchMedia('(prefers-color-scheme: dark)').matches)));document.documentElement.dataset.theme=d?'dark':'light';document.documentElement.classList.add('bg-bento')}catch(e){}
 // Modo ligero automático en equipos con poca memoria, procesador lento o ahorro de datos.
 try{var n=navigator,c=n.connection;if((n.deviceMemory&&n.deviceMemory<=3)||(n.hardwareConcurrency&&n.hardwareConcurrency<=4)||(c&&c.saveData))document.documentElement.classList.add('lite')}catch(e){}
 </script>

@@ -6220,3 +6220,81 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 :root.bg-bento:not(#a):not(#b) #modal footer .btn{border-radius:999px}
 :root.bg-bento:not(#a):not(#b) #modal footer .btn:not(.primary){background:var(--b-raised);border-color:transparent}
 :root.bg-bento:not(#a):not(#b) :is(.tab-menu,.account-menu,.task-picker,.cell-editor){background:var(--b-card);border:1px solid var(--b-edge);border-radius:24px;--ink:var(--b-ink);--muted:var(--b-muted);--surface:var(--b-card);--raised:var(--b-raised);--line:var(--b-line);color:var(--b-ink)}
+
+/* =====================================================================
+   Estilo «limpio» (referentes Onbase / notas): tarjetas blancas con borde fino,
+   sombra suave, controles en píldora y movimiento fluido. Solo cambia el aspecto:
+   la distribución de cada pantalla se mantiene.
+   ===================================================================== */
+:root.bg-bento[data-theme=light]{
+  --b-canvas:#f4f4f2;--b-card:#ffffff;--b-raised:#f2f2f0;--b-pill:#ffffff;--b-pill-hover:#ebebe8;--b-edge:#e5e5e1;
+  --b-ink:#111111;--b-muted:#62635e;--b-line:#ececE8;--b-track:#efefec;
+  --b-shadow:0 1px 2px #0000000a,0 6px 18px -10px #00000018;--b-shadow-hover:0 2px 4px #0000000d,0 14px 30px -14px #00000026
+}
+:root.bg-bento[data-theme=dark]{
+  --b-canvas:#0b0b0b;--b-card:#151515;--b-raised:#1f1f1f;--b-pill:#181818;--b-pill-hover:#262626;--b-edge:#ffffff14;--b-line:#ffffff12;
+  --b-shadow:0 1px 0 #ffffff08 inset;--b-shadow-hover:0 1px 0 #ffffff0d inset,0 14px 30px -16px #000000b3
+}
+:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido :is(.day-report,.day-ario,.fx-card:not(.fx-open),.section-kpi,.dashboard-panel,.timeline-panel,.timeline-lane,.project-panel,.profile-pro-card,.brand-banner,.brand-workspace,.brand-overview-card,.calendar-board,.cal-side-main,.cal-side-details,.calendar-aside,.document .collection,.table-wrap,.timeline-card,.metric,.person-card,.projects-stats>div,.timeline-board-stats>div){
+  border:1px solid var(--b-edge);box-shadow:var(--b-shadow);border-radius:24px
+}
+:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido :is(.section-kpis>.section-kpi:first-child,.projects-stats>div:first-child,.timeline-board-stats>div:first-child,.home-v3 .fx-card.fx-open){border-color:transparent}
+/* Movimiento: tarjetas que se elevan al pasar el mouse y botones que responden al toque */
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  :root.bg-bento:not(.lite) #app #contenido :is(.fx-card,.brand-overview-card,.person-card,.project-panel,.section-kpi,.timeline-card,.day-ario){
+    transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s ease,border-color .2s ease
+  }
+  :root.bg-bento:not(.lite):not(#a):not(#b):not(#c) #app #contenido :is(.fx-card,.brand-overview-card,.person-card,.project-panel,.section-kpi,.timeline-card):hover{transform:translateY(-2px);box-shadow:var(--b-shadow-hover)}
+}
+@media(prefers-reduced-motion:no-preference){
+  :root.bg-bento #app :is(.btn,.top-tab,.top-actions>*,.home-tools button,.agenda-filters button,.task-outline-approve,.fx-go,.mobile-nav-item,[data-agenda-page]){transition:background-color .18s ease,color .18s ease,border-color .18s ease,transform .15s ease,box-shadow .18s ease}
+  :root.bg-bento #app :is(.btn,.top-tab,.top-actions>*,.home-tools button,.agenda-filters button,.task-outline-approve,.fx-go,.mobile-nav-item):active{transform:scale(.97)}
+  :root.bg-bento #app #contenido :is(.agenda-row,.task-outline-row,.brand-week>summary,.table-wrap tbody tr){transition:background-color .18s ease}
+}
+/* Barra de pestañas como un solo control (PC) */
+@media(min-width:1280px){
+  :root.bg-bento.tabs-nav:not(#a):not(#b):not(#c) #app main .top .top-tabs{background:var(--b-card);border:1px solid var(--b-edge);border-radius:999px;padding:4px;gap:2px;box-shadow:var(--b-shadow)}
+  :root.bg-bento.tabs-nav:not(#a):not(#b):not(#c) #app main .top .top-tabs .top-tab{background:transparent;box-shadow:none;min-height:38px}
+  :root.bg-bento.tabs-nav:not(#a):not(#b):not(#c) #app main .top .top-tabs .top-tab:hover{background:var(--b-raised)}
+  :root.bg-bento.tabs-nav:not(#a):not(#b):not(#c) #app main .top .top-tabs .top-tab[aria-current=page]{background:var(--b-active);color:var(--b-on-active)}
+}
+:root.bg-bento:not(#a):not(#b):not(#c) #app .top .top-actions>:is(.btn,.top-account):not(.top-plus){border:1px solid var(--b-edge)}
+/* Campos de texto como en el formulario de referencia */
+:root.bg-bento:not(#a):not(#b):not(#c) :is(#contenido,#modal) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),textarea,select){
+  background-color:var(--b-raised);border:1px solid var(--b-edge);transition:border-color .18s ease,box-shadow .18s ease
+}
+:root.bg-bento:not(#a):not(#b):not(#c) :is(#contenido,#modal) :is(input,textarea,select):focus-visible{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 28%,transparent);outline:0}
+/* Tablas limpias: encabezado suave y líneas finas */
+:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .table-wrap :is(thead th,th){background:var(--b-raised);color:var(--b-muted);font-weight:600;border-color:var(--b-line)}
+:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .table-wrap td{border-color:var(--b-line)}
+@media(hover:hover){:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .table-wrap tbody tr:not(.is-approved):hover td{background:color-mix(in srgb,var(--b-raised) 70%,transparent)}}
+/* Filas de la lista de tareas: tarjeta blanca con borde fino */
+:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .task-outline-item:not(.is-approved){background:var(--b-card);border:1px solid var(--b-edge);box-shadow:none}
+:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .agenda-row:not(.is-approved){border-color:var(--b-line)}
+
+/* Inicio → Pendientes semanales: marcas al día con el mismo efecto que «Aprobado» */
+:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current{
+  --ink:#0c0c0d;--muted:#0c0c0dbf;--theme-ink:#0c0c0d;--theme-muted:#0c0c0dbf;--line:#0c0c0d1f;
+  background:var(--accent);color:#0c0c0d;border-color:transparent;border-radius:18px;box-shadow:none
+}
+:root:not(#a):not(#b):not(#c) #app #contenido .week-ledger .brand-week.is-current{margin:4px 6px}
+:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current+.brand-week{border-top-color:transparent}
+:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current>summary,
+:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current>summary :is(strong,small,span,.menu-icon){color:#0c0c0d}
+:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current>summary .week-health{background:#0c0c0d;color:var(--accent);border-color:transparent}
+:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current>summary .week-health .menu-icon{color:var(--accent)}
+:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current>summary .week-progress i{background:conic-gradient(#0c0c0d var(--progress),#0c0c0d2e 0)}
+:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current>summary,
+:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current>summary:hover{background:transparent}
+:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current .week-logo{background:#0c0c0d;color:var(--accent)}
+:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current>summary :is(.avatar,.stack>*){box-shadow:0 0 0 2px var(--accent)}
+:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current[open]>:not(summary){background:var(--b-card,var(--surface));color:var(--b-ink,var(--ink));--ink:var(--b-ink,#111);--muted:var(--b-muted,#666);--theme-ink:var(--b-ink,#111);--theme-muted:var(--b-muted,#666);--line:var(--b-line,#ddd)}
+/* Filas de «Pendientes semanales»: líneas finas, no tarjetas sueltas */
+:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .week-ledger .brand-week:not(.is-current){border:0;border-top:1px solid var(--b-line);border-radius:0;box-shadow:none;background:transparent}
+:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current>summary>*{border-color:transparent}
+:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current>summary>.week-health{justify-self:start;align-self:center;width:fit-content;padding:5px 12px;border-radius:999px;margin-left:10px}
+:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current>summary .week-logo:not(:has(img)){color:var(--accent)}
+/* Calendario semana/día: columnas neutras; el color queda solo en cada tarjeta */
+:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .calendar-board :is(.cal-view-week,.cal-view-day) .cal-day{background:var(--b-raised)}
+:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .calendar-board :is(.cal-view-week,.cal-view-day) .cal-day[data-cal-tone] .cal-day-head>button{color:var(--b-muted)}
+:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .calendar-board :is(.cal-view-week,.cal-view-day) .cal-event{background:var(--day-fill,var(--b-card));border:0;box-shadow:var(--b-shadow)}
