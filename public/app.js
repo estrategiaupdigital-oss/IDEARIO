@@ -2208,6 +2208,7 @@ function renderCalendar() {
           <div class="cal-mini-grid">${weekLabel.map(day => `<span>${day}</span>`).join('')}
             ${miniDays.map(day => `<button ${tonesByDay.has(day) ? `data-cal-tone="${tonesByDay.get(day)[0]}"` : ''} class="${day === anchor ? 'cal-picked' : ''} ${day === today ? 'cal-today' : ''} ${day.slice(0,7) !== month ? 'cal-outside' : ''}" data-action="cal-select" data-id="${day}" aria-label="${dayLabel(day)}" aria-pressed="${day === anchor}" ${day === today ? 'aria-current="date"' : ''}>${Number(day.slice(8))}${eventsByDay.has(day) ? '<i aria-hidden="true"></i>' : ''}</button>`).join('')}
           </div>
+          <p class="cal-mini-key"><span><i data-key="holiday"></i>Festivo</span><span><i data-key="observance"></i>Fecha especial</span></p>
         </div>
       </div>
       <div class="cal-side-details">

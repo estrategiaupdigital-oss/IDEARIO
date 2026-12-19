@@ -6882,17 +6882,6 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
    Pulido según impeccable («quieter», «typeset») y taste-skill:
    etiquetas suaves, menos peso tipográfico, acento solo donde importa.
    ===================================================================== */
-/* Etiquetas (estado, formato, proyecto, prioridad): fondo tintado y texto del mismo tono */
-:root.bg-bento[data-theme=light]:not(#a):not(#b) #app :is(#contenido,#modal) .task-pill,
-:root.bg-bento[data-theme=light]:not(#a):not(#b) #modal .task-pill{
-  background:color-mix(in srgb,var(--task-pill-fill) 15%,#fff);color:color-mix(in oklab,var(--task-pill-fill) 42%,#141414);
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--task-pill-fill) 28%,transparent);font-weight:600
-}
-:root.bg-bento[data-theme=dark]:not(#a):not(#b) #app :is(#contenido,#modal) .task-pill,
-:root.bg-bento[data-theme=dark]:not(#a):not(#b) #modal .task-pill{
-  background:color-mix(in srgb,var(--task-pill-fill) 20%,#151515);color:color-mix(in oklab,var(--task-pill-fill) 72%,#fff);
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--task-pill-fill) 30%,transparent);font-weight:600
-}
 :root.bg-bento:not(#a):not(#b) #app #contenido .task-pill .menu-icon{color:inherit}
 /* Tipografía: un peso menos en etiquetas, títulos de fila y encabezados (700–800 → 600) */
 :root.bg-bento:not(#a):not(#b) #app #contenido :is(.agenda-title strong,.task-outline-name strong,.week-brand strong,.task-title-cell strong,.fx-brand-name,.person-card h3,.brand-overview-card h2,.project-panel h3,th,.agenda-filters button,.btn,.home-tools button){font-weight:600}
@@ -6997,3 +6986,48 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   #modal .appearance-pro{grid-template-columns:minmax(0,1fr)}
   #modal .appearance-pro>*,#modal .appearance-pro .appearance-themes{min-width:0}
 }
+
+/* =====================================================================
+   Etiquetas más visibles: color sólido de la etiqueta, letra más grande.
+   ===================================================================== */
+:root.bg-bento:not(#a):not(#b) #app :is(#contenido,#modal) .task-pill,:root.bg-bento:not(#a):not(#b) #modal .task-pill{
+  background:var(--task-pill-fill);color:var(--task-pill-ink);font-weight:650;font-size:12px;padding:5px 10px;gap:5px;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--task-pill-ink) 10%,transparent)
+}
+:root.bg-bento:not(#a):not(#b) #app #contenido .task-pill .menu-icon{width:13px;height:13px}
+
+/* =====================================================================
+   Calendario: festivos y fechas especiales con color propio (no dependen
+   de la paleta, para que nunca se confundan con el acento ni con entregas).
+   Festivo = ámbar · Fecha especial = violeta.
+   ===================================================================== */
+.calendar-shell{--hol:#f59e0b;--hol-ink:#5c3a00;--hol-soft:#fff3d6;--obs:#8b5cf6;--obs-ink:#3f1f86;--obs-soft:#efe8ff}
+:root[data-theme=dark] .calendar-shell{--hol:#fbbf24;--hol-ink:#ffe7ad;--hol-soft:#3a2a0a;--obs:#a78bfa;--obs-ink:#e2d8ff;--obs-soft:#271d45}
+/* Día festivo / especial en la cuadrícula (mes, semana y día) */
+:root:not(#a):not(#b):not(#c) #app #contenido .calendar-board .cal-day[data-cal-tone=holiday]{background:var(--hol-soft);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--hol) 55%,transparent)}
+:root:not(#a):not(#b):not(#c) #app #contenido .calendar-board .cal-day[data-cal-tone=observance]{background:var(--obs-soft);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--obs) 45%,transparent)}
+:root:not(#a):not(#b):not(#c) #app #contenido .calendar-board .cal-day[data-cal-tone=holiday] .cal-day-head strong{color:var(--hol-ink)}
+:root:not(#a):not(#b):not(#c) #app #contenido .calendar-board .cal-day[data-cal-tone=observance] .cal-day-head strong{color:var(--obs-ink)}
+/* Tarjeta del evento: sólida, con icono y etiqueta clara */
+:root:not(#a):not(#b):not(#c):not(#d) #app #contenido .calendar-shell .cal-event.cal-holiday{background:var(--hol);color:#1d1300;border:0;box-shadow:none}
+:root:not(#a):not(#b):not(#c):not(#d) #app #contenido .calendar-shell .cal-event.cal-observance{background:var(--obs);color:#fff;border:0;box-shadow:none}
+:root:not(#a):not(#b):not(#c):not(#d) #app #contenido .calendar-shell .cal-event.cal-holiday :is(strong,small,.cal-event-type,.cal-event-type *){color:#1d1300}
+:root:not(#a):not(#b):not(#c):not(#d) #app #contenido .calendar-shell .cal-event.cal-observance :is(strong,small,.cal-event-type,.cal-event-type *){color:#fff}
+:root:not(#a):not(#b):not(#c):not(#d) #app #contenido .calendar-shell .cal-event:is(.cal-holiday,.cal-observance) .cal-event-type{font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:10px}
+:root:not(#a):not(#b):not(#c):not(#d) #app #contenido .calendar-shell .cal-event:is(.cal-holiday,.cal-observance) strong{font-weight:650}
+/* «+1 festivo» y puntos */
+:root:not(#a):not(#b):not(#c) #app .calendar-shell .cal-more[data-cal-tone=holiday]{color:var(--hol-ink)}
+:root:not(#a):not(#b):not(#c) #app .calendar-shell .cal-more[data-cal-tone=observance]{color:var(--obs-ink)}
+.calendar-shell [data-cal-tone=holiday]{--cal-mark:var(--hol);--tone:var(--hol)}
+.calendar-shell [data-cal-tone=observance]{--cal-mark:var(--obs);--tone:var(--obs)}
+/* Calendario pequeño: festivo sólido, fecha especial con aro violeta */
+:root:not(#a):not(#b):not(#c) #app #contenido .calendar-aside .cal-mini-grid>button[data-cal-tone=holiday]:not(.cal-picked){background:var(--hol);color:#1d1300;font-weight:750}
+:root:not(#a):not(#b):not(#c) #app #contenido .calendar-aside .cal-mini-grid>button[data-cal-tone=holiday]:not(.cal-picked)>i{background:#1d1300}
+:root:not(#a):not(#b):not(#c) #app #contenido .calendar-aside .cal-mini-grid>button[data-cal-tone=observance]:not(.cal-picked){background:var(--obs-soft);color:var(--obs-ink);box-shadow:inset 0 0 0 2px var(--obs);font-weight:750}
+:root:not(#a):not(#b):not(#c) #app #contenido .calendar-aside .cal-mini-grid>button[data-cal-tone=observance]:not(.cal-picked)>i{background:var(--obs)}
+.calendar-shell .cal-mini-key{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 0 0;font-size:12px;font-weight:600;color:var(--b-muted,var(--muted))}
+.calendar-shell .cal-mini-key span{display:inline-flex;align-items:center;gap:6px}
+.calendar-shell .cal-mini-key i{width:12px;height:12px;border-radius:4px;background:var(--hol)}
+.calendar-shell .cal-mini-key i[data-key=observance]{background:var(--obs-soft);box-shadow:inset 0 0 0 2px var(--obs)}
+:root:not(#a):not(#b) .calendar-shell .cal-legend .cal-dot.cal-holiday{background:var(--hol)}
+:root:not(#a):not(#b) .calendar-shell .cal-legend .cal-dot.cal-observance{background:var(--obs)}
