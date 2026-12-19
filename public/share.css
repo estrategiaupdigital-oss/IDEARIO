@@ -123,15 +123,15 @@ dialog::backdrop{background:var(--ds-overlay)}
 
 /* Cronograma público */
 :root.bg-bento{
-  --canvas:var(--b-canvas);--chrome:var(--b-canvas);--surface:var(--b-card);--raised:var(--b-raised);--inset:var(--field-surface);
+  --canvas:var(--ds-canvas);--chrome:var(--ds-canvas);--surface:var(--b-card);--raised:var(--b-raised);--inset:var(--field-surface);
   --ink:var(--b-ink);--muted:var(--b-muted);--line:var(--ds-divider);
   --positive:var(--ds-positive);--positive-bg:var(--ds-positive-bg);--danger:var(--ds-critical);--danger-bg:var(--ds-critical-bg);
   --info:var(--ds-info);--info-bg:var(--ds-illustration)
 }
-.share-hero{background:var(--accent);color:var(--on-accent);border-color:var(--feature-edge);border-radius:var(--ds-widget)}
+.share-hero{background:var(--ds-feature);color:var(--b-ink);border-color:var(--b-edge);border-radius:var(--ds-widget)}
 .share-hero>div{flex:1;min-width:0;overflow-wrap:anywhere}
 .share-hero h1{font:var(--ds-title);letter-spacing:-.035em}
-.share-photo,.share-live{background:var(--on-accent);color:var(--accent)}
+.share-photo,.share-live{background:var(--ds-action);color:var(--ds-action-ink)}
 .share-kicker,.share-month{color:inherit}
 .share-month{font:var(--ds-label);font-variant-numeric:tabular-nums}
 .share-help{line-height:1.55}

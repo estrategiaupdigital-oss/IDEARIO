@@ -1,4 +1,4 @@
-import { paletteSlots, rgb, neonColor, collections, appearancePalettes, paletteGroups, paletteColor, paletteOrder, appearanceModes, robotStyles, appearance, hexColor, systemTheme, onColor, saveAppearance, applyAppearance } from './theme.js'
+import { paletteSlots, rgb, neonColor, collections, appearancePalettes, paletteGroups, paletteColor, paletteOrder, finishes, appearanceModes, robotStyles, appearance, hexColor, systemTheme, onColor, saveAppearance, applyAppearance } from './theme.js'
 import { approvedClass } from './controls.js'
 
 const app = document.querySelector('#app')
@@ -163,6 +163,10 @@ function editAppearance() {
         <h3 id="appearance-mode-heading">Modo de pantalla</h3>
         <div class="theme-segments">${choices('mode',appearanceModes)}</div>
       </section>
+      <section class="appearance-block" aria-labelledby="appearance-finish-heading">
+        <h3 id="appearance-finish-heading">Acabado</h3>
+        <div class="theme-segments finish-options" role="group" aria-labelledby="appearance-finish-heading">${choices('finish',finishes)}</div>
+      </section>
       <section class="appearance-block" aria-labelledby="appearance-accent-heading">
         <div class="appearance-section-head"><h3 id="appearance-accent-heading">Color de acento</h3><span class="appearance-setting-value" data-current-accent></span></div>
         <div class="appearance-swatches"></div>
@@ -309,7 +313,7 @@ function editAppearance() {
   swatches.onclick = selectAccent
   modal.querySelector('.appearance-custom').onclick = selectAccent
   const syncSettings = () => {
-    for (const key of ['mode','palette','backdrop']) {
+    for (const key of ['mode','finish','palette','backdrop']) {
       modal.querySelectorAll(`[data-theme-${key}]`).forEach(option => {
         option.setAttribute('aria-pressed',String(appearance[key] === option.getAttribute(`data-theme-${key}`)))
       })
@@ -335,7 +339,7 @@ function editAppearance() {
     const key = button.dataset.collection
     setTheme({ palette:key,accent:'section',backdrop:'bento',neon:Boolean(collections[key].neon),unified:true })
   }
-  for (const key of ['mode','palette','backdrop']) {
+  for (const key of ['mode','finish','palette','backdrop']) {
     modal.querySelectorAll(`[data-theme-${key}]`).forEach(button => {
       button.onclick = () => {
         if (key === 'palette') rememberLogo()

@@ -54,9 +54,11 @@ Las posiciones identifican funciones dentro del catálogo. Por ejemplo, `gold` c
 
 ### Identidad y aplicación
 
-La preferencia retirada `electric` se resuelve como `nexo`. Conserva el modo, el acento personalizado y las demás preferencias. La paleta activa aporta matiz al lienzo, las tarjetas (`--b-card`, 5 %), las superficies interiores (`--b-raised`, 14 %), los bordes y los controles. Conserva la geometría al cambiar de tema. Reserva el acento sólido para acciones, selecciones e indicadores.
+La preferencia retirada `electric` se resuelve como `nexo`. Conserva el modo, el acento personalizado y las demás preferencias. En Apariencia → Acabado, Grafito (`graphite`, predeterminado) usa superficies neutras y Tinta (`ink`) extiende el matiz de la paleta al fondo, tarjetas y controles. La selección se guarda por navegador en el campo `finish` de `nexo-appearance` y se aplica mediante `data-finish` en el espacio de trabajo y el portal de clientes. Conserva la paleta y el modo al cambiar de acabado.
 
-Usa `--ds-heading` (Manrope semibold) en títulos e indicadores y `--ds-body` (DM Sans) en contenido y controles. Reutiliza `--ds-widget` (24 px), `--ds-panel` (16 px), `--ds-pill` y `--ds-touch` (44 px). En Inicio conserva los cinco filtros de Agenda en una fila en celular, la tarjeta de avance en el acento activo con texto `--on-accent`, sus tres filtros y el panel de Ario con acción de contraste `--ds-inverse`. Los meses ofrecen el recuento al enfocar, tocar o pasar el puntero.
+Usa `--ds-canvas` para el lienzo, `--b-card` para tarjetas, `--b-raised` para interiores y `--ds-feature` para superficies destacadas. Conserva la geometría al cambiar de tema. Reserva el acento sólido para acciones, selecciones e indicadores.
+
+Usa `--ds-heading` (Manrope semibold) en títulos e indicadores y `--ds-body` (DM Sans) en contenido y controles. Reutiliza `--ds-widget` (24 px), `--ds-panel` (16 px), `--ds-pill` y `--ds-touch` (44 px). En Inicio conserva los cinco filtros de Agenda en una fila en celular, la tarjeta de avance en `--ds-feature` con el anillo en `--plot-primary`, sus tres filtros y el panel de Ario con acción en `--ds-action` y texto en `--ds-action-ink`. Los meses ofrecen el recuento al enfocar, tocar o pasar el puntero.
 
 ### Claro, oscuro y sistema
 

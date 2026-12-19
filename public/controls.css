@@ -3,9 +3,9 @@
   --base-sheet:#fff;--base-raised:#f2f2f0;--base-ink:#111;--base-muted:#545650;
   --menu-shadow:0 6px 18px color-mix(in srgb,var(--b-ink) 9%,transparent);--cover-shade:#10121c73;
   --tone-source:color-mix(in srgb,var(--theme-tint) 30%,var(--accent));
-  --ds-canvas:color-mix(in srgb,var(--b-canvas) 65%,var(--base-raised));
-  --b-card:color-mix(in srgb,var(--tone-source) 2%,var(--base-sheet));
-  --b-raised:color-mix(in srgb,var(--tone-source) 10%,var(--base-raised));
+  --ds-canvas:color-mix(in srgb,var(--b-canvas) 16%,var(--base-raised));
+  --b-card:var(--base-sheet);
+  --b-raised:color-mix(in srgb,var(--tone-source) 2%,var(--base-raised));
   --b-ink:color-mix(in srgb,var(--tone-source) 2%,var(--base-ink));
   --b-muted:color-mix(in srgb,var(--base-muted) 88%,var(--b-card));
   --b-edge:color-mix(in srgb,var(--b-ink) 5%,var(--b-card));
@@ -24,11 +24,38 @@
   --field-line:color-mix(in srgb,var(--b-muted) 35%,var(--field-surface));
 }
 :root.bg-bento[data-theme=dark]{
-  --ds-canvas:oklch(from var(--tone-source) .158 .012 h);
-  --b-card:oklch(from var(--tone-source) .232 .022 h);
-  --b-raised:oklch(from var(--tone-source) .296 .035 h);
+  --ds-canvas:color-mix(in srgb,var(--b-canvas) 10%,var(--base-sheet));
+  --b-card:color-mix(in srgb,var(--base-sheet) 70%,var(--base-raised));
+  --b-raised:color-mix(in srgb,var(--b-card) 19%,var(--base-raised));
   --b-shadow:none;--menu-shadow:0 6px 18px color-mix(in srgb,var(--base-sheet) 36%,transparent);
   --base-sheet:#151515;--base-raised:#1f1f1f;--base-ink:#f3f3f1;--base-muted:#bcbdba
+}
+
+/* Acabados compartidos por el espacio de trabajo y las páginas públicas. */
+:root.bg-bento{
+  --ds-feature:var(--b-card);
+  --ds-filter:var(--b-card);--ds-filter-ink:var(--accent-ink);
+  --ds-counter:var(--accent);--ds-counter-ink:var(--on-accent);
+  --ds-action:var(--ds-selection);--ds-action-ink:var(--b-ink)
+}
+:root.bg-bento[data-finish=ink]{
+  --ds-canvas:color-mix(in srgb,var(--b-canvas) 65%,var(--base-raised));
+  --b-card:color-mix(in srgb,var(--tone-source) 2%,var(--base-sheet));
+  --b-raised:color-mix(in srgb,var(--tone-source) 10%,var(--base-raised));
+  --ds-feature:var(--ds-selection);
+  --ds-filter:var(--accent);--ds-filter-ink:var(--on-accent);
+  --ds-counter:var(--on-accent);--ds-counter-ink:var(--accent);
+  --ds-action:var(--accent);--ds-action-ink:var(--on-accent)
+}
+@supports (color:oklch(from currentColor l c h)){
+  :root.bg-bento[data-theme=dark]:not([data-finish=ink]){
+    --b-card:oklch(from var(--tone-source) .118 .004 h)
+  }
+  :root.bg-bento[data-theme=dark][data-finish=ink]{
+    --ds-canvas:oklch(from var(--tone-source) .158 .012 h);
+    --b-card:oklch(from var(--tone-source) .232 .022 h);
+    --b-raised:oklch(from var(--tone-source) .296 .035 h)
+  }
 }
 
 /* Roles compartidos. Las preferencias de acento y las etiquetas siguen siendo independientes. */

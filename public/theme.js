@@ -144,6 +144,7 @@ const normalizedAccent = () => {
   const index = paletteSlots.indexOf(appearance.accent)
   return index < 0 ? appearance.accent : paletteSlots[index % appearancePalettes[appearance.palette].colors.length]
 }
+const finishes = { graphite:'Grafito', ink:'Tinta' }
 const appearanceModes = { light:'Claro', dark:'Oscuro', system:'Sistema' }
 const robotStyles = {
   classic:{ label:'Ario', color:'#b88ae8',left:'wink',right:'bright',
@@ -173,7 +174,7 @@ const robotStyles = {
   chef:{ label:'Chef', color:'#ff2828',left:'joy',right:'aqua',
     tone:'Práctico e ingenioso',greeting:'¡Manos a la masa!',intro:'¿Qué vamos a preparar hoy?',gesture:'wink' }
 }
-const appearance = { robot:'classic', mode:'light', palette:'nexo', accent:'section', customColor:'#7C5CFC', neon:false, unified:true, backdrop:'bento' }
+const appearance = { robot:'classic', finish:'graphite', mode:'light', palette:'nexo', accent:'section', customColor:'#7C5CFC', neon:false, unified:true, backdrop:'bento' }
 const hexColor = value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)
 const sectionColors = { home:'gold', brands:'purple', calendar:'cyan', timeline:'green', projects:'pink', people:'sky', page:'orchid' }
 const appearanceSection = view => (view.split('/')[0] === 'tasks' ? 'brands' : view.split('/')[0]) || 'home'
@@ -181,6 +182,7 @@ const systemTheme = matchMedia('(prefers-color-scheme: dark)')
 try {
   const saved = JSON.parse(localStorage.getItem('nexo-appearance'))
   if (typeof saved?.robot === 'string' && Object.hasOwn(robotStyles,saved.robot)) appearance.robot = saved.robot
+  if (Object.hasOwn(finishes,saved?.finish)) appearance.finish = saved.finish
   if (Object.hasOwn(appearanceModes,saved?.mode)) appearance.mode = saved.mode
   const palette = Object.hasOwn(previousPalettes,saved?.palette) ? previousPalettes[saved.palette] : saved?.palette
   if (Object.hasOwn(appearancePalettes,palette)) appearance.palette = palette
@@ -245,7 +247,7 @@ function applyAppearance(view = location.hash.slice(1)) {
     : palette.baseIndex ?? (palette.group === 'scales' ? palette.colors.length - 1 : paletteSlots.indexOf(slot))
   const accentIndex = appearance.accent === 'section' ? defaultIndex : paletteSlots.indexOf(appearance.accent)
   const key = [appearance.palette,appearance.accent,appearance.customColor,appearance.neon,
-    appearance.unified,appearance.backdrop,dark,accentIndex].join('/')
+    appearance.finish,appearance.unified,appearance.backdrop,dark,accentIndex].join('/')
   if (key === lastAppearance) return
   const glow = color => appearance.neon ? neonColor(color) : color
   const accent = appearance.accent === 'custom' ? rgb(appearance.customColor) : glow(rgb(paletteColor(palette,accentIndex)))
@@ -257,6 +259,7 @@ function applyAppearance(view = location.hash.slice(1)) {
   root.classList.toggle('bg-neon',appearance.backdrop === 'neon')
   root.classList.toggle('bg-white',appearance.backdrop === 'white')
   root.classList.toggle('bg-bento',appearance.backdrop === 'bento')
+  root.dataset.finish = appearance.finish
   root.dataset.theme = dark ? 'dark' : 'light'
   root.dataset.palette = appearance.palette
   root.style.setProperty('--accent',`rgb(${accent.join(' ')})`)
@@ -302,4 +305,4 @@ function applyAppearance(view = location.hash.slice(1)) {
   lastAppearance = key
 }
 
-export { paletteSlots, rgb, neonColor, collections, appearancePalettes, paletteGroups, paletteColor, paletteOrder, appearanceModes, robotStyles, appearance, hexColor, systemTheme, onColor, saveAppearance, applyAppearance }
+export { paletteSlots, rgb, neonColor, collections, appearancePalettes, paletteGroups, paletteColor, paletteOrder, finishes, appearanceModes, robotStyles, appearance, hexColor, systemTheme, onColor, saveAppearance, applyAppearance }
