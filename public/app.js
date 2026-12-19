@@ -4147,12 +4147,7 @@ function renderBrandTasks(brand) {
       ${brandArtwork(brand.key,cover,profile?.coverFrame)}
       <div class="brand-banner-tools">
         <button type="button" data-action="nav" data-id="brands" aria-label="Volver a Marcas">${menuIcon('chevron')}Marcas</button>
-        ${cover ? `<button type="button" popovertarget="cover-tools" aria-haspopup="dialog">${menuIcon('image')}Portada${menuIcon('chevron')}</button>
-          <div id="cover-tools" class="tab-menu" popover role="dialog" aria-label="Editar portada">
-            <button type="button" class="tab-menu-item" data-action="brand-cover-upload">${menuIcon('image')}Cambiar portada</button>
-            <button type="button" class="tab-menu-item" data-action="brand-cover-adjust">${menuIcon('appearance')}Ajustar portada</button>
-            <button type="button" class="tab-menu-item" data-action="brand-cover-remove">${menuIcon('trash')}Quitar portada</button>
-          </div>` : `<button type="button" data-action="brand-cover-upload">${menuIcon('image')}Añadir portada</button>`}
+        ${cover ? `<button type="button" popovertarget="cover-tools" aria-haspopup="dialog">${menuIcon('image')}Portada${menuIcon('chevron')}</button>` : `<button type="button" data-action="brand-cover-upload">${menuIcon('image')}Añadir portada</button>`}
         <input type="file" accept="image/*" id="brandCover" hidden>
       </div>
       <div class="brand-banner-main">
@@ -4169,6 +4164,12 @@ function renderBrandTasks(brand) {
         ${stats}
       </div>
     </div>
+    ${cover ? `
+      <div id="cover-tools" class="tab-menu" popover role="dialog" aria-label="Editar portada">
+        <button type="button" class="tab-menu-item" data-action="brand-cover-upload">${menuIcon('image')}Cambiar portada</button>
+        <button type="button" class="tab-menu-item" data-action="brand-cover-adjust">${menuIcon('appearance')}Ajustar portada</button>
+        <button type="button" class="tab-menu-item" data-action="brand-cover-remove">${menuIcon('trash')}Quitar portada</button>
+      </div>` : ''}
     <div class="brand-board-head">
       <div><h2>Tareas</h2><p aria-live="polite"><span class="brand-board-count">${brandTaskCount(tasks)}</span><span class="brand-help"> · ${brandLayout === 'table' ? 'Selecciona una celda para editar.' : 'Cambia el estado o abre la tarea para editarla.'}</span></p></div>
       <div class="brand-shortcuts">
