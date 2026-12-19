@@ -7969,7 +7969,7 @@ function inboxRow(item,now) {
     <button type="button" class="inbox-entry" data-inbox-open="${id}">
       ${noticeAvatar(person,icon)}
       <span class="inbox-text">
-        <span class="inbox-meta"><b>${menuIcon(icon)}${esc(category)}</b><time datetime="${date.toISOString()}" title="${esc(date.toLocaleString('es-CO'))}">${esc(noticeClock.format(date))} · ${esc(inboxAge(item.at,now))}</time></span>
+        <span class="inbox-meta"><b>${esc(category)}</b><time datetime="${date.toISOString()}" title="${esc(date.toLocaleString('es-CO'))}">${esc(noticeClock.format(date))} · ${esc(inboxAge(item.at,now))}</time></span>
         <span class="inbox-title">${heading}</span>
         ${body && !comment ? `<span class="inbox-body">${esc(body)}</span>` : ''}
         ${body && comment ? `<span class="inbox-quote">${esc(body)}</span>` : ''}

@@ -92,7 +92,7 @@
 :root #app #contenido :is(.agenda-row,.timeline-card,.task-outline-item,.cal-event,.timeline-event).is-approved,
 :root .client-plan :is(.cs-item,.cs-events button,article).is-approved{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--approved) 45%,transparent)}
 #app .is-approved .agenda-logo{margin-left:9px}
-#app .is-approved :is(.agenda-title,.task-outline-name) strong::before,.client-plan .is-approved .cs-title::before{content:"✓ ";font-weight:800}
+#app .is-approved .task-outline-name strong::before,.client-plan .is-approved .cs-title::before{content:"✓ ";font-weight:800}
 
 /* Controles y estados para el espacio de trabajo y los enlaces de clientes. */
 :root.bg-bento :is(.choice-menu,.task-picker[popover],.date-popover,.tab-menu,.account-menu,.brand-filter-panel){
