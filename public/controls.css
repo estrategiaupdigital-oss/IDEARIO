@@ -3,12 +3,13 @@
   --base-sheet:#fff;--base-raised:#f2f2f0;--base-ink:#111;--base-muted:#545650;
   --menu-shadow:0 6px 18px color-mix(in srgb,var(--b-ink) 9%,transparent);--cover-shade:#10121c73;
   --tone-source:color-mix(in srgb,var(--theme-tint) 30%,var(--accent));
+  --ds-canvas:color-mix(in srgb,var(--b-canvas) 65%,var(--base-raised));
   --b-card:color-mix(in srgb,var(--tone-source) 2%,var(--base-sheet));
-  --b-raised:color-mix(in srgb,var(--tone-source) 8%,var(--base-raised));
-  --b-ink:color-mix(in srgb,var(--tone-source) 5%,var(--base-ink));
-  --b-muted:color-mix(in srgb,var(--tone-source) 6%,var(--base-muted));
-  --b-edge:color-mix(in srgb,var(--b-ink) 7%,var(--b-card));
-  --b-line:color-mix(in srgb,var(--accent-ink) 13%,var(--b-card));
+  --b-raised:color-mix(in srgb,var(--tone-source) 10%,var(--base-raised));
+  --b-ink:color-mix(in srgb,var(--tone-source) 2%,var(--base-ink));
+  --b-muted:color-mix(in srgb,var(--base-muted) 88%,var(--b-card));
+  --b-edge:color-mix(in srgb,var(--b-ink) 5%,var(--b-card));
+  --b-line:color-mix(in srgb,var(--b-ink) 9%,var(--b-card));
   --b-track:color-mix(in srgb,var(--plot-primary) 8%,var(--b-card));
   --b-pill:var(--b-card);--b-pill-hover:var(--ds-hover);
   --b-active:var(--accent);--b-on-active:var(--on-accent);
@@ -23,6 +24,9 @@
   --field-line:color-mix(in srgb,var(--b-muted) 35%,var(--field-surface));
 }
 :root.bg-bento[data-theme=dark]{
+  --ds-canvas:oklch(from var(--tone-source) .158 .012 h);
+  --b-card:oklch(from var(--tone-source) .232 .022 h);
+  --b-raised:oklch(from var(--tone-source) .296 .035 h);
   --b-shadow:none;--menu-shadow:0 6px 18px color-mix(in srgb,var(--base-sheet) 36%,transparent);
   --base-sheet:#151515;--base-raised:#1f1f1f;--base-ink:#f3f3f1;--base-muted:#bcbdba
 }
@@ -42,14 +46,14 @@
   --ds-label:600 13px/1.4 var(--ds-body);
   --ds-positive:var(--palette-green-ink);--ds-info:var(--palette-sky-ink);
   --ds-positive-bg:color-mix(in srgb,var(--palette-green) 14%,var(--b-card));
-  --ds-overlay:color-mix(in srgb,var(--b-canvas) 65%,transparent);
+  --ds-overlay:color-mix(in srgb,var(--ds-canvas) 65%,transparent);
   --ds-hover:color-mix(in srgb,var(--b-ink) 5%,var(--b-raised));
   --ds-inverse:var(--b-ink);--ds-on-inverse:var(--b-card);
   --ds-selection:color-mix(in srgb,var(--plot-primary) 12%,var(--b-card));
   --ds-critical:color-mix(in srgb,var(--palette-red-ink) 72%,var(--b-ink));
   --ds-critical-bg:color-mix(in srgb,var(--palette-red) 12%,var(--b-card));
   --ds-divider:var(--b-line);
-  --ds-illustration:color-mix(in srgb,var(--palette-sky) 8%,var(--b-card));
+  --ds-illustration:var(--b-raised);
   --ds-review:var(--palette-pink);--ds-review-ink:var(--on-palette-pink)
 }
 /* Superficies y estados comunes */
