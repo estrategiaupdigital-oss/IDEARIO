@@ -30,16 +30,10 @@ const statusIcons = {
   done:icon('M4 4h16v16H4z M8 12l3 3 5-6')
 }
 function listPill(label,color,symbol,slot) {
-  let style = slot ? ` style="background:var(--palette-${slot});color:var(--on-palette-${slot})"` : ''
-  if (slot === 'review') style = ' style="background:var(--ds-review);color:var(--ds-review-ink)"'
-  if (/^#[\da-f]{6}$/i.test(color)) {
-    const [r,g,b] = [1,3,5].map(start => {
-      const c = parseInt(color.slice(start,start+2),16)/255
-      return c <= .04045 ? c/12.92 : ((c+.055)/1.055)**2.4
-    })
-    const ink = .2126*r + .7152*g + .0722*b > .179 ? '#000' : '#fff'
-    style = ` style="background:${color};color:${ink}"`
-  }
+  const source = slot === 'review' ? 'var(--ds-review)' : slot ? `var(--palette-${slot})` : 'var(--accent)'
+  const style = /^#[\da-f]{6}$/i.test(color)
+    ? ` style="--tag-custom:${color}"`
+    : ` style="--task-pill-fill:${source}"`
   return `<span class="cs-pill"${style} title="${esc(label)}">${symbol}<span>${esc(label)}</span></span>`
 }
 const statusSlots = {todo:'purple',doing:'sky',review:'review',done:'green'}

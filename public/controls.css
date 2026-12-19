@@ -27,6 +27,7 @@
   --ds-canvas:color-mix(in srgb,var(--b-canvas) 10%,var(--base-sheet));
   --b-card:color-mix(in srgb,var(--base-sheet) 70%,var(--base-raised));
   --b-raised:color-mix(in srgb,var(--b-card) 19%,var(--base-raised));
+  --tag-shadow:var(--base-sheet);--tag-light:var(--base-ink);
   --b-shadow:none;--menu-shadow:0 6px 18px color-mix(in srgb,var(--base-sheet) 36%,transparent);
   --base-sheet:#151515;--base-raised:#1f1f1f;--base-ink:#f3f3f1;--base-muted:#bcbdba
 }
@@ -60,6 +61,7 @@
 
 /* Roles compartidos. Las preferencias de acento y las etiquetas siguen siendo independientes. */
 :root.bg-bento{
+  --tag-shadow:var(--base-ink);--tag-light:var(--base-sheet);
   --ds-stroke:1.75px;
   --ds-grid:color-mix(in srgb,var(--b-muted) 24%,var(--b-card));
   --ds-value:480;
@@ -109,23 +111,26 @@
 @media(pointer:coarse){:root .choice-menu [role=option]{min-height:46px}}
 /* Color semántico local. El fondo opaco evita que la fila altere la etiqueta. */
 .bg-bento .task-pill,
-.bg-bento .client-plan .cs-pill:is(.cs-todo,.cs-doing,.cs-review,.cs-done),
+.bg-bento .client-plan .cs-pill,
 .bg-bento .timeline-lane .timeline-card-footer [data-timeline-status]{
-  --tag-source:var(--task-pill-fill,var(--tone,var(--accent)));
-  --tag-tone:var(--tag-source);
-  --tag-ink:color-mix(in srgb,var(--tag-tone) 32%,var(--b-ink));
-  background:color-mix(in srgb,var(--tag-tone) 34%,var(--b-card));
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tag-tone) 93%,var(--b-card));
+  --tag-category:var(--task-pill-fill,var(--tone,var(--accent)));
+  --tag-source:var(--tag-custom,var(--tag-category));
+  --tag-paper:color-mix(in srgb,var(--tag-source) 32%,var(--tag-shadow));
+  --tag-edge:var(--tag-source);
+  --tag-ink:color-mix(in srgb,var(--tag-source) 18%,var(--tag-light));
+  background:var(--tag-paper);
+  box-shadow:inset 0 0 0 1px var(--tag-edge);
   border-radius:9px;
   color:var(--tag-ink)
 }
+.bg-bento.unified :is(.task-pill,.client-plan .cs-pill,.timeline-lane .timeline-card-footer [data-timeline-status]){
+  --tag-source:var(--tag-custom,color-mix(in oklab,var(--accent) 80%,var(--tag-category)))
+}
 @supports (color:oklch(from currentColor l c h)){
   .bg-bento :is(.task-pill,.cs-pill,[data-timeline-status]){
-    --tag-tone:oklch(from var(--tag-source) .61 min(calc(c * 1.65),.25) h);
-    --tag-ink:oklch(from var(--tag-tone) clamp(.29,l,.38) min(c,.17) h)
-  }
-  .bg-bento[data-theme=dark] :is(.task-pill,.cs-pill,[data-timeline-status]){
-    --tag-ink:oklch(from var(--tag-tone) clamp(.86,l,.94) min(c,.14) h)
+    --tag-paper:oklch(from var(--tag-source) .32 min(calc(c * 1.8),.175) h);
+    --tag-edge:oklch(from var(--tag-source) .57 min(calc(c * 2),.265) h);
+    --tag-ink:oklch(from var(--tag-source) .89 min(c,.085) h)
   }
 }
 

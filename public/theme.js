@@ -236,6 +236,18 @@ function saveAppearance() {
   applyAppearance()
 }
 
+// Mantiene el matiz del acento y separa las series incluso con acentos extremos.
+function summaryTone(accent,target) {
+  const endpoint = luminance(accent) < target ? 255 : 0
+  let low = 0, high = 1
+  for (let step = 0; step < 8; step++) {
+    const mid = (low + high) / 2
+    if ((luminance(mixColor(accent,endpoint,mid)) < target) === (endpoint === 255)) low = mid
+    else high = mid
+  }
+  return mixColor(accent,endpoint,high)
+}
+
 function applyAppearance(view = location.hash.slice(1)) {
   const root = document.documentElement
   // El fondo blanco usa siempre los colores claros.
@@ -276,6 +288,10 @@ function applyAppearance(view = location.hash.slice(1)) {
     return `rgb(${visible.join(' ')})`
   }
   root.style.setProperty('--plot-primary',plotColor(accent))
+  const levels = dark ? [.43,.25,.59,.78,.18] : [.17,.10,.055,.023,.225]
+  Object.keys(timelinePaletteSlots).forEach((stage,i) => {
+    root.style.setProperty('--summary-' + stage,plotColor(summaryTone(accent,levels[i])))
+  })
   const paletteKey = `${appearance.palette}/${dark}/${appearance.neon}`
   if (lastPalette !== paletteKey) {
     for (const [i,name] of paletteSlots.entries()) {

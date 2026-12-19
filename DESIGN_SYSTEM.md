@@ -74,7 +74,7 @@ Bases compartidas por las 49 paletas
 
 El modo **Sistema** sigue `prefers-color-scheme`, incluidos los cambios durante la sesión. El tema combina la base con el matiz de la colección y el acento activo. La tarjeta recibe un matiz más sutil que su superficie interior. Mantén las capas diferenciadas y legibles en ambos modos.
 
-Apariencia guarda la configuración en `nexo-appearance`. Conserva el acento unificado, por sección, de paleta o personalizado y la opción de tonos neón. Las etiquetas personalizadas por el equipo conservan prioridad. En estados y formatos usa el tono de la etiqueta con fondo al 34 %, contorno interior al 93 % y texto ajustado al modo activo. Un cambio de tema actualiza toda la interfaz sin mover elementos, cambiar dimensiones, reiniciar formularios o modificar datos.
+Apariencia guarda la configuración en `nexo-appearance`. Conserva el acento unificado, por sección, de paleta o personalizado y la opción de tonos neón. Las etiquetas personalizadas por el equipo conservan prioridad. En estados y formatos usa fondo profundo, contorno cromático interior de 1 px y texto claro en ambos modos. Con el acento unificado, mezcla 80 % de acento y 20 % de categoría para las etiquetas sin color personalizado. Un cambio de tema actualiza toda la interfaz sin mover elementos, cambiar dimensiones, reiniciar formularios o modificar datos.
 
 ## 4. Design Tokens
 
@@ -130,7 +130,7 @@ Para un color secundario, empareja fondo y texto de la misma posición, por ejem
 
 ### Gráficas e indicadores
 
-Mantén los cálculos, escalas, valores y filtros originales. Usa barras sólidas de extremos redondeados, líneas limpias y anillos de progreso con la cifra legible. En el resumen de Inicio, compara las dos series mensuales con líneas y puntos sobre una escala común. Las barras horizontales de estado conservan el filtro y muestran cero sin relleno. En entregas mensuales, identifica programadas y completadas con la misma pareja de colores en leyenda y gráfica. Para estados, usa las variantes `--plot-*` y `--timeline-*` de `todo`, `doing`, `review`, `done` y `late`.
+Mantén los cálculos, escalas, valores y filtros originales. Usa barras sólidas de extremos redondeados, líneas limpias y anillos de progreso con la cifra legible. En el resumen de Inicio, compara las dos series mensuales con líneas y puntos sobre una escala común. Las barras horizontales de estado conservan el filtro y muestran cero sin relleno. En entregas mensuales, identifica programadas y completadas con la misma pareja de colores en leyenda y gráfica. En el resumen usa los cinco tonos de `--summary-*` derivados del acento activo para los estados, anillos y series. Distingue completadas con trazo discontinuo. En las demás vistas, para estados usa las variantes `--plot-*` y `--timeline-*` de `todo`, `doing`, `review`, `done` y `late`.
 
 Muestra unidad, periodo y valor exacto. Un dato ausente se distingue de cero. Ofrece la información de las ayudas emergentes también al enfocar y al tocar. Si la cifra ya figura en texto, marca el anillo decorativo con `aria-hidden="true"`.
 

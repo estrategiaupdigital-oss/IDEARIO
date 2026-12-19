@@ -4989,7 +4989,7 @@ function taskPillStyle(key,option) {
   const value = option.id
   const custom = state.taskLabelColors?.[labelColorKey(key,value)]
   if (!value) return '--task-pill-fill:var(--raised);--task-pill-ink:var(--muted)'
-  if (hexColor(custom)) return `--task-pill-fill:${custom};--task-pill-ink:${onColor(rgb(custom))}`
+  if (hexColor(custom)) return `--tag-custom:${custom};--task-pill-fill:${custom};--task-pill-ink:${onColor(rgb(custom))}`
   if (key === 'status' && option.stage === 'review') {
     return '--task-pill-fill:var(--ds-review);--task-pill-ink:var(--ds-review-ink)'
   }
@@ -5110,6 +5110,7 @@ function editTaskColors() {
       pending.set(key,color)
       input.value = color || defaultHex
       reset.disabled = color === null
+      pill.style.setProperty('--tag-custom',color || '')
       pill.style.setProperty('--task-pill-fill',color || defaultHex)
       pill.style.setProperty('--task-pill-ink',onColor(rgb(color || defaultHex)))
       markSwatch()
@@ -7161,12 +7162,13 @@ function renderMonthBars(today) {
 // Marcas con su avance (como "Usage plan").
 function renderHomeBrandUsage(today) {
   const brands = homeBrandGroups().slice(0,8)
+  const tones = metrics.map(([stage]) => stage)
   return `<section class="fx-card fx-brands" aria-label="Marcas">
     <div class="fx-head"><h2>Marcas</h2><button class="fx-go" type="button" data-action="nav" data-id="brands" aria-label="Ver marcas" title="Ver marcas">${menuIcon('chevron')}</button></div>
     ${brands.length ? `<ul>${brands.map((brand,i) => {
       const done = brand.tasks.filter(task => task.status === 'done').length
       const percent = brand.tasks.length ? Math.round(done / brand.tasks.length * 100) : 0
-      return `<li><button type="button" data-action="open-brand" data-id="${esc(brandRoute(brand.key))}" style="--tone:var(--plot-${homeTones[i]})">
+      return `<li><button type="button" data-action="open-brand" data-id="${esc(brandRoute(brand.key))}" style="--tone:var(--summary-${tones[i % tones.length]})">
         <span class="fx-brand-name">${progressDial(percent)}<b>${esc(brand.name)}</b></span><span class="fx-brand-pct">${percent}%</span>
         <span class="fx-brand-bar"><span style="width:${percent}%"></span></span>
         <small class="fx-brand-meta">${done} de ${brand.tasks.length} ${brand.tasks.length === 1 ? 'tarea completada' : 'tareas completadas'}</small>

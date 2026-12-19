@@ -6200,7 +6200,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 .open-meter{height:8px;border-radius:8px;background:var(--b-track);overflow:hidden}
 .open-meter i{display:block;height:100%;border-radius:inherit;background:var(--plot-primary)}
 :root.bg-bento #app #contenido .fx-next h2{display:flex;align-items:center;gap:6px}
-:root.bg-bento #app #contenido .fx-next .fx-days{border:0;background:var(--palette-sky);color:var(--on-palette-sky);border-radius:18px;min-width:64px}
+:root.bg-bento #app #contenido .fx-next .fx-days{border:0;background:var(--accent);color:var(--on-accent);border-radius:18px;min-width:64px}
 :root.bg-bento #app #contenido .fx-next .fx-days :is(strong,small){color:inherit}
 :root.bg-bento #app #contenido .fx-next .fx-next-task{color:var(--b-ink);font-weight:650;text-decoration:underline;text-underline-offset:4px}
 :root.bg-bento #app #contenido .fx-brands ul>li+li{border-top:1px solid var(--b-line);padding-top:14px}
@@ -6210,11 +6210,11 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 :root.bg-bento #app #contenido .fx-brand-pct{font-size:18px;letter-spacing:-.03em;color:var(--ink)}
 :root.bg-bento #app #contenido .fx-brands .fx-brand-bar span{background:var(--tone);box-shadow:none}
 .home-bar-track{display:flex;align-items:flex-end;height:100%;min-height:0;width:min(100%,30px);background:var(--b-track);border-radius:4px}
-.home-bar[data-id=todo]{--bar-color:var(--plot-todo)}
-.home-bar[data-id=doing]{--bar-color:var(--plot-doing)}
-.home-bar[data-id=review]{--bar-color:var(--plot-review)}
-.home-bar[data-id=done]{--bar-color:var(--plot-done)}
-.home-bar[data-id=late]{--bar-color:var(--plot-late)}
+#resumen .home-bar[data-id=todo]{--bar-color:var(--summary-todo)}
+#resumen .home-bar[data-id=doing]{--bar-color:var(--summary-doing)}
+#resumen .home-bar[data-id=review]{--bar-color:var(--summary-review)}
+#resumen .home-bar[data-id=done]{--bar-color:var(--summary-done)}
+#resumen .home-bar[data-id=late]{--bar-color:var(--summary-late)}
 :root.bg-bento #app #contenido .home-bar:is(:hover,[aria-pressed=true]) .home-bar-track{outline:2px solid var(--plot-primary);outline-offset:2px}
 :root.bg-bento #app #contenido .home-bar:is(:hover,[aria-pressed=true]) small{background:var(--accent);color:var(--on-accent);border-radius:8px}
 @media(max-width:700px){
@@ -7103,6 +7103,8 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 }
 
 /* Resumen del equipo */
+#resumen{--series-plan:var(--summary-todo);--series-done:var(--summary-done)}
+#resumen .trend-done polyline{stroke-dasharray:5 3}
 .month-trend{position:absolute;inset:24px 0;pointer-events:none;border-block:1px dashed var(--b-line)}
 .month-trend::before{content:"";position:absolute;inset:50% 0 auto;border-top:1px dashed var(--b-line)}
 .month-trend svg{position:absolute;inset:-1px 0;width:100%;height:calc(100% + 2px);overflow:visible}
