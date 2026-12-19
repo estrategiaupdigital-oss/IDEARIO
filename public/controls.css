@@ -1,18 +1,19 @@
 /* Contrato de superficies. La paleta aporta el matiz y las series, el modo aporta la luminosidad. */
 :root.bg-bento {
   --base-sheet:#fff;--base-raised:#f2f2f0;--base-ink:#111;--base-muted:#545650;
-  --menu-shadow:0 6px 20px #0002;--cover-shade:#10121c73;
+  --menu-shadow:0 6px 18px color-mix(in srgb,var(--b-ink) 9%,transparent);--cover-shade:#10121c73;
   --tone-source:color-mix(in srgb,var(--theme-tint) 30%,var(--accent));
   --b-card:color-mix(in srgb,var(--tone-source) 5%,var(--base-sheet));
   --b-raised:color-mix(in srgb,var(--tone-source) 14%,var(--base-raised));
   --b-ink:color-mix(in srgb,var(--tone-source) 5%,var(--base-ink));
   --b-muted:color-mix(in srgb,var(--tone-source) 6%,var(--base-muted));
-  --b-edge:color-mix(in srgb,var(--tone-source) 22%,var(--b-card));
-  --b-line:color-mix(in srgb,var(--accent-ink) 22%,var(--b-card));
-  --b-track:color-mix(in srgb,var(--plot-primary) 12%,var(--b-card));
-  --b-pill:var(--b-card);--b-pill-hover:var(--b-raised);
+  --b-edge:color-mix(in srgb,var(--b-ink) 9%,var(--b-card));
+  --b-line:color-mix(in srgb,var(--accent-ink) 13%,var(--b-card));
+  --b-track:color-mix(in srgb,var(--plot-primary) 8%,var(--b-card));
+  --b-pill:var(--b-card);--b-pill-hover:var(--ds-hover);
   --b-active:var(--accent);--b-on-active:var(--on-accent);
-  --b-shadow:none;--b-shadow-hover:none;--b-glow:transparent;
+  --b-shadow:0 1px 3px color-mix(in srgb,var(--base-ink) 4%,transparent);
+  --b-shadow-hover:var(--b-shadow);--b-glow:transparent;
   --feature-edge:color-mix(in srgb,var(--on-accent) 18%,var(--accent));
   --feature-soft:color-mix(in srgb,var(--on-accent) 7%,var(--accent));
   --panel-secondary:color-mix(in srgb,var(--palette-sky) 17%,var(--b-card));
@@ -22,6 +23,7 @@
   --field-line:color-mix(in srgb,var(--b-muted) 35%,var(--field-surface));
 }
 :root.bg-bento[data-theme=dark]{
+  --b-shadow:none;--menu-shadow:0 6px 18px color-mix(in srgb,var(--base-sheet) 36%,transparent);
   --base-sheet:#151515;--base-raised:#1f1f1f;--base-ink:#f3f3f1;--base-muted:#bcbdba
 }
 
@@ -41,9 +43,9 @@
   --ds-hover:color-mix(in srgb,var(--b-ink) 5%,var(--b-raised));
   --ds-inverse:var(--b-ink);--ds-on-inverse:var(--b-card);
   --ds-selection:color-mix(in srgb,var(--plot-primary) 12%,var(--b-card));
-  --ds-critical:var(--palette-red-ink);
+  --ds-critical:color-mix(in srgb,var(--palette-red-ink) 72%,var(--b-ink));
   --ds-critical-bg:color-mix(in srgb,var(--palette-red) 12%,var(--b-card));
-  --ds-divider:color-mix(in srgb,var(--accent-ink) 17%,var(--b-card));
+  --ds-divider:var(--b-line);
   --ds-illustration:color-mix(in srgb,var(--palette-sky) 8%,var(--b-card));
   --ds-review:var(--palette-pink);--ds-review-ink:var(--on-palette-pink)
 }
@@ -71,6 +73,16 @@
 :root .choice-menu button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
 :root select[aria-expanded=true]{outline:2px solid var(--accent-ink);outline-offset:2px}
 @media(pointer:coarse){:root .choice-menu [role=option]{min-height:46px}}
+/* Etiquetas tonales. Las muestras y los colores asignados manualmente conservan su valor. */
+.bg-bento .task-pill[style*="--task-pill-fill:var("],
+.bg-bento .client-plan .cs-pill:is(.cs-todo,.cs-doing,.cs-review,.cs-done){
+  --tag-tone:var(--task-pill-fill,var(--tone));
+  background:color-mix(in srgb,var(--tag-tone) 14%,var(--b-card));
+  color:color-mix(in srgb,var(--tag-tone) 20%,var(--b-ink));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tag-tone) 23%,var(--b-card))
+}
+.bg-bento .task-pill .menu-icon{color:color-mix(in srgb,var(--tag-tone,currentColor) 40%,currentColor)}
+
 /* La aprobación es independiente del cierre. El detalle abierto conserva todo su contraste. */
 :root.bg-bento{
   --completed-paper:color-mix(in srgb,var(--b-muted) 12%,var(--b-card));
