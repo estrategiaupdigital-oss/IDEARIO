@@ -188,3 +188,15 @@
 :root #app #contenido tr.is-completed .task-pill{
   filter:saturate(.2)
 }
+
+/* Identidad temporal del tablero. La preferencia guardada sigue intacta. */
+:root.bg-bento[data-brand-theme]{
+  --ds-canvas:color-mix(in srgb,var(--accent) 10%,var(--base-raised));
+  --b-card:color-mix(in srgb,var(--accent) 5%,var(--base-sheet));
+  --b-raised:color-mix(in srgb,var(--accent) 13%,var(--base-raised))
+}
+:root.bg-bento[data-brand-theme][data-finish=ink]{
+  --ds-canvas:color-mix(in srgb,var(--accent) 15%,var(--base-sheet));
+  --b-card:color-mix(in srgb,var(--accent) 9%,var(--base-sheet));
+  --b-raised:color-mix(in srgb,var(--accent) 19%,var(--base-raised))
+}

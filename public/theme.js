@@ -230,7 +230,19 @@ const timelinePaletteIndexes = {
   teamwork:[0,1,2,3,4]
 }
 
-let lastPalette, lastAppearance
+let lastPalette, lastAppearance, brandAccent = ''
+// Deja margen para el contraste del texto sobre los detalles de la fotografía.
+export function brandSurface(color) {
+  const ink = rgb(onColor(color))
+  let surface = color
+  for (let step = 1; contrast(surface,ink) < 7 && step <= 20; step++) {
+    surface = mixColor(color,255 - ink[0],step / 20)
+  }
+  return `rgb(${surface.join(' ')})`
+}
+export function setBrandAccent(color) {
+  brandAccent = color
+}
 function saveAppearance() {
   try { localStorage.setItem('nexo-appearance',JSON.stringify(appearance)) } catch {}
   applyAppearance()
@@ -259,12 +271,13 @@ function applyAppearance(view = location.hash.slice(1)) {
     : palette.baseIndex ?? (palette.group === 'scales' ? palette.colors.length - 1 : paletteSlots.indexOf(slot))
   const accentIndex = appearance.accent === 'section' ? defaultIndex : paletteSlots.indexOf(appearance.accent)
   const key = [appearance.palette,appearance.accent,appearance.customColor,appearance.neon,
-    appearance.finish,appearance.unified,appearance.backdrop,dark,accentIndex].join('/')
+    brandAccent,appearance.finish,appearance.unified,appearance.backdrop,dark,accentIndex].join('/')
   if (key === lastAppearance) return
   const glow = color => appearance.neon ? neonColor(color) : color
-  const accent = appearance.accent === 'custom' ? rgb(appearance.customColor) : glow(rgb(paletteColor(palette,accentIndex)))
-  const tint = appearance.accent === 'custom' ? appearance.customColor :
-    collections[appearance.palette]?.tint || paletteColor(palette,accentIndex)
+  const accent = brandAccent ? rgb(brandAccent) : appearance.accent === 'custom' ? rgb(appearance.customColor) : glow(rgb(paletteColor(palette,accentIndex)))
+  root.toggleAttribute('data-brand-theme',Boolean(brandAccent))
+  const tint = brandAccent || (appearance.accent === 'custom' ? appearance.customColor :
+    collections[appearance.palette]?.tint || paletteColor(palette,accentIndex))
   root.style.setProperty('--theme-tint',tint)
   root.classList.toggle('unified',appearance.unified)
   root.classList.toggle('neon',appearance.neon)

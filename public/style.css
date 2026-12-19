@@ -5673,7 +5673,8 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 .brand-banner-title [data-action=toggle-brand-summary]{margin-left:auto;width:38px;height:38px}
 .brand-banner-title [aria-expanded=true] .menu-icon{transform:rotate(-90deg)}
 .brand-banner-title [aria-expanded=false] .menu-icon{transform:rotate(90deg)}
-.brand-banner.compact-brand :is(.brand-art,.brand-banner-tools,.brand-summary){display:none}
+.brand-banner.compact-brand :is(.brand-banner-tools,.brand-summary){display:none}
+#contenido .brand-banner.compact-brand .brand-art{height:0}
 .brand-banner.compact-brand .brand-banner-main{grid-template-columns:auto minmax(0,1fr);padding:12px 16px;gap:12px}
 .brand-banner.compact-brand .brand-logo-edit{margin:0}
 .brand-banner.compact-brand .brand-logo{width:54px;height:54px;border-radius:14px;font-size:17px}
@@ -7151,3 +7152,39 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   #resumen .fx-next .fx-days{justify-content:center}
   #resumen .fx-next-task{font-size:13px}
 }
+
+/* La portada comparte el marco de la ficha y conserva su encuadre. */
+#contenido .brand-art{position:static;isolation:auto;overflow:visible;background:none;pointer-events:none}
+.brand-bleed,.brand-print svg,.brand-art::after{
+  position:absolute;inset:0;width:100%;height:100%;z-index:-1;overflow:hidden;pointer-events:none
+}
+.brand-art::after{content:"";background:color-mix(in srgb,var(--brand-tone) 14%,var(--b-card) 75%)}
+.brand-print svg{opacity:.22}
+#contenido [data-cover-tone] .brand-art::after{background:color-mix(in srgb,var(--cover-base) 86%,transparent)}
+#contenido [data-cover-tone]{
+  --cover-paper:color-mix(in srgb,var(--cover-base) 92%,var(--cover-ink));
+  --cover-line:color-mix(in srgb,var(--cover-ink) 22%,transparent);
+  --ink:var(--cover-ink);--muted:var(--cover-ink);--b-muted:var(--cover-ink);
+  --b-ink:var(--cover-ink);--b-raised:var(--cover-paper);--surface:var(--cover-paper);
+  --raised:var(--cover-paper);--accent-ink:var(--cover-ink);--plot-primary:var(--cover-ink);
+  --line:var(--cover-line);--ds-divider:var(--cover-line);--b-track:var(--cover-line);
+  --ds-critical:var(--cover-ink);color:var(--cover-ink)
+}
+#app #contenido [data-cover-tone] :is(.brand-card-name,.brand-banner-title h1,.brand-summary dd,.brand-summary dt .menu-icon,.brand-banner-title p span,.brand-progress,.brand-next button){
+  color:var(--cover-ink)
+}
+#app #contenido [data-cover-tone] .brand-next{background:transparent;border-top:1px solid var(--cover-line)}
+#app #contenido [data-cover-tone]:is(.brand-overview-card,.brand-banner) :is(.brand-next time,.brand-health,.brand-banner-tools>button){
+  background:var(--cover-paper);color:var(--cover-ink);border-color:var(--cover-line)
+}
+#app #contenido [data-cover-tone] .brand-health::before{background:currentColor}
+#app #contenido [data-cover-tone] .brand-logo{border-color:var(--cover-paper)}
+#app #contenido [data-cover-tone] .brand-banner-title button{background:var(--cover-paper);color:var(--cover-ink)}
+
+#app #contenido .brand-overview-card[data-cover-tone] .brand-summary{
+  margin:4px 12px 12px;padding:12px 10px 0;border-radius:16px;
+  background:color-mix(in srgb,var(--cover-base) 60%,transparent);
+  box-shadow:inset 0 0 0 1px var(--cover-line)
+}
+#app #contenido .brand-overview-card[data-cover-tone] .brand-summary dl>div{padding-left:10px}
+#app #contenido .brand-overview-card[data-cover-tone] .brand-summary dl>div:first-child{padding-left:0}

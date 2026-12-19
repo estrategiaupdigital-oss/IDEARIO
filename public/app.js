@@ -1,4 +1,4 @@
-import { paletteSlots, rgb, neonColor, collections, appearancePalettes, paletteGroups, paletteColor, paletteOrder, finishes, appearanceModes, robotStyles, appearance, hexColor, systemTheme, onColor, saveAppearance, applyAppearance } from './theme.js'
+import { brandSurface, setBrandAccent, paletteSlots, rgb, neonColor, collections, appearancePalettes, paletteGroups, paletteColor, paletteOrder, finishes, appearanceModes, robotStyles, appearance, hexColor, systemTheme, onColor, saveAppearance, applyAppearance } from './theme.js'
 import { approvedClass } from './controls.js'
 
 const app = document.querySelector('#app')
@@ -1718,9 +1718,13 @@ function brandHash(key) {
   return hash
 }
 
-function brandTone(key) {
+function brandSlot(key) {
   const hash = brandHash(key)
-  const tone = homeTones[((hash ^ (hash >>> 16)) >>> 0) % homeTones.length]
+  return homeTones[((hash ^ (hash >>> 16)) >>> 0) % homeTones.length]
+}
+
+function brandTone(key) {
+  const tone = brandSlot(key)
   return `--brand-tone:var(--palette-${tone});--brand-ink:var(--palette-${tone}-ink)`
 }
 
@@ -1886,12 +1890,16 @@ function render() {
 
 function renderWorkspace() {
   app.querySelector(':is(.date-popover,.brand-filter-panel):popover-open')?.hidePopover()
-  applyAppearance(route)
   inlineEdit?.cleanup?.()
   inlineEdit = null
   document.body.classList.toggle('home-view', route === 'home')
   const page = findPage()
   const brand = currentBrand()
+  const profile = brand && state.brandProfiles?.find(item => item.key === brand.key)
+  const artwork = workspaceImage(profile?.cover) || workspaceImage(profile?.photo)
+  const fallback = brand?.key ? paletteColor(appearancePalettes[appearance.palette],paletteSlots.indexOf(brandSlot(brand.key))) : ''
+  setBrandAccent(brandColors.get(artwork) || fallback)
+  applyAppearance(route)
   const sidebarScroll = app.querySelector('.sidebar-body')?.scrollTop
   const title = brand?.name || page?.title || ({ home: 'Inicio', brands: 'Marcas', calendar: 'Calendario', timeline: 'Cronograma', projects: 'Proyectos', people: 'Equipo' })[route] || 'Página'
   const oldTimelineBoard = app.querySelector('.timeline-board-scroll')
@@ -1952,6 +1960,7 @@ function renderWorkspace() {
     </main>
     <div id="task-options" class="brand-options" popover></div>
     <div id="brand-options" class="brand-options" popover></div>`
+  if (route.startsWith('brands')) syncBrandColors()
   syncAssistantPosition()
   syncSidebar()
   if (sidebarScroll) app.querySelector('.sidebar-body').scrollTop = sidebarScroll
@@ -3062,8 +3071,72 @@ function brandSummary(tasks,today) {
   return { open,health,stats }
 }
 
+// Muestreo local de imágenes de trabajo. No se guarda en los datos de la marca.
+const brandColors = new Map()
+function dominantBrandColor(img) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 32
+  const context = canvas.getContext('2d')
+  context.drawImage(img,0,0,32,32)
+  const pixels = context.getImageData(0,0,32,32).data
+  const buckets = new Map()
+  let best
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i+3] < 160) continue
+    const r = pixels[i], g = pixels[i+1], b = pixels[i+2]
+    const key = (r >> 5) * 64 + (g >> 5) * 8 + (b >> 5)
+    const bin = buckets.get(key) || { count:0, score:0, sum:[0,0,0] }
+    buckets.set(key,bin)
+    bin.count++
+    bin.score += Math.max(r,g,b) - Math.min(r,g,b) < 18 ? .18 : 1
+    bin.sum[0] += r
+    bin.sum[1] += g
+    bin.sum[2] += b
+    if (!best || bin.score > best.score) best = bin
+  }
+  return best && '#' + best.sum.map(v => Math.round(v / best.count).toString(16).padStart(2,'0')).join('')
+}
+
+function syncBrandColors() {
+  for (const card of app.querySelectorAll('.brand-overview-card,.brand-banner')) {
+    const cover = card.querySelector('.brand-cover-image')
+    const logo = card.querySelector('.brand-logo img')
+    function paint(img) {
+      if (!img || !card.isConnected) return
+      const src = img.src
+      const fallback = () => { if (img === cover) paint(logo) }
+      const ready = () => {
+        if (!card.isConnected) return
+        let color = brandColors.get(src)
+        if (!color) {
+          if (!img.naturalWidth) return fallback()
+          try { color = dominantBrandColor(img) } catch { return fallback() }
+          if (!color) return fallback()
+          if (brandColors.size >= 100) brandColors.delete(brandColors.keys().next().value)
+          brandColors.set(src,color)
+        }
+        card.style.setProperty('--brand-tone',color)
+        card.style.setProperty('--cover-ink',onColor(rgb(color)))
+        card.style.setProperty('--cover-base',brandSurface(rgb(color)))
+        card.dataset.coverTone = ''
+        if (card.classList.contains('brand-banner')) {
+          setBrandAccent(color)
+          applyAppearance(route)
+        }
+      }
+      if (brandColors.has(src) || img.complete) ready()
+      else {
+        if (card.classList.contains('brand-banner')) img.loading = 'eager'
+        img.addEventListener('load',ready,{ once:true })
+        img.addEventListener('error',fallback,{ once:true })
+      }
+    }
+    paint(cover || logo)
+  }
+}
+
 function brandArtwork(key,cover,frame) {
-  if (cover) return `<div class="brand-art" aria-hidden="true"><img class="brand-cover-image" loading="lazy" decoding="async" src="${esc(cover)}" style="${brandCoverStyle(frame)}" alt=""></div>`
+  if (cover) return `<div class="brand-art" aria-hidden="true"><div class="brand-bleed"><img class="brand-cover-image" loading="lazy" decoding="async" src="${esc(cover)}" style="${brandCoverStyle(frame)}" alt=""></div></div>`
   // La misma marca conserva su ilustración al cambiar de vista u ordenar el directorio.
   const patterns = [
     '<path d="M-15 80 Q88 -45 175 44 T370 0" stroke-width="43"/><path d="M-15 112 Q88 -13 175 76 T370 32" stroke-width="5"/>',
@@ -3426,6 +3499,7 @@ function adjustBrandCover() {
   }), null,'Guardar ajuste')
   const preview = form.querySelector('.cover-adjust-preview img')
   const live = app.querySelector('.brand-cover-image')
+  if (live?.clientHeight) form.querySelector('.cover-adjust-preview').style.aspectRatio = live.clientWidth / live.clientHeight
   const original = live?.getAttribute('style') || ''
   const update = () => { const style = brandCoverStyle(readPersonImageFrame(form)); preview.setAttribute('style',style); live?.setAttribute('style',style) }
   form.addEventListener('input',event => { if (event.target.matches('[data-frame-axis]')) update() })
