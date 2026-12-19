@@ -1,7 +1,34 @@
+/* Contrato de superficies. La paleta aporta el matiz y las series, el modo aporta la luminosidad. */
+:root.bg-bento {
+  --base-sheet:#fff;--base-raised:#f2f2f0;--base-ink:#111;--base-muted:#545650;
+  --menu-shadow:0 6px 20px #0002;--cover-shade:#10121c73;
+  --tone-source:color-mix(in srgb,var(--theme-tint) 40%,var(--accent));
+  --b-card:color-mix(in srgb,var(--tone-source) 2%,var(--base-sheet));
+  --b-raised:color-mix(in srgb,var(--tone-source) 9%,var(--base-raised));
+  --b-ink:color-mix(in srgb,var(--tone-source) 5%,var(--base-ink));
+  --b-muted:color-mix(in srgb,var(--tone-source) 6%,var(--base-muted));
+  --b-edge:color-mix(in srgb,var(--b-ink) 9%,var(--b-card));
+  --b-line:color-mix(in srgb,var(--b-ink) 13%,var(--b-card));
+  --b-track:color-mix(in srgb,var(--plot-primary) 12%,var(--b-card));
+  --b-pill:var(--b-card);--b-pill-hover:var(--b-raised);
+  --b-active:var(--accent);--b-on-active:var(--on-accent);
+  --b-shadow:none;--b-shadow-hover:none;--b-glow:transparent;
+  --feature-edge:color-mix(in srgb,var(--on-accent) 18%,var(--accent));
+  --feature-soft:color-mix(in srgb,var(--on-accent) 7%,var(--accent));
+  --panel-secondary:color-mix(in srgb,var(--palette-sky) 12%,var(--b-card));
+  --panel-tertiary:color-mix(in srgb,var(--palette-purple) 12%,var(--b-card));
+  --focus-ring:var(--accent-ink);--series-plan:var(--plot-sky);--series-done:var(--plot-green);
+  --field-surface:color-mix(in srgb,var(--b-card) 53%,var(--b-raised));
+  --field-line:color-mix(in srgb,var(--b-muted) 35%,var(--field-surface));
+}
+:root.bg-bento[data-theme=dark]{
+  --base-sheet:#151515;--base-raised:#1f1f1f;--base-ink:#f3f3f1;--base-muted:#bcbdba
+}
+
 /* Superficies y estados comunes */
 :root :is(.choice-menu,.task-picker[popover],.date-popover,.tab-menu,.account-menu,.brand-filter-panel,#task-options){
   background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:17px;
-  box-shadow:0 12px 40px #0003,0 2px 8px #0001;scrollbar-width:thin;overscroll-behavior:contain
+  box-shadow:var(--menu-shadow);scrollbar-width:thin;overscroll-behavior:contain
 }
 :root .choice-menu{position:fixed;inset:auto;margin:0;overflow:auto;padding:6px;max-width:calc(100vw - 16px)}
 :root .choice-menu:popover-open{display:flex;flex-direction:column;gap:3px}
@@ -22,7 +49,7 @@
 :root .choice-menu button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
 :root select[aria-expanded=true]{outline:2px solid var(--accent-ink);outline-offset:2px}
 @media(pointer:coarse){:root .choice-menu [role=option]{min-height:46px}}
-:root{--approved:#2bd489;--approved-bg:color-mix(in srgb,var(--approved) 14%,var(--surface))}
+:root{--approved:var(--plot-green,var(--accent-ink));--approved-bg:color-mix(in srgb,var(--approved) 14%,var(--surface))}
 :root #app #contenido :is(.agenda-row,.timeline-card,.task-outline-item,.cal-event,.timeline-event).is-approved,
 :root #app #contenido :is(.brand-table,.task-list-table) tr.is-approved>td,
 :root .client-plan :is(.cs-item,.cs-events button,article).is-approved{

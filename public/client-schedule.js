@@ -28,8 +28,8 @@ const statusIcons = {
   review:icon('M2 12Q12-3 22 12Q12 27 2 12 M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0'),
   done:icon('M4 4h16v16H4z M8 12l3 3 5-6')
 }
-function listPill(label,color,symbol) {
-  let style = ''
+function listPill(label,color,symbol,slot) {
+  let style = slot ? ` style="background:var(--palette-${slot});color:var(--on-palette-${slot})"` : ''
   if (/^#[\da-f]{6}$/i.test(color)) {
     const [r,g,b] = [1,3,5].map(start => {
       const c = parseInt(color.slice(start,start+2),16)/255
@@ -40,11 +40,12 @@ function listPill(label,color,symbol) {
   }
   return `<span class="cs-pill"${style} title="${esc(label)}">${symbol}<span>${esc(label)}</span></span>`
 }
-const statusTag = task => listPill(task.status,task.statusColor || {todo:'#8b5cf6',doing:'#38bdf8',review:'#ec4899',done:'#22c55e'}[task.stage],statusIcons[task.stage])
+const statusSlots = {todo:'purple',doing:'sky',review:'pink',done:'green'}
+const formatSlots = {reel:'cyan',carrusel:'orchid',historia:'pink',imagen:'gold'}
+const statusTag = task => listPill(task.status,task.statusColor,statusIcons[task.stage],statusSlots[task.stage])
 const formatTag = task => {
-  const colors = { reel:'#22d3ee',carrusel:'#d946ef',historia:'#ec4899',imagen:'#facc15' }
-  const color = task.formatColor || (task.format && (colors[task.format.toLowerCase()] || '#8b5cf6'))
-  return listPill(task.format || 'Sin formato',color,listIcon)
+  const slot = task.format && (formatSlots[task.format.toLowerCase()] || 'purple')
+  return listPill(task.format || 'Sin formato',task.formatColor,listIcon,slot)
 }
 
 function links(value,label,renderLink) {

@@ -1,4 +1,7 @@
+import { applyAppearance, appearance, systemTheme } from './theme.js'
 import { createSchedule } from './client-schedule.js'
+applyAppearance('timeline')
+systemTheme.addEventListener('change',() => { if (appearance.mode === 'system') applyAppearance('timeline') })
 const mountSchedule = createSchedule()
 // Página pública del cronograma compartido (sin registro ni inicio de sesión).
 const token = location.pathname.split('/').pop()

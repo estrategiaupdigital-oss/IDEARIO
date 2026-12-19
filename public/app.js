@@ -1,3 +1,4 @@
+import { paletteSlots, rgb, neonColor, collections, appearancePalettes, paletteGroups, paletteColor, paletteOrder, appearanceModes, robotStyles, appearance, hexColor, systemTheme, onColor, saveAppearance, applyAppearance } from './theme.js'
 import { approvedClass } from './controls.js'
 
 const app = document.querySelector('#app')
@@ -43,181 +44,6 @@ if (desktopView) {
   }
 }
 
-const paletteSlots = ['gold','sky','green','red','cyan','pink','purple','orchid','cream','neutral-100']
-const shadeNames = ['Muy claro','Claro suave','Claro','Medio claro','Medio','Medio oscuro','Oscuro','Oscuro profundo','Muy oscuro']
-const rgb = hex => [1,3,5].map(start => parseInt(hex.slice(start,start+2),16))
-// Tonos neón: los mismos colores de la paleta, llevados a su versión fluorescente (más saturada y luminosa).
-const neonBrand = { '#FFC800':'#FFE81A','#86D2DB':'#4FE3FF','#3FF18B':'#2BFF7A','#FF240E':'#FF2D3D','#00E8FC':'#00F6FF',
-  '#FF3E96':'#FF2FB4','#752A9E':'#B23BFF','#D890D3':'#F35CFF','#FFEDE6':'#FFF4EE' }
-function neonColor(color) {
-  const hex = '#' + color.map(value => value.toString(16).padStart(2,'0')).join('').toUpperCase()
-  if (neonBrand[hex]) return rgb(neonBrand[hex])
-  const [r,g,b] = color.map(value => value / 255)
-  const max = Math.max(r,g,b), min = Math.min(r,g,b), light = (max + min) / 2, delta = max - min
-  if (delta < .12 || light > .9 || light < .08) return color
-  const sat = delta / (1 - Math.abs(2 * light - 1))
-  let hue = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4
-  hue = (hue * 60 + 360) % 360
-  const s2 = Math.min(1,Math.max(sat,.96)), l2 = Math.min(.62,Math.max(light,.52))
-  const c = (1 - Math.abs(2 * l2 - 1)) * s2, x = c * (1 - Math.abs((hue / 60) % 2 - 1)), m = l2 - c / 2
-  const [r2,g2,b2] = hue < 60 ? [c,x,0] : hue < 120 ? [x,c,0] : hue < 180 ? [0,c,x] : hue < 240 ? [0,x,c] : hue < 300 ? [x,0,c] : [c,0,x]
-  return [r2,g2,b2].map(value => Math.round((value + m) * 255))
-}
-const mixColor = (color,target,amount) => color.map(value => Math.round(value + (target - value) * amount))
-const tintHex = (hex,amount) => '#' + mixColor(rgb(hex),255,amount)
-  .map(value => value.toString(16).padStart(2,'0')).join('').toUpperCase()
-const shadeSteps = [.95,.84,.70,.56,.42,.29,.17,.08,0]
-const scalePalettes = {
-  poppy: ['Amapola','#FF3D00'],
-  cerise: ['Cereza','#F51D7E'],
-  violet: ['Violeta','#A200F2'],
-  imperial: ['Púrpura','#651DFF'],
-  crayola: ['Azul Crayola','#2979FF'],
-  azure: ['Azul celeste','#009DFF'],
-  gunmetal: ['Gris acero','#38454C'],
-  aqua: ['Turquesa','#00BCD4'],
-  amazonite: ['Amazonita','#00BFA5'],
-  harlequin: ['Arlequín','#64DD17'],
-  chrome: ['Amarillo cromo','#FFAB00'],
-  blaze: ['Naranja intenso','#FF6F00'],
-  chestnut: ['Castaño','#915039']
-}
-const mixPalettes = {
-  garnet: ['Granate','#C94F4E','#713046','#582133','#430D27'],
-  tropical: ['Tropical','#107A8A','#2CB977','#83E85A','#3B5441'],
-  sorbet: ['Sorbete','#FFF691','#FF8B5C','#F6587B','#E31748'],
-  peony: ['Peonía','#E97DC8','#F090D8','#F2A1E4','#F6E8E7'],
-  clay: ['Arcilla','#E7B4B3','#3F3B3A','#575151','#FDB062'],
-  emerald: ['Esmeralda','#DEE0EC','#E9C100','#0B8457','#11316C'],
-  ochre: ['Ocre','#FEFEB8','#E6C173','#C86F5D','#A03231'],
-  ink: ['Tinta y rojo','#F5ECED','#D72324','#3E3536','#000000'],
-  coast: ['Costa','#000000','#226089','#4592AE','#E3C4A8'],
-  glacier: ['Glaciar','#3D6DB9','#01D1FF','#00FFF1','#FAFBF6'],
-  lagoon: ['Laguna','#1E6261','#2D767F','#B4F2F1','#ECFFFB'],
-  iris: ['Iris','#A66CC1','#A7ACEC','#ACE7EF','#CEFFF0'],
-  coral: ['Coral','#FF5959','#FAD05A','#49BEB6','#075F63'],
-  ice: ['Hielo','#E8FFE8','#A7FFF3','#74F9FE','#00E1FF'],
-  opal: ['Ópalo','#34B5C4','#5BD2E9','#C59BEF','#F6BFE8'],
-  candy: ['Caramelo','#FBB1B0','#F0F696','#97F7D2','#F4B5FC']
-}
-const teamworkPalettes = {
-  'teamwork-pink': ['Rosa Teamwork','#F6C7E4','#FF93D7','#FF1BA7','#FF5CBD','#83145C','60'],
-  'teamwork-slate': ['Pizarra Teamwork','#757691','#454962','#1C1C35','#35364F','#0D1021','60'],
-  'teamwork-purple': ['Morado','#D4C5F8','#A98CF3','#895CF5','#6135DB','#403170','80'],
-  'teamwork-indigo': ['Índigo','#C3CBF8','#8C9DF0','#6D83E6','#435ACB','#2C3890','80'],
-  'teamwork-blue': ['Azul','#A5DFF8','#62C0EF','#469BEC','#3788E4','#2956A3','80'],
-  'teamwork-teal': ['Verde azulado','#B4EFEF','#82E7E9','#1CC7D5','#0091A5','#00586A','80'],
-  'teamwork-green': ['Verde','#B5F6DE','#8CF0C0','#7BDEA5','#54C38F','#4B8974','80'],
-  'teamwork-yellow': ['Amarillo','#FFEBB4','#FFD66C','#FFC638','#FFB41D','#D19252','80'],
-  'teamwork-orange': ['Naranja','#FFCDB5','#FF9E77','#FF7643','#F65322','#A82218','80'],
-  'teamwork-red': ['Rojo','#F8A5BE','#FF819F','#F12A60','#C8093F','#900519','80'],
-  'teamwork-brown': ['Marrón','#E4B589','#CF7C40','#C46318','#B34B00','#6D3612','80']
-}
-const teamworkNeutral = {
-  label:'Neutros',
-  group:'teamwork',
-  colors:['#F7F8FA','#F4F5F8','#EDF0F4','#E7EAF0','#DFE4ED','#D6DEE7','#CAD4DF','#C3C8D9','#AFB5C8','#A4AAC0'],
-  names:Array.from({ length:10 },(_,index) => `Tono ${(index + 1) * 10}`),
-  baseIndex:6,
-  timelineIndexes:[0,2,4,6,9]
-}
-const referenceSpectrum = {
-  group:'mixes',
-  colors:['#FEC35B','#5A8FEC','#68D552','#FD6F57','#59CFF2','#F95CA6','#9258F1','#DE5BED','#4BDAB8'],
-  names:['Amarillo','Azul','Verde','Coral','Celeste','Rosa','Morado','Fucsia','Turquesa'],
-  order:[0,3,5,7,6,1,4,8,2],
-  timelineIndexes:[6,1,5,2,3]
-}
-// Las colecciones coordinan el color principal, las superficies y las gráficas.
-const collections = {
-  nexo:{ name:'Ideario',tint:'#787882',neon:true },
-  graphiteLime:{ name:'Lima',tint:'#899575' },
-  marine:{ name:'Océano',tint:'#468DE5' },
-  bloom:{ name:'Orquídea',tint:'#AA76E6' },
-  dune:{ name:'Terracota',tint:'#D68251' },
-  forestMint:{ name:'Bosque',tint:'#379F81' }
-}
-const accentNames = ['Principal','Azul','Verde','Coral','Turquesa','Rosa','Violeta','Naranja','Crema']
-const appearancePalettes = {
-  ...Object.fromEntries(Object.entries({
-    marine:['#68BBFF','#7DD8FC','#54D3A0','#FF7766','#40D9D6','#FD8BB7','#998BFF','#FFBB65','#F4EDCD'],
-    bloom:['#C7A0FF','#7EBAFA','#6BD89C','#FF8970','#67DAED','#FF80B3','#916AF5','#FFA76F','#FFDBCE'],
-    dune:['#FF9064','#81BFF1','#92CB93','#EB5F52','#74CCCC','#FF8F9E','#AA8EF2','#FFC267','#FFE8C5'],
-    forestMint:['#5DE1AA','#72B0FF','#96D565','#FF715E','#62E5DA','#FF8CBB','#B18DEA','#F4AC55','#F1E5AB']
-  }).map(([key,colors]) => [key,{ label:collections[key].name,group:'brand',colors,names:accentNames }])),
-
-  graphiteLime:{
-    label:'Lima',group:'brand',baseIndex:0,
-    colors:['#BEFA23','#7FC6FF','#42DCA0','#FF7967','#49E2DA','#FD80B4','#BCA0FF','#FFB052','#F8ECAE'],
-    names:['Lima','Azul','Menta','Coral','Turquesa','Rosa','Lavanda','Naranja','Crema']
-  },
-  nexo: {
-    label:'Ideario',
-    group:'brand',
-    colors:['#FFC800','#86D2DB','#3FF18B','#FF240E','#00E8FC','#FF3E96','#752A9E','#D890D3','#FFEDE6'],
-    names:['Amarillo','Azul cielo','Verde','Rojo','Cian','Rosa','Morado','Orquídea','Crema'],
-    order:[0,6,1,7,3,2,4,5,8]
-  },
-  ...Object.fromEntries(Object.entries(scalePalettes).map(([key,[label,base]]) => [
-    key,{ label,group:'scales',colors:shadeSteps.map(step => tintHex(base,step)),names:shadeNames }
-  ])),
-  ...Object.fromEntries(Object.entries(mixPalettes).map(([key,[label,...colors]]) => [
-    key,{ label,group:'mixes',colors,names:colors.map((_,index) => 'Color ' + (index + 1)) }
-  ])),
-  ...Object.fromEntries(Object.entries(teamworkPalettes).map(([key,[label,tint20,tint40,base,middle,deep,level]]) => [
-    key,{
-      label,group:'teamwork',colors:[tint20,tint40,base,middle,deep],
-      names:['Tono 20','Tono 40','Base','Tono ' + level,'Tono 100'],
-      order:level === '60' ? [0,1,3,2,4] : undefined,baseIndex:2
-    }
-  ])),
-  'teamwork-neutral':teamworkNeutral,
-  spectrum:{ ...referenceSpectrum,label:'Espectro' },
-  'spectrum-pastel':{ ...referenceSpectrum,label:'Espectro pastel',colors:referenceSpectrum.colors.map(color => tintHex(color,.52)) }
-}
-const paletteGroups = { brand:'Ideario', scales:'Escalas de color', mixes:'Combinaciones', teamwork:'Teamwork' }
-const previousPalettes = {
-  ocean:'glacier', forest:'tropical', sunset:'sorbet', plum:'garnet', raspberry:'cerise', papaya:'poppy',
-  tangerine:'blaze', amber:'chrome', lime:'harlequin', leaf:'tropical', mint:'amazonite', turquoise:'aqua',
-  petrol:'lagoon', lavender:'iris', cherry:'cerise', mineral:'gunmetal', coffee:'chestnut'
-}
-const paletteColor = (palette,index) => palette.colors[index % palette.colors.length]
-const paletteOrder = palette => palette.order ?? palette.colors.map((_,index) => index)
-const normalizedAccent = () => {
-  const index = paletteSlots.indexOf(appearance.accent)
-  return index < 0 ? appearance.accent : paletteSlots[index % appearancePalettes[appearance.palette].colors.length]
-}
-const appearanceModes = { light:'Claro', dark:'Oscuro', system:'Sistema' }
-const robotStyles = {
-  classic:{ label:'Ario', color:'#b88ae8',left:'wink',right:'bright',
-    tone:'Cercano y alegre',greeting:'¡Qué bueno verte!',intro:'¿En qué te ayudo hoy?',gesture:'greet' },
-  gamer:{ label:'Gamer', color:'#c6f700',left:'pixel',
-    tone:'Juguetón y competitivo',greeting:'¡A jugar!',intro:'¿Cuál es la misión de hoy?',gesture:'spin' },
-  vision:{ label:'Visor', color:'#bb83f5',left:'open',
-    tone:'Curioso y preciso',greeting:'¡Todo a la vista!',intro:'¿Qué detalle quieres revisar?',gesture:'scan' },
-  sport:{ label:'Deportista', color:'#ff2929',left:'fast',
-    tone:'Enérgico y motivador',greeting:'¡Vamos con todo!',intro:'¿Qué meta nos ponemos hoy?',gesture:'hop' },
-  eco:{ label:'Eco', color:'#a5f300',left:'joy',
-    tone:'Tranquilo y paciente',greeting:'Vamos con calma.',intro:'¿Por dónde te gustaría empezar?',gesture:'love' },
-  genius:{ label:'Genio', color:'#ffc20d',left:'calm',
-    tone:'Analítico y didáctico',greeting:'¡Tengo una idea!',intro:'¿Qué quieres entender mejor?',gesture:'look' },
-  explorer:{ label:'Explorador', color:'#a265db',left:'focus',
-    tone:'Aventurero y curioso',greeting:'¡En marcha!',intro:'¿Qué vamos a descubrir hoy?',gesture:'peek' },
-  diver:{ label:'Buzo', color:'#00e1e8',left:'joy',right:'aqua',
-    tone:'Sereno y reflexivo',greeting:'¡Al agua!',intro:'¿En qué tema profundizamos?',gesture:'stretch' },
-  artist:{ label:'Artista', color:'#bc41f7',left:'happy',
-    tone:'Creativo y expresivo',greeting:'¡A crear!',intro:'¿A qué idea le damos forma?',gesture:'dance' },
-  digital:{ label:'Digital', color:'#00bfff',left:'joy',right:'arrow',
-    tone:'Ágil y directo',greeting:'¡En línea!',intro:'¿Qué necesitas resolver?',gesture:'scan' },
-  pilot:{ label:'Piloto', color:'#ffb12a',left:'joy',right:'aqua',
-    tone:'Decidido y organizado',greeting:'¡Despegamos!',intro:'¿Qué rumbo tomamos hoy?',gesture:'hop' },
-  music:{ label:'DJ', color:'#ae51ea',left:'joy',right:'open',
-    tone:'Rítmico y divertido',greeting:'¡Que suene!',intro:'¿Qué le da ritmo a tu día?',gesture:'dance' },
-  chef:{ label:'Chef', color:'#ff2828',left:'joy',right:'aqua',
-    tone:'Práctico e ingenioso',greeting:'¡Manos a la masa!',intro:'¿Qué vamos a preparar hoy?',gesture:'wink' }
-}
-const appearance = { robot:'classic', mode:'dark', palette:'graphiteLime', accent:'section', customColor:'#7C5CFC', neon:false, unified:true, backdrop:'bento' }
-const hexColor = value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)
 const idearioLetters = [
   ['i-cap','gold'],['d','purple'],['e','sky'],['a','orchid'],['r','red'],['i','green'],['o','cyan']
 ]
@@ -243,130 +69,6 @@ function animateIdearioLogo(previousColors = []) {
     ], { duration:640,delay:index * 75,easing:'ease-in-out',fill:'backwards' })
   })
 }
-const sectionColors = { home:'gold', brands:'purple', calendar:'cyan', timeline:'green', projects:'pink', people:'sky', page:'orchid' }
-const appearanceSection = view => (view.split('/')[0] === 'tasks' ? 'brands' : view.split('/')[0]) || 'home'
-const systemTheme = matchMedia('(prefers-color-scheme: dark)')
-try {
-  const saved = JSON.parse(localStorage.getItem('nexo-appearance'))
-  if (typeof saved?.robot === 'string' && Object.hasOwn(robotStyles,saved.robot)) appearance.robot = saved.robot
-  if (Object.hasOwn(appearanceModes,saved?.mode)) appearance.mode = saved.mode
-  const palette = Object.hasOwn(previousPalettes,saved?.palette) ? previousPalettes[saved.palette] : saved?.palette
-  if (Object.hasOwn(appearancePalettes,palette)) appearance.palette = palette
-  if (paletteSlots.includes(saved?.accent) || saved?.accent === 'custom') appearance.accent = saved.accent
-  if (hexColor(saved?.customColor)) appearance.customColor = saved.customColor
-  if (saved?.unified === false) appearance.unified = false
-  if (typeof saved?.neon === 'boolean') appearance.neon = saved.neon
-  // Bento es el único fondo: los demás fondos y los temas se quitaron de Apariencia.
-  appearance.backdrop = 'bento'
-  if (!localStorage.getItem('ideario-bento-1')) {
-    Object.assign(appearance,{ mode:'dark',palette:'graphiteLime',accent:'section',neon:false,unified:true })
-    localStorage.setItem('ideario-bento-1','1')
-  }
-  // Estilo limpio (referentes claros): se activa una sola vez en modo claro; se puede cambiar en Apariencia.
-  if (!localStorage.getItem('ideario-limpio-1')) {
-    appearance.mode = 'light'
-    localStorage.setItem('ideario-limpio-1','1')
-  }
-  localStorage.setItem('nexo-appearance',JSON.stringify(appearance))
-  appearance.accent = normalizedAccent()
-} catch {
-  // Appearance remains usable when storage is unavailable.
-}
-
-function luminance(values) {
-  return values.map(value => value / 255)
-    .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4)
-    .reduce((total,value,i) => total + value * [.2126,.7152,.0722][i],0)
-}
-
-function contrast(a,b) {
-  const l1 = luminance(a)
-  const l2 = luminance(b)
-  return (Math.max(l1,l2) + .05) / (Math.min(l1,l2) + .05)
-}
-
-const onColor = color => contrast(color,[0,0,0]) >= contrast(color,[255,255,255]) ? '#000000' : '#ffffff'
-
-function readableAccent(accent,dark) {
-  const background = dark ? [63,64,69] : [218,219,223]
-  const target = dark ? 255 : 0
-  let legible = accent
-  for (let step = 1; contrast(legible,background) < 5 && step <= 20; step++) {
-    legible = mixColor(accent,target,step / 20)
-  }
-  return `rgb(${legible.join(' ')})`
-}
-
-const timelinePaletteSlots = {
-  todo:'purple', doing:'cyan', review:'pink', done:'green', late:'red'
-}
-const timelinePaletteIndexes = {
-  scales:[3,5,6,7,8],
-  mixes:[null,0,1,2,3],
-  teamwork:[0,1,2,3,4]
-}
-
-let lastPalette, lastAppearance
-function saveAppearance() {
-  try { localStorage.setItem('nexo-appearance',JSON.stringify(appearance)) } catch {}
-  applyAppearance()
-}
-
-function applyAppearance(view = location.hash.slice(1)) {
-  const root = document.documentElement
-  // El fondo blanco usa siempre los colores claros.
-  const dark = appearance.backdrop !== 'white' && (appearance.mode === 'dark' || (appearance.mode === 'system' && systemTheme.matches))
-  const palette = appearancePalettes[appearance.palette]
-  // El acento automático se mantiene al navegar cuando el tema está unificado.
-  const slot = appearance.unified ? sectionColors.home : sectionColors[appearanceSection(view)] || 'gold'
-  const defaultIndex = !appearance.unified && palette.group === 'brand' ? paletteSlots.indexOf(slot)
-    : palette.baseIndex ?? (palette.group === 'scales' ? palette.colors.length - 1 : paletteSlots.indexOf(slot))
-  const accentIndex = appearance.accent === 'section' ? defaultIndex : paletteSlots.indexOf(appearance.accent)
-  const key = [appearance.palette,appearance.accent,appearance.customColor,appearance.neon,
-    appearance.unified,appearance.backdrop,dark,accentIndex].join('/')
-  if (key === lastAppearance) return
-  const glow = color => appearance.neon ? neonColor(color) : color
-  const accent = appearance.accent === 'custom' ? rgb(appearance.customColor) : glow(rgb(paletteColor(palette,accentIndex)))
-  const tint = appearance.accent === 'custom' ? appearance.customColor :
-    collections[appearance.palette]?.tint || paletteColor(palette,accentIndex)
-  root.style.setProperty('--theme-tint',tint)
-  root.classList.toggle('unified',appearance.unified)
-  root.classList.toggle('neon',appearance.neon)
-  root.classList.toggle('bg-neon',appearance.backdrop === 'neon')
-  root.classList.toggle('bg-white',appearance.backdrop === 'white')
-  root.classList.toggle('bg-bento',appearance.backdrop === 'bento')
-  root.dataset.theme = dark ? 'dark' : 'light'
-  root.dataset.palette = appearance.palette
-  root.style.setProperty('--accent',`rgb(${accent.join(' ')})`)
-  root.style.setProperty('--on-accent',onColor(accent))
-  const ink = readableAccent(accent,dark)
-  root.style.setProperty('--accent-ink',ink)
-  root.style.setProperty('--chart-accent',contrast(accent,dark ? [32,32,32] : [255,255,255]) >= 3 ? 'var(--accent)' : ink)
-  const paletteKey = `${appearance.palette}/${dark}/${appearance.neon}`
-  if (lastPalette !== paletteKey) {
-    for (const [i,name] of paletteSlots.entries()) {
-      const color = glow(rgb(paletteColor(palette,i)))
-      root.style.setProperty('--palette-' + name,`rgb(${color.join(' ')})`)
-      root.style.setProperty('--palette-' + name + '-ink',readableAccent(color,dark))
-      root.style.setProperty('--on-palette-' + name,onColor(color))
-    }
-    const timelineIndexes = palette.timelineIndexes ?? timelinePaletteIndexes[palette.group]
-    for (const [index,[stage,name]] of Object.entries(timelinePaletteSlots).entries()) {
-      const paletteIndex = timelineIndexes ? timelineIndexes[index] : paletteSlots.indexOf(name)
-      const color = paletteIndex === null
-        ? mixColor(rgb(palette.colors[0]),128,.72)
-        : glow(rgb(palette.colors[paletteIndex]))
-      root.style.setProperty('--timeline-' + stage,`rgb(${color.join(' ')})`)
-      root.style.setProperty('--timeline-' + stage + '-ink',readableAccent(color,dark))
-    }
-    lastPalette = paletteKey
-  }
-  const chrome = appearance.backdrop === 'neon' ? accent : appearance.backdrop === 'white' ? [255,255,255] : appearance.backdrop === 'bento' ? (dark ? [10,10,10] : [240,240,237]) :
-    rgb(tint).map((value,i) => Math.round(value*.08 + (dark ? [10,11,14] : [244,245,248])[i]*.92))
-  document.querySelector('meta[name="theme-color"]').content = '#' + chrome.map(value => value.toString(16).padStart(2,'0')).join('')
-  lastAppearance = key
-}
-
 function robotPreview(style) {
   return `<svg aria-hidden="true" class="bot-svg" viewBox="0 0 200 200" focusable="false">${robotArt(style,true)}</svg>`
 }
@@ -851,7 +553,7 @@ const build = '__IDEARIO_BUILD__'
 let appVersion = /^[a-f0-9]{12}$/.test(build) ? build : ''
 let versionNoticeShown = false
 const versionKey = 'ideario-version'
-const releaseNotes = 'Elige la marca al crear tareas. Los avisos se agrupan por fecha y las tareas aprobadas se destacan en verde. También renovamos los menús y la cabecera.'
+const releaseNotes = 'Tu paleta ahora acompaña toda la interfaz. Renovamos la agenda, el avance del equipo y las gráficas en ambos modos.'
 
 async function applyUpdate() {
   if (saving || hasInlineDraft() || outlineBusy() || modal.open) {
@@ -862,7 +564,7 @@ async function applyUpdate() {
     // Actualizar los tres archivos juntos antes de recargar evita volver a abrir la copia anterior.
     if (navigator.serviceWorker?.controller && 'caches' in window) {
       const cache = await caches.open('ideario-shell-v1')
-      await cache.addAll(['/','/app.js','/style.css','/controls.js','/controls.css'].map(path => new Request(path,{ cache:'reload' })))
+      await cache.addAll(['/','/app.js','/style.css','/theme.js','/controls.js','/controls.css'].map(path => new Request(path,{ cache:'reload' })))
     }
     location.reload()
   } catch {
@@ -1308,9 +1010,9 @@ function menuProfileCard(image,letters,name,role,photoFrame,account = false) {
       <div><strong class="mpc-name">${esc(name || 'Mi perfil')}</strong>${role ? `<small class="mpc-role">${esc(role)}</small>` : ''}</div>
     </div>
     ${stats.person ? `<dl class="mpc-stats">
-        <div><dt>Abiertas</dt><dd>${stats.open}</dd></div>
+        <div><dt>${menuIcon('clock')}Abiertas</dt><dd>${stats.open}</dd></div>
         <div><dt>Hechas</dt><dd>${stats.done}</dd></div>
-        <div><dt>Vencidas</dt><dd>${stats.late}</dd></div>
+        <div><dt>${menuIcon('alert')}Vencidas</dt><dd>${stats.late}</dd></div>
         ${account ? `<div><dt>Semana</dt><dd>${stats.week}</dd></div>` : ''}
     </dl>
     <div class="mpc-progress"><span>Progreso</span><b>${stats.percent}%</b><i style="--p:${stats.percent}%"></i></div>` :
@@ -2551,7 +2253,7 @@ function weekRow(row,today,open) {
       <span class="week-date ${counts.late ? 'late' : ''}">${due ? menuIcon('calendar') + (due === today ? 'Hoy' : esc(dateLabel(due))) : '—'}</span>
       <span class="week-team" title="${esc(names)}">${people.length ? `<span class="sr-only">${esc(names)}</span><span class="stack" aria-hidden="true">${people.slice(0,3).map(person => avatar(person,true)).join('')}${people.length > 3 ? `<small>+${people.length-3}</small>` : ''}</span>` : '—'}</span>
       <span class="week-health ${tone}">${menuIcon(tone === 'done' ? 'check' : tone === 'late' ? 'alert' : tone === 'review' ? 'review' : 'clock')}${health}</span>
-      <span class="week-progress">${progress < 0 ? '—' : `<i style="--progress:${progress}%" aria-hidden="true"></i>${progress}%`}</span>
+      <span class="week-progress">${progress < 0 ? '—' : `${progressDial(progress)}${progress}%`}</span>
     </summary>
     ${tasks.length ? `<div class="brand-week-counts">${metrics.map(([id,label]) => `<span${counts[id] ? '' : ' class="is-zero"'}><strong>${label}</strong> ${counts[id]}</span>`).join('')}</div>${renderList(tasks,today,!open)}` : '<p class="brand-week-empty">Sin entregas para este período.</p>'}
   </details>`
@@ -2661,12 +2363,12 @@ function renderHomeChart(today) {
   return `<section class="dashboard-panel home-chart" aria-label="Entregas del mes">
     <div class="home-chart-head">
       <div><strong class="home-chart-total">${inMonth.length}</strong><span>${inMonth.length === 1 ? 'entrega' : 'entregas'} en ${esc(monthLabel(month))}</span></div>
-      <ul class="home-chart-legend">${lines.map((line,i) => `<li><span style="--tone:var(--palette-${homeTones[i]})"></span>${esc(line.name)}</li>`).join('')}</ul>
+      <ul class="home-chart-legend">${lines.map((line,i) => `<li><span style="--tone:var(--plot-${homeTones[i]})"></span>${esc(line.name)}</li>`).join('')}</ul>
     </div>
     <svg class="home-chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
       ${[0.25,0.5,0.75].map(f => `<line class="grid" x1="0" x2="${W}" y1="${Math.round(H * f)}" y2="${Math.round(H * f)}"/>`).join('')}
       <line class="today" x1="${todayX}" x2="${todayX}" y1="0" y2="${H}"/>
-      ${lines.map((line,i) => `<polyline style="--tone:var(--palette-${homeTones[i]})" points="${line.points.map((v,d) => x(d) + ',' + y(v)).join(' ')}"/>`).join('')}
+      ${lines.map((line,i) => `<polyline style="--tone:var(--plot-${homeTones[i]})" points="${line.points.map((v,d) => x(d) + ',' + y(v)).join(' ')}"/>`).join('')}
     </svg>
     ${lines.length ? '' : '<p class="dashboard-empty">Asigna marcas a los proyectos para ver la gráfica.</p>'}
   </section>`
@@ -2711,7 +2413,7 @@ function renderHomeBrands(today) {
     const late = brand.tasks.filter(task => isOverdue(task,today)).length
     const percent = brand.tasks.length ? Math.round(done / brand.tasks.length * 100) : 0
     const photo = workspaceImage(state.brandProfiles?.find(entry => entry.key === brand.key)?.photo)
-    return `<button type="button" class="home-brand" data-action="open-brand" data-id="${esc(brandRoute(brand.key))}" style="--tone:var(--palette-${homeTones[i]})">
+    return `<button type="button" class="home-brand" data-action="open-brand" data-id="${esc(brandRoute(brand.key))}" style="--tone:var(--plot-${homeTones[i]})">
       <span class="home-brand-logo">${photo ? `<img decoding="async" src="${esc(photo)}" alt="">` : esc(initials(brand.name))}</span>
       <small>Marca</small><strong>${esc(brand.name)}</strong>
       <span class="home-brand-count">${brand.tasks.length} ${brand.tasks.length === 1 ? 'tarea' : 'tareas'}</span>
@@ -2748,7 +2450,7 @@ function renderAgenda(tasks,today) {
   const status = quickStatusRenderer()
   const tomorrow = calendarShift(today,1)
   return `<div class="agenda-head">
-    <div><h2 id="agenda-title">Agenda</h2><small>Desde esta semana</small></div>
+    <div><h2 id="agenda-title">Agenda <span class="agenda-total">${groups[agenda.filter].length}</span></h2><small>Desde esta semana</small></div>
     <label>${menuIcon('people')}<select aria-label="Filtrar tareas por responsable" data-agenda-person>${options(people,agenda.person)}</select></label>
   </div>
   <div class="agenda-filters" role="group" aria-label="Filtrar por fecha de entrega">
@@ -2767,7 +2469,7 @@ function renderAgenda(tasks,today) {
         <button type="button" data-action="find-task" data-id="${esc(task.id)}" title="Abrir tarea en ${esc(brand)}">
           <span class="agenda-logo" style="${brandTone(key || brand)}">${brandLogo(brand,logo)}</span>
           <span class="agenda-title"><strong>${esc(task.title || 'Sin nombre')}</strong>
-          <small title="${esc(label)}">${esc(label)}</small></span>
+          <small title="${esc(label)}"><b>${esc(brand)}</b> · ${esc(assigneeNames(task))}</small></span>
           <span class="agenda-due${late ? ' late' : task.due === today ? ' today' : ''}">${menuIcon(late ? 'alert' : 'calendar')}<span class="sr-only">${late ? 'Vencida' : 'Entrega'}</span>${esc(day)}</span>
           ${menuIcon('chevron')}
         </button>
@@ -2849,12 +2551,13 @@ function renderSummary(openBrands) {
       <section class="fx-card fx-open">
         <div class="fx-head"><h2>Tareas abiertas</h2><button class="fx-go" type="button" data-action="summary-filter" data-id="open" aria-label="Ver tareas abiertas" title="Ver tareas abiertas">${menuIcon('chevron')}</button></div>
         <strong class="fx-big">${openTasks.length}<small> de ${total}</small></strong>
-        <p class="fx-sub"><span>${matching.late.length} ${matching.late.length === 1 ? 'vencida' : 'vencidas'}</span> <span>${unassigned} sin responsable</span></p>
+        <div class="open-meter" aria-hidden="true"><i style="width:${total ? openTasks.length / total * 100 : 0}%"></i></div>
+        <p class="fx-sub"><span>${menuIcon('clock')}${matching.late.length} ${matching.late.length === 1 ? 'vencida' : 'vencidas'}</span> <span>${menuIcon('people')}${unassigned} sin responsable</span></p>
         <p class="fx-scope">Desde esta semana</p>
       </section>
       <section class="fx-card fx-next">
         <div class="fx-next-main">
-          <h2>Próxima entrega</h2>
+          <h2>${menuIcon('calendar')}Próxima entrega</h2>
           ${next ? `<strong class="fx-big">${next.due.slice(8,10)}<small> ${esc(new Intl.DateTimeFormat('es',{ month:'short' }).format(new Date(next.due + 'T12:00:00')).replace('.',''))}</small></strong>
           <button class="fx-next-task" type="button" data-action="edit-task" data-id="${esc(next.id)}">${esc(next.title)}</button>` : '<p class="fx-sub">Sin entregas próximas.</p>'}
         </div>
@@ -2868,7 +2571,7 @@ function renderSummary(openBrands) {
         <div class="home-bars-row">${metrics.map(([key,label]) => {
           const height = Math.max(6,Math.round(matching[key].length / Math.max(1,...metrics.map(([id]) => matching[id].length)) * 100))
           return `<button type="button" class="home-bar metric-${key}" data-action="summary-filter" data-id="${key}" aria-pressed="${summaryFilter === key}" aria-controls="summary-tasks" aria-label="${label}: ${matching[key].length}">
-            <strong>${matching[key].length}</strong><span class="home-bar-fill" style="height:${height}%"></span><small>${label}</small>
+            <strong>${matching[key].length}</strong><span class="home-bar-track"><span class="home-bar-fill" style="height:${height}%"></span></span><small>${label}</small>
           </button>`
         }).join('')}</div>
       </section>
@@ -3019,7 +2722,7 @@ function renderTimelineStats(tasks,today) {
     const total = stage === 'todo'
     return `<div class="${stage}${counts[stage] ? '' : ' is-zero'}">
       <dt>${menuIcon(total ? 'page' : icon)}<span>${total ? 'Tareas' : label}</span></dt>
-      <dd>${counts[stage]}</dd>
+      <dd>${counts[stage]}</dd>${!total && tasks.length ? progressDial(Math.round(counts[stage] / tasks.length * 100)) : ''}
     </div>`
   }).join('')}</dl>`
 }
@@ -3289,9 +2992,9 @@ function brandSummary(tasks,today) {
   const health = !tasks.length ? 'neutral' : late ? 'late' : open.length ? 'doing' : 'done'
   const stats = `<div class="brand-summary">
     <dl>
-      <div><dt>Tareas</dt><dd>${tasks.length}</dd></div>
-      <div><dt>Abiertas</dt><dd>${open.length}</dd></div>
-      <div ${late ? 'class="has-delay"' : ''}><dt>Vencidas</dt><dd>${late}</dd></div>
+      <div><dt>${menuIcon('page')}Tareas</dt><dd>${tasks.length}</dd></div>
+      <div><dt>${menuIcon('clock')}Abiertas</dt><dd>${open.length}</dd></div>
+      <div ${late ? 'class="has-delay"' : ''}><dt>${menuIcon('alert')}Vencidas</dt><dd>${late}</dd></div>
     </dl>
     <div class="brand-progress">Avance<span aria-hidden="true"><i style="width:${percent}%"></i></span><strong>${percent}%</strong></div>
   </div>`
@@ -4996,7 +4699,7 @@ function renderProjects() {
         </section>
       </div>
       <aside class="projects-side" aria-label="Seguimiento de proyectos">
-        <section class="project-panel projects-completion"><h2>Avance general</h2><strong>${percent}%</strong><p>${completed} de ${total} tareas completadas</p>
+        <section class="project-panel projects-completion"><h2>Avance general</h2><strong>${progressDial(percent)}${percent}%</strong><p>${completed} de ${total} tareas completadas</p>
           <progress aria-label="Avance general" value="${percent}" max="100"></progress>
         </section>
         <section class="project-panel" aria-labelledby="project-deliveries-title"><h2 id="project-deliveries-title">Próximas entregas</h2>
@@ -5078,9 +4781,9 @@ function renderPeople() {
             <span class="person-qr-switch" aria-hidden="true"></span><span>Compartir QR con clientes</span>
           </button>` : loginEnabled() && person.canShareClients ? `<p class="person-qr-badge">${menuIcon('check')} Puede compartir QR con clientes</p>` : ''}
         <dl class="profile-pro-stats">
-          <div><dt>Abiertas</dt><dd>${assigned.length - done}</dd></div>
+          <div><dt>${menuIcon('clock')}Abiertas</dt><dd>${assigned.length - done}</dd></div>
           <div><dt>Completadas</dt><dd>${done}</dd></div>
-          <div><dt>Avance</dt><dd>${percent}%</dd></div>
+          <div><dt>Avance</dt><dd>${progressDial(percent)}${percent}%</dd></div>
         </dl>
         <div class="profile-pro-actions">
           <button type="button" class="profile-pro-btn" data-action="edit-person" data-id="${esc(person.id)}" title="Editar perfil de ${esc(person.name)}">Editar</button>
@@ -5200,9 +4903,11 @@ const statusPillSlots = { todo:'purple',doing:'sky',review:'pink',done:'green' }
 const formatPillSlots = { reel:'cyan',carrusel:'orchid',historia:'pink',imagen:'gold' }
 const projectPillSlots = { lavender:'purple',blue:'sky',rose:'pink',green:'green',amber:'gold' }
 const priorityPillSlots = { baja:'green',media:'gold',alta:'red' }
-// Colores de etiqueta iguales para todo el equipo (no dependen del tema de cada persona).
-const teamLabelColors = { purple:'#8b5cf6',sky:'#38bdf8',pink:'#ec4899',green:'#22c55e',gold:'#facc15',cyan:'#22d3ee',orchid:'#d946ef',red:'#ef4444' }
-const teamSlotColor = slot => teamLabelColors[slot] || teamLabelColors.purple
+// Las etiquetas personalizadas del equipo tienen prioridad sobre el tema.
+function teamSlotColor(slot) {
+  const base = rgb(paletteColor(appearancePalettes[appearance.palette],paletteSlots.indexOf(slot)))
+  return '#' + (appearance.neon ? neonColor(base) : base).map(x => x.toString(16).padStart(2,'0')).join('')
+}
 function taskPillSlot(key,option) {
   const slots = { status:statusPillSlots,format:formatPillSlots,project:projectPillSlots,priority:priorityPillSlots }[key]
   const tone = key === 'status' ? option.stage : key === 'project'
@@ -5213,9 +4918,8 @@ function taskPillStyle(key,option) {
   const value = option.id
   const custom = state.taskLabelColors?.[labelColorKey(key,value)]
   const slot = taskPillSlot(key,option)
-  const color = hexColor(custom) ? custom : teamSlotColor(slot)
-  const fill = value ? color : 'var(--raised)'
-  const ink = value ? onColor(rgb(color)) : 'var(--muted)'
+  const fill = !value ? 'var(--raised)' : hexColor(custom) ? custom : `var(--palette-${slot})`
+  const ink = !value ? 'var(--muted)' : hexColor(custom) ? onColor(rgb(custom)) : `var(--on-palette-${slot})`
   return `--task-pill-fill:${fill};--task-pill-ink:${ink}`
 }
 function taskPill(key,option) {
@@ -5785,7 +5489,7 @@ function editEntity(kind, item) {
         <div class="appearance-modes person-background-options">
           <button class="appearance-mode" type="button" data-profile-background="gradient" aria-pressed="${backgroundStyle === 'gradient'}">
             <span class="appearance-mode-preview person-gradient" style="${profileGradientStyle(item?.gradientColor)}" aria-hidden="true">${check}</span>
-            <span>Degradado</span>
+            <span>Color sólido</span>
           </button>
           <button class="appearance-mode" type="button" data-profile-background="cover" aria-pressed="${backgroundStyle === 'cover'}">
             <span class="appearance-mode-preview person-cover-option" aria-hidden="true">
@@ -7301,6 +7005,10 @@ function assistantSnapshot(person = assistantPerson ?? personalAlertsId()) {
   }
 }
 
+function progressDial(percent) {
+  return `<svg class="progress-dial" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17"/><circle cx="20" cy="20" r="17" pathLength="100" stroke-dasharray="${percent} 100"/></svg>`
+}
+
 function renderAssistantHome({ matching,total,percent }) {
   const done = matching.done.length
   return `<aside class="day-side" aria-label="Equipo y asistente">
@@ -7373,8 +7081,8 @@ function renderHomeBrandUsage(today) {
     ${brands.length ? `<ul>${brands.map((brand,i) => {
       const done = brand.tasks.filter(task => task.status === 'done').length
       const percent = brand.tasks.length ? Math.round(done / brand.tasks.length * 100) : 0
-      return `<li><button type="button" data-action="open-brand" data-id="${esc(brandRoute(brand.key))}" style="--tone:var(--palette-${homeTones[i]})">
-        <span class="fx-brand-name">${esc(brand.name)}</span><span class="fx-brand-pct">${percent}%</span>
+      return `<li><button type="button" data-action="open-brand" data-id="${esc(brandRoute(brand.key))}" style="--tone:var(--plot-${homeTones[i]})">
+        <span class="fx-brand-name">${progressDial(percent)}<b>${esc(brand.name)}</b></span><span class="fx-brand-pct">${percent}%</span>
         <span class="fx-brand-bar"><span style="width:${percent}%"></span></span>
         <small class="fx-brand-meta">${done} de ${brand.tasks.length} ${brand.tasks.length === 1 ? 'tarea completada' : 'tareas completadas'}</small>
       </button></li>`

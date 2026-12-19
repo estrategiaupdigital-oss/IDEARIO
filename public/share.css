@@ -9,13 +9,13 @@
   --gold:#f7b500;--purple:#8b5cf6;--sky:#38bdf8;--orchid:#e879f9;--red:#fb7185;--green:#4ade80;--cyan:#22d3ee;
   font-family:"DM Sans",system-ui,sans-serif;font-size:14px;color:var(--ink);background:var(--canvas)
 }
-@media(prefers-color-scheme:dark){:root{
+:root[data-theme=dark]{
   color-scheme:dark;
   --canvas:#0d0e0e;--chrome:#111212;--surface:#1b1c1c;--raised:#252626;--inset:#131414;--line:#323434;
   --ink:#f5f6f2;--muted:#b4b7b6;--accent-ink:#befa23;
   --positive:#8cf6bc;--positive-bg:#1c3c34;--danger:#ffb0c2;--danger-bg:#472a38;
   --warning:#ffdc85;--warning-bg:#443920;--info:#aee6ff;--info-bg:#233b50
-}}
+}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;background:var(--canvas);color:var(--ink);-webkit-text-size-adjust:100%}
 h1,h2{font-family:Manrope,"DM Sans",sans-serif;letter-spacing:-.02em;margin:0}
@@ -32,7 +32,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 main{max-width:1400px;margin:0 auto;padding:22px clamp(12px,3vw,32px) 40px}
 .share-loading,.share-empty-month{color:var(--muted);text-align:center;padding:40px 0}
 .share-hero{display:flex;align-items:center;gap:16px;padding:20px;border:1px solid var(--line);border-radius:22px;
-  background:linear-gradient(120deg,color-mix(in srgb,var(--accent) 22%,var(--surface)),var(--surface) 70%)}
+  background:var(--surface)}
 .share-photo{width:64px;height:64px;flex:none;border-radius:18px;object-fit:cover;background:var(--accent);color:var(--on-accent)}
 .share-initial{display:grid;place-items:center;font:800 28px Manrope,sans-serif}
 .share-hero h1{font-size:clamp(24px,4vw,34px)}
@@ -122,10 +122,11 @@ dialog::backdrop{background:#0008}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 
 /* ===== Acabado refinado (igual que la app del equipo) ===== */
-@media(prefers-color-scheme:dark){:root{
-  --canvas:#0b0c10;--chrome:#0b0c10;--surface:#1b1e28;--raised:#262a36;--inset:#11131a;--line:#323644
-}}
-.share-hero{background:color-mix(in srgb,var(--accent) 10%,var(--surface));box-shadow:0 1px 2px #1018280d,0 1px 3px #1018280a}
+:root.bg-bento{
+  --canvas:var(--b-canvas);--chrome:var(--b-canvas);--surface:var(--b-card);--raised:var(--b-raised);--inset:var(--field-surface);
+  --ink:var(--b-ink);--muted:var(--b-muted);--line:var(--b-line)
+}
+.share-hero{background:var(--panel-secondary);border-color:var(--b-edge);box-shadow:none}
 .share-hero h1{letter-spacing:-.03em}
 .share-photo{border-radius:16px}
 .share-table-wrap{box-shadow:0 1px 2px #1018280d,0 1px 3px #1018280a}
