@@ -111,17 +111,21 @@
 .bg-bento .task-pill,
 .bg-bento .client-plan .cs-pill:is(.cs-todo,.cs-doing,.cs-review,.cs-done),
 .bg-bento .timeline-lane .timeline-card-footer [data-timeline-status]{
-  --tag-tone:var(--task-pill-fill,var(--tone,var(--accent)));
+  --tag-source:var(--task-pill-fill,var(--tone,var(--accent)));
+  --tag-tone:var(--tag-source);
   --tag-ink:color-mix(in srgb,var(--tag-tone) 32%,var(--b-ink));
-  background:color-mix(in srgb,var(--tag-tone) 12%,var(--b-card));
+  background:color-mix(in srgb,var(--tag-tone) 34%,var(--b-card));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tag-tone) 93%,var(--b-card));
+  border-radius:9px;
   color:var(--tag-ink)
 }
 @supports (color:oklch(from currentColor l c h)){
   .bg-bento :is(.task-pill,.cs-pill,[data-timeline-status]){
-    --tag-ink:oklch(from var(--tag-tone) clamp(.32,l,.43) min(c,.17) h)
+    --tag-tone:oklch(from var(--tag-source) .61 min(calc(c * 1.65),.25) h);
+    --tag-ink:oklch(from var(--tag-tone) clamp(.29,l,.38) min(c,.17) h)
   }
   .bg-bento[data-theme=dark] :is(.task-pill,.cs-pill,[data-timeline-status]){
-    --tag-ink:oklch(from var(--tag-tone) clamp(.79,l,.92) min(c,.15) h)
+    --tag-ink:oklch(from var(--tag-tone) clamp(.86,l,.94) min(c,.14) h)
   }
 }
 

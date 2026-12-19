@@ -868,13 +868,11 @@ const motionGroups = '.home-v3,.home-fx,.brand-overview-grid,.people-grid,.calen
 let navigationFrame = 0
 // Gráficos: las barras crecen al entrar en una pantalla (solo transform, sin afectar el diseño).
 function growBars(content) {
-  const vertical = content.querySelectorAll('.fx-bar-total,.fx-bar-done,.home-bar-fill')
-  const horizontal = content.querySelectorAll('.fx-brand-bar>span,.brand-progress i')
+  const horizontal = content.querySelectorAll('.fx-brand-bar>span,.brand-progress i,.status-track i')
   const grow = (element,i,axis) => element.animate([
     { transform:`scale${axis}(0)`,transformOrigin:axis === 'Y' ? '50% 100%' : '0 50%' },
     { transform:'none',transformOrigin:axis === 'Y' ? '50% 100%' : '0 50%' }
   ],{ duration:240,delay:Math.min(i * 18,120),easing:glide,fill:'backwards' })
-  vertical.forEach((element,i) => i < 40 && grow(element,i,'Y'))
   horizontal.forEach((element,i) => i < 20 && grow(element,i,'X'))
 }
 function animateNavigation(from, to, source) {
@@ -2606,14 +2604,21 @@ function renderSummary(openBrands) {
         <div class="fx-head"><h2>Tareas abiertas</h2><button class="fx-go" type="button" data-action="summary-filter" data-id="open" aria-label="Ver tareas abiertas" title="Ver tareas abiertas">${menuIcon('chevron')}</button></div>
         <strong class="fx-big">${openTasks.length}<small> de ${total}</small></strong>
         <div class="open-meter" aria-hidden="true"><i style="width:${total ? openTasks.length / total * 100 : 0}%"></i></div>
-        <p class="fx-sub"><span>${menuIcon('clock')}${matching.late.length} ${matching.late.length === 1 ? 'vencida' : 'vencidas'}</span> <span>${menuIcon('people')}${unassigned} sin responsable</span></p>
+        <div class="open-facts">
+          <span>${menuIcon('clock')}Vencidas<b>${matching.late.length}</b></span>
+          <span>${menuIcon('people')}Sin responsable<b>${unassigned}</b></span>
+          <span>${menuIcon('calendar')}Sin fecha<b>${undated}</b></span>
+        </div>
         <p class="fx-scope">Desde esta semana</p>
       </section>
       <section class="fx-card fx-next">
         <div class="fx-next-main">
           <h2>${menuIcon('calendar')}Próxima entrega</h2>
           ${next ? `<strong class="fx-big">${next.due.slice(8,10)}<small> ${esc(new Intl.DateTimeFormat('es',{ month:'short' }).format(new Date(next.due + 'T12:00:00')).replace('.',''))}</small></strong>
-          <button class="fx-next-task" type="button" data-action="edit-task" data-id="${esc(next.id)}">${esc(next.title)}</button>` : '<p class="fx-sub">Sin entregas próximas.</p>'}
+          <span class="next-brand">${esc(nameBy(state.projects,next.project)?.brand || 'Sin marca')}</span>
+          <button class="fx-next-task" type="button" data-action="edit-task" data-id="${esc(next.id)}">${esc(next.title)}</button>
+          <div class="next-owner">${menuIcon('people')}${esc(assigneeNames(next))}</div>
+          <div class="next-meta">${taskStatus(next)}${next.publishOn ? `<span>Publicación · ${esc(dateLabel(next.publishOn))}</span>` : ''}</div>` : '<p class="fx-sub">Sin entregas próximas.</p>'}
         </div>
         ${next ? `<div class="fx-days ${daysLeft <= 2 ? 'is-soon' : 'is-ok'}" aria-label="${daysLeft === 0 ? 'Se entrega hoy' : 'Faltan ' + daysLeft + (daysLeft === 1 ? ' día' : ' días')}">
           ${daysLeft === 0 ? '<strong class="fx-days-today">Hoy</strong>' : `<strong>${daysLeft}</strong><small>${daysLeft === 1 ? 'día' : 'días'}</small>`}
@@ -2622,10 +2627,10 @@ function renderSummary(openBrands) {
       ${renderMonthBars(today)}
       <section class="fx-card fx-states" aria-label="Tareas por estado">
         <div class="fx-head"><h2>Por estado</h2></div>
-        <div class="home-bars-row">${metrics.map(([key,label]) => {
-          const height = Math.max(6,Math.round(matching[key].length / Math.max(1,...metrics.map(([id]) => matching[id].length)) * 100))
-          return `<button type="button" class="home-bar metric-${key}" data-action="summary-filter" data-id="${key}" aria-pressed="${summaryFilter === key}" aria-controls="summary-tasks" aria-label="${label}: ${matching[key].length}">
-            <strong>${matching[key].length}</strong><span class="home-bar-track"><span class="home-bar-fill" style="height:${height}%"></span></span><small>${label}</small>
+        <div class="status-breakdown">${metrics.map(([key,label]) => {
+          const share = matching[key].length / Math.max(1,...metrics.map(([id]) => matching[id].length))
+          return `<button type="button" class="home-bar" data-action="summary-filter" data-id="${key}" aria-pressed="${summaryFilter === key}" aria-controls="summary-tasks" aria-label="${label}: ${matching[key].length}">
+            <span>${label}</span><span class="status-track"><i style="width:${share * 100}%"></i></span><strong>${matching[key].length}</strong>
           </button>`
         }).join('')}</div>
       </section>
@@ -7117,7 +7122,7 @@ function renderAssistantHome({ matching,total,percent }) {
   </aside>`
 }
 
-// Barras por mes: total de entregas y completadas (como "Price analytics").
+// Ambas series comparten escala y centros de columna con los controles mensuales.
 function renderMonthBars(today) {
   const month = today.slice(0,7)
   const months = Array.from({ length:10 },(_,i) => offsetMonth(month,i - 7))
@@ -7128,6 +7133,11 @@ function renderMonthBars(today) {
   const max = Math.max(1,...data.map(([,n]) => n))
   const now = data.find(([m]) => m === month)
   const label = m => new Intl.DateTimeFormat('es',{ month:'short',timeZone:'UTC' }).format(new Date(m + '-01T12:00:00Z')).replace('.','')
+  const level = n => 100 - n / max * 100
+  const series = (index,key) => {
+    const points = data.map((row,i) => `${i * 10 + 5},${level(row[index])}`).join(' ')
+    return `<g class="trend-${key}"><polygon points="5,100 ${points} 95,100"/><polyline points="${points}"/></g>`
+  }
   return `<section class="fx-card fx-chart" aria-label="Entregas por mes">
     <div class="fx-head"><h2>Entregas por mes</h2>
       <div class="fx-chips">
@@ -7136,11 +7146,12 @@ function renderMonthBars(today) {
     <strong class="fx-big">${now[1]}<small> en ${esc(monthLabel(month).split(' de ')[0])}</small></strong>
     <div class="fx-legend"><span class="fx-chip"><i class="total"></i>Programadas</span><span class="fx-chip"><i class="done"></i>Completadas</span></div>
     <div class="fx-bars" role="group" aria-label="Entregas por mes">
+      <div class="month-trend" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${series(1,'plan')}${series(2,'done')}</svg></div>
       ${data.map(([m,n,d]) => `<div class="fx-bar${m === month ? ' is-now' : ''}" tabindex="0" role="img"
         aria-label="${esc(monthLabel(m))}: ${n} programadas, ${d} completadas">
         <span class="fx-bar-info" aria-hidden="true">${esc(monthLabel(m))}<br>${n} programadas · ${d} completadas</span>
         <span class="fx-bar-value" aria-hidden="true">${n || ''}</span>
-        <span class="fx-bar-track"><span class="fx-bar-total" style="height:${Math.round(n / max * 100)}%"></span><span class="fx-bar-done" style="height:${Math.round(d / max * 100)}%"></span></span>
+        <span class="month-points" aria-hidden="true"><i style="top:${level(n)}%"></i><i style="top:${level(d)}%"></i></span>
         <small>${esc(label(m))}</small>
       </div>`).join('')}
     </div>
