@@ -132,53 +132,65 @@ function editAppearance() {
   const choices = (key,items) => Object.entries(items).map(([value,label]) =>
     `<button type="button" class="btn" data-theme-${key}="${value}" aria-pressed="${appearance[key] === value}">${label}</button>`
   ).join('')
-  openDialog('Apariencia', `<div class="appearance-panel theme-studio">
-    <fieldset class="appearance-display theme-mode"><legend>Modo de pantalla</legend>
-      <div class="theme-segments">${choices('mode',appearanceModes)}</div>
-    </fieldset>
-    <section class="appearance-settings" aria-labelledby="appearance-colors-heading">
-      <h3 id="appearance-colors-heading">Personalizar</h3>
-      <div class="appearance-settings-list">
-        <details class="appearance-setting">
-          <summary>${menuIcon('palette')}<span>Paleta de colores</span><span class="appearance-setting-value" data-current-palette></span>${menuIcon('chevron')}</summary>
-          <div class="appearance-setting-body">
-            <div class="appearance-palette-groups" role="group" aria-label="Familias de paletas">${Object.entries(paletteGroups).map(([key,label]) =>
-              `<button type="button" class="btn" data-palette-group="${key}" aria-controls="appearance-palettes-${key}" aria-pressed="${activeGroup === key}">${label}</button>`
-            ).join('')}</div>
-            ${Object.keys(paletteGroups).map(group => `<div class="appearance-palettes" id="appearance-palettes-${group}" data-palette-panel="${group}" ${activeGroup === group ? '' : 'hidden'}>
-              ${Object.entries(appearancePalettes).filter(([,scheme]) => scheme.group === group).map(([key,scheme]) => `<button type="button" class="btn" data-theme-palette="${key}" aria-pressed="${appearance.palette === key}">
-                <span class="appearance-preview" aria-hidden="true">${paletteOrder(scheme).map(index => `<span style="background:${scheme.colors[index]}"></span>`).join('')}</span>
-                ${scheme.label}
-              </button>`).join('')}
-            </div>`).join('')}
-          </div>
-        </details>
-        <details class="appearance-setting">
-          <summary>${menuIcon('appearance')}<span>Color de acento</span><span class="appearance-setting-value" data-current-accent></span>${menuIcon('chevron')}</summary>
-          <div class="appearance-setting-body">
-            <div class="appearance-swatches"></div>
-            <div class="appearance-custom">
-              <input type="color" aria-label="Elegir color personalizado" value="${appearance.customColor}">
-              <input type="text" autocapitalize="characters" autocorrect="off" enterkeyhint="done" aria-label="Código hexadecimal del acento" value="${appearance.customColor}" maxlength="7" spellcheck="false" autocomplete="off">
-              ${choices('accent',{ custom:'Personalizado' })}
-            </div>
-          </div>
-        </details>
-        <button type="button" class="appearance-setting-link appearance-neon" data-unified-toggle aria-pressed="${appearance.unified}">
-          ${menuIcon('progress')}<span>Unificar el acento en toda la app</span><span class="appearance-switch" aria-hidden="true"><i></i></span>
-        </button>
-        <button type="button" class="appearance-setting-link appearance-neon" data-neon-toggle aria-pressed="${appearance.neon}">
-          ${menuIcon('palette')}<span>Tonos neón</span><span class="appearance-switch" aria-hidden="true"><i></i></span>
-        </button>
-        <button type="button" class="appearance-setting-link" data-action="edit-task-colors">
-          ${menuIcon('label')}<span>Colores de etiquetas</span>${menuIcon('chevron')}
-        </button>
+  const paletteCard = (key,scheme) => {
+    const order = paletteOrder(scheme)
+    const color = n => scheme.colors[order[n % order.length]]
+    return `<button type="button" class="palette-card" data-theme-palette="${key}" aria-pressed="${appearance.palette === key}">
+      <span class="palette-model" aria-hidden="true" style="--pm-main:${color(0)};--pm-2:${color(1)};--pm-3:${color(2)};--pm-4:${color(3)}">
+        <span class="pm-nav"><i></i><i></i><i></i></span>
+        <span class="pm-hero"><i></i><b></b></span>
+        <span class="pm-chart">${[48,72,40,92,60].map((h,i) => `<i style="height:${h}%;background:${i === 3 ? 'var(--pm-main)' : `var(--pm-${2 + i % 3})`}"></i>`).join('')}</span>
+      </span>
+      <span class="palette-strip" aria-hidden="true">${order.slice(0,9).map(index => `<i style="background:${scheme.colors[index]}"></i>`).join('')}</span>
+      <span class="palette-name">${scheme.label}${menuIcon('check')}</span>
+    </button>`
+  }
+  openDialog('Apariencia', `<div class="appearance-panel theme-studio appearance-pro">
+    <section class="appearance-themes" aria-labelledby="appearance-themes-heading">
+      <div class="appearance-section-head">
+        <div><h3 id="appearance-themes-heading">Tema de color</h3><p>La paleta tiñe el fondo, las tarjetas y los gráficos de toda la app.</p></div>
+        <span class="appearance-setting-value" data-current-palette></span>
       </div>
+      <div class="appearance-palette-groups" role="group" aria-label="Familias de paletas">${Object.entries(paletteGroups).map(([key,label]) =>
+        `<button type="button" class="btn" data-palette-group="${key}" aria-controls="appearance-palettes-${key}" aria-pressed="${activeGroup === key}">${label}</button>`
+      ).join('')}</div>
+      ${Object.keys(paletteGroups).map(group => `<div class="appearance-palettes palette-grid" id="appearance-palettes-${group}" data-palette-panel="${group}" ${activeGroup === group ? '' : 'hidden'}>
+        ${Object.entries(appearancePalettes).filter(([,scheme]) => scheme.group === group).map(([key,scheme]) => paletteCard(key,scheme)).join('')}
+      </div>`).join('')}
     </section>
-    <button type="button" class="ario-setting" data-robot-picker aria-haspopup="dialog">
-      ${robotPreview(appearance.robot)}<span>Estilo de Ario<small>${robotStyles[appearance.robot].label}</small></span>
-      ${menuIcon('chevron')}
-    </button>
+    <div class="appearance-side">
+      <section class="appearance-block" aria-labelledby="appearance-mode-heading">
+        <h3 id="appearance-mode-heading">Modo de pantalla</h3>
+        <div class="theme-segments">${choices('mode',appearanceModes)}</div>
+      </section>
+      <section class="appearance-block" aria-labelledby="appearance-accent-heading">
+        <div class="appearance-section-head"><h3 id="appearance-accent-heading">Color de acento</h3><span class="appearance-setting-value" data-current-accent></span></div>
+        <div class="appearance-swatches"></div>
+        <div class="appearance-custom">
+          <input type="color" aria-label="Elegir color personalizado" value="${appearance.customColor}">
+          <input type="text" autocapitalize="characters" autocorrect="off" enterkeyhint="done" aria-label="Código hexadecimal del acento" value="${appearance.customColor}" maxlength="7" spellcheck="false" autocomplete="off">
+          ${choices('accent',{ custom:'Personalizado' })}
+        </div>
+      </section>
+      <section class="appearance-block" aria-labelledby="appearance-more-heading">
+        <h3 id="appearance-more-heading">Ajustes</h3>
+        <div class="appearance-settings-list">
+          <button type="button" class="appearance-setting-link appearance-neon" data-unified-toggle aria-pressed="${appearance.unified}">
+            ${menuIcon('progress')}<span>Unificar el acento en toda la app</span><span class="appearance-switch" aria-hidden="true"><i></i></span>
+          </button>
+          <button type="button" class="appearance-setting-link appearance-neon" data-neon-toggle aria-pressed="${appearance.neon}">
+            ${menuIcon('palette')}<span>Tonos neón</span><span class="appearance-switch" aria-hidden="true"><i></i></span>
+          </button>
+          <button type="button" class="appearance-setting-link" data-action="edit-task-colors">
+            ${menuIcon('label')}<span>Colores de etiquetas</span>${menuIcon('chevron')}
+          </button>
+        </div>
+      </section>
+      <button type="button" class="ario-setting" data-robot-picker aria-haspopup="dialog">
+        ${robotPreview(appearance.robot)}<span>Estilo de Ario<small>${robotStyles[appearance.robot].label}</small></span>
+        ${menuIcon('chevron')}
+      </button>
+    </div>
   </div><footer><button type="button" class="btn" data-theme-undo>${menuIcon('undo')}Deshacer</button>
     <button type="button" class="btn primary" data-appearance-done>Listo</button></footer>`,'appearance')
   modal.querySelector('[data-robot-picker]').onclick = () => editRobotStyle(true)
