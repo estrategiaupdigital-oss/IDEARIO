@@ -27,7 +27,7 @@ Esta guía concreta la presentación Bento aprobada y complementa [MASTER.md](de
 
 ## 3. Color, identidad y preferencias
 
-La **paleta de marca** se llama Ideario (`nexo`). En la rama piloto, la **configuración inicial** usa Eléctrico (`electric`), modo claro, acento automático unificado, fondo Bento y neón desactivado. La selección guardada tiene prioridad. Conserva Lima (`graphiteLime`) y todas las combinaciones anteriores. Los códigos siguientes documentan el catálogo y solo se definen en la capa de tema.
+La **paleta de marca** se llama Ideario (`nexo`). La **configuración inicial** usa Eléctrico (`electric`), modo claro, acento automático unificado, fondo Bento y neón desactivado. La selección guardada tiene prioridad. Conserva Lima (`graphiteLime`) y todas las combinaciones anteriores. Los códigos siguientes documentan el catálogo y solo se definen en la capa de tema.
 
 | Posición de color | Lima | Ideario |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ La **paleta de marca** se llama Ideario (`nexo`). En la rama piloto, la **config
 
 Las posiciones identifican funciones dentro del catálogo. Por ejemplo, `gold` corresponde al verde lima en Lima. Conserva el logotipo multicolor, el icono «Id», las imágenes de marca y las personalidades de Ario.
 
-**Catálogo del piloto de 50 paletas.** Conserva nombres, claves, valores, orden del selector, escalas generadas y equivalencias de preferencias anteriores. Consulta los valores completos en `appearancePalettes`.
+**Catálogo de 50 paletas.** Conserva nombres, claves, valores, orden del selector, escalas generadas y equivalencias de preferencias anteriores. Consulta los valores completos en `appearancePalettes`.
 
 | Familia | Opciones |
 | --- | --- |
@@ -52,9 +52,9 @@ Las posiciones identifican funciones dentro del catálogo. Por ejemplo, `gold` c
 | Combinaciones · 18 | Granate, Tropical, Sorbete, Peonía, Arcilla, Esmeralda, Ocre, Tinta y rojo, Costa, Glaciar, Laguna, Iris, Coral, Hielo, Ópalo, Caramelo, Espectro, Espectro pastel |
 | Teamwork · 12 | Rosa Teamwork, Pizarra Teamwork, Morado, Índigo, Azul, Verde azulado, Verde, Amarillo, Naranja, Rojo, Marrón, Neutros |
 
-### Eléctrico · alcance del piloto
+### Eléctrico · identidad y aplicación
 
-La composición experimental se limita a Inicio. El selector y los roles cromáticos son compartidos. Para el resto de las vistas conserva las reglas vigentes hasta la aprobación visual de Inicio.
+La composición aprobada en Inicio se aplica a todo el espacio de trabajo, a las vistas de clientes y a las pantallas de acceso y privacidad. Reutiliza el selector y los roles comunes. Las preferencias guardadas prevalecen sobre los valores iniciales.
 
 | Uso en Eléctrico | Claro | Oscuro |
 | --- | --- | --- |
@@ -65,7 +65,7 @@ La composición experimental se limita a Inicio. El selector y los roles cromát
 
 Usa verde eléctrico `#BEFF00` para el acento inicial, lavanda `#AE9BF6` para entregas programadas, verde pastel `#A5F39B` para completadas y naranja `#FF542E` para alertas. Las gráficas y textos utilizan las variantes de contraste generadas. En esta colección las superficies permanecen neutras al personalizar el acento.
 
-En Inicio, usa `--ds-heading` (Manrope semibold) en títulos e indicadores y `--ds-body` (DM Sans) en contenido y controles. Reutiliza `--ds-widget` (24 px), `--ds-panel` (16 px), `--ds-pill` y `--ds-touch` (44 px). Conserva los cinco filtros de Agenda en una fila en celular, la tarjeta de avance en el acento activo con texto `--on-accent`, sus tres filtros y el panel de Ario con acción de contraste `--ds-inverse`. Los meses ofrecen el recuento al enfocar, tocar o pasar el puntero.
+Usa `--ds-heading` (Manrope semibold) en títulos e indicadores y `--ds-body` (DM Sans) en contenido y controles. Reutiliza `--ds-widget` (24 px), `--ds-panel` (16 px), `--ds-pill` y `--ds-touch` (44 px). En Inicio conserva los cinco filtros de Agenda en una fila en celular, la tarjeta de avance en el acento activo con texto `--on-accent`, sus tres filtros y el panel de Ario con acción de contraste `--ds-inverse`. Los meses ofrecen el recuento al enfocar, tocar o pasar el puntero.
 
 ### Claro, oscuro y sistema
 
@@ -97,16 +97,19 @@ Usa las variables del contexto del componente. El tema calcula los colores de co
 | Entrada de datos y menús | `--field-surface`, `--field-line`, `--menu-shadow` |
 | Éxito, advertencia, error e información | `--positive`, `--warning`, `--danger`, `--info` y sus fondos terminados en `-bg` |
 | Estado aprobado y etiquetas | `--approved`, `--approved-bg`, `--task-pill-fill`, `--task-pill-ink` |
+| Superposición y separador | `--ds-overlay` y `--ds-divider` |
+| Interacción y selección | `--ds-hover`, `--ds-selection`, `--ds-inverse` con `--ds-on-inverse` |
+| Revisión, confirmación y peligro | `--ds-review` con `--ds-review-ink`, `--ds-positive` con `--ds-positive-bg`, `--ds-critical` con `--ds-critical-bg` |
 | Series y pista | `--plot-primary`, `--series-plan`, `--series-done`, `--b-track` |
 
 Para un color secundario, empareja fondo y texto de la misma posición, por ejemplo `--palette-sky` con `--on-palette-sky`. Usa `--palette-sky-ink` para texto de ese tono sobre fondo neutro y `--plot-sky` para datos. En una tarjeta destacada aplica `--on-accent` también a los iconos, subtítulos y cifras. Evita asumir que el texto será negro.
 
 ## 5. Tipografía, geometría y ritmo
 
-- **Fuentes locales.** DM Sans para lectura, controles, cifras y títulos Bento. Manrope para los encabezados que ya la usan. Ambas se sirven en WOFF2 con `font-display: swap` y respaldo `system-ui, sans-serif`.
-- **Jerarquía.** Título de pantalla de 26–44 px según vista y ancho, alrededor de 28 px en celular. Título de módulo de 15–20 px, peso 500–650. Cuerpo de 14–16 px e interlineado de 1,4–1,6. Metadatos de 12–13 px. Reserva 11 px para etiquetas breves.
+- **Fuentes locales.** Manrope para títulos e indicadores y DM Sans para lectura y controles. Ambas se sirven en WOFF2 con `font-display: swap` y respaldo `system-ui, sans-serif`.
+- **Jerarquía.** Usa `--ds-title` para el título de pantalla (24–38 px), `--ds-subtitle` para el título de módulo (16–19 px) y `--ds-label` para las etiquetas (13 px). Cuerpo de 14–16 px e interlineado de 1,4–1,6. Metadatos de 12–13 px. Reserva 11 px para etiquetas breves.
 - **Cifras.** Usa `font-variant-numeric: tabular-nums` en fechas, tablas y métricas. Indicador principal de 34–48 px, secundarios de 24–30 px, peso 400 e interlineado 1. Mantén las unidades y el denominador próximos y en menor tamaño.
-- **Espacio.** La escala `--ds-1`, `--ds-2`, `--ds-3`, `--ds-4`, `--ds-5`, `--ds-6`, `--ds-8` corresponde a 4, 8, 12, 16, 20, 24 y 32 px. Usa 4–8 px entre icono y etiqueta, 12–16 px entre grupos y 16–24 px de relleno en tarjetas. La separación Bento habitual es 14 px y se compacta a 10 px en móvil.
+- **Espacio.** La escala `--ds-1`, `--ds-2`, `--ds-3`, `--ds-4`, `--ds-5`, `--ds-6`, `--ds-8` corresponde a 4, 8, 12, 16, 20, 24 y 32 px. Usa 4–8 px entre icono y etiqueta, 12–16 px entre grupos y 16–24 px de relleno en tarjetas. En contenedores fluidos usa `--ds-gap` (10–16 px) y `--ds-pad` (14–22 px).
 - **Forma.** Tarjetas principales de 24 px de radio como referencia, dentro de 20–28 px. Respeta las variantes compactas del componente. Interiores de 12–18 px y píldoras de 999 px. Usa `--ds-card-radius`, `--r-card`, `--r-inner` y `--r-control` según el contexto. Borde fino de 1 px cuando ayude a separar.
 
 ## 6. Componentes y estados
@@ -118,6 +121,8 @@ Para un color secundario, empareja fondo y texto de la misma posición, por ejem
 | Aprobación | En la lista del equipo, destaca la cabecera con el acento y conserva el panel editable neutro. En las demás vistas usa el tratamiento de aprobación compartido. Mantén texto o marca de verificación además del color. Distingue aprobación, finalización y publicación. |
 | Tablas y calendario | Encabezados suaves, columnas estables y divisores finos. Conserva el valor completo al abrir el detalle. Distingue hoy, selección, entrega, publicación, festivo y vencimiento con texto, icono o forma además del color. |
 | Marcas, proyectos y equipo | Identidad y nombre primero, métricas comparables después, progreso y próxima acción al final. Conserva las portadas, el encuadre y las iniciales de respaldo. |
+| Cronograma | En `.metric-tile`, coloca la etiqueta encima del dato. La cifra y el anillo comparten la segunda fila. Conserva la escala de actividad semanal, el día seleccionado y las cantidades legibles con teclado, puntero y tacto. |
+| Clientes | Comparte `.client-plan` entre la cuenta y el enlace público. Destaca la marca en la cabecera. Agrupa selector de vista, filtros y avance. En la lista, distingue el detalle abierto con un borde y una acción de cierre en contraste. Mantén los comentarios compartidos separados de las observaciones internas. |
 | Formularios y modales | Título, cierre accesible, etiquetas persistentes, controles agrupados y pie de acciones. En creación de tareas conserva la marca al principio. Permite desplazar el cuerpo con el teclado abierto. Mantén visibles los errores junto al campo. |
 | Avisos y comentarios | Agrupa avisos por fecha. Distingue categoría, hora, objeto y acción «Ver». Mantén el destino exacto del aviso. Separa las observaciones internas de las que puede ver el cliente. |
 | Vacío, carga y error | Explica el estado y ofrece el siguiente paso permitido. Conserva el espacio durante la carga. Evita envíos duplicados. Si falla el guardado, comunica el fallo y facilita la recuperación sin perder el borrador. |

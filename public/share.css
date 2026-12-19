@@ -80,14 +80,14 @@ main{max-width:1400px;margin:0 auto;padding:22px clamp(12px,3vw,32px) 40px}
 @keyframes share-flash{0%,40%{background:color-mix(in srgb,var(--accent) 28%,transparent)}100%{background:transparent}}
 .share-updated{display:inline-block;margin-top:4px;padding:2px 7px;border-radius:99px;background:var(--accent);color:var(--on-accent);font-size:10.5px;font-weight:700}
 .share-comments-btn{position:relative;white-space:nowrap}
-.share-badge{padding:2px 7px;border-radius:99px;background:var(--danger);color:#fff;font-size:10.5px}
+.share-badge{padding:2px 7px;border-radius:99px;background:var(--danger-bg);color:var(--danger);font-size:10.5px}
 .share-foot{margin-top:18px;text-align:center;color:var(--muted);font-size:12.5px}
 .share-closed{max-width:460px;margin:60px auto;text-align:center;padding:30px;border:1px solid var(--line);border-radius:22px;background:var(--surface)}
 .share-closed p{color:var(--muted)}
 dialog{width:min(560px,calc(100vw - 24px));max-height:min(86vh,720px);padding:0;border:1px solid var(--line);border-radius:20px;background:var(--surface);color:var(--ink);
   display:none;flex-direction:column}
 dialog[open]{display:flex;animation:share-in .2s ease-out}
-dialog::backdrop{background:#0008}
+dialog::backdrop{background:var(--ds-overlay)}
 @keyframes share-in{from{opacity:0;transform:translateY(10px) scale(.98)}}
 @keyframes share-toast-in{from{opacity:0;transform:translate(-50%,14px) scale(.97)}}
 .share-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line)}
@@ -105,7 +105,7 @@ dialog::backdrop{background:#0008}
 .share-comment-form .share-btn{justify-self:end}
 #share-toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));z-index:20;transform:translateX(-50%);width:max-content;max-width:min(380px,calc(100vw - 24px));
   display:flex;align-items:center;gap:10px;padding:9px 16px 9px 9px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font-weight:600;line-height:1.4;
-  box-shadow:0 12px 32px -10px #0f172a4d,0 2px 6px #0f172a14;animation:share-toast-in .32s cubic-bezier(.25,1,.5,1)}
+  box-shadow:none;animation:share-toast-in .32s cubic-bezier(.25,1,.5,1)}
 #share-toast[hidden]{display:none}
 .share-toast-icon{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:var(--positive-bg);color:var(--positive)}
 .share-toast-icon svg{width:17px;height:17px}
@@ -121,15 +121,37 @@ dialog::backdrop{background:#0008}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 
-/* ===== Acabado refinado (igual que la app del equipo) ===== */
+/* Cronograma público */
 :root.bg-bento{
   --canvas:var(--b-canvas);--chrome:var(--b-canvas);--surface:var(--b-card);--raised:var(--b-raised);--inset:var(--field-surface);
-  --ink:var(--b-ink);--muted:var(--b-muted);--line:var(--b-line)
+  --ink:var(--b-ink);--muted:var(--b-muted);--line:var(--ds-divider);
+  --positive:var(--ds-positive);--positive-bg:var(--ds-positive-bg);--danger:var(--ds-critical);--danger-bg:var(--ds-critical-bg);
+  --info:var(--ds-info);--info-bg:var(--ds-illustration)
 }
-.share-hero{background:var(--panel-secondary);border-color:var(--b-edge);box-shadow:none}
-.share-hero h1{letter-spacing:-.03em}
-.share-photo{border-radius:16px}
-.share-table-wrap{box-shadow:0 1px 2px #1018280d,0 1px 3px #1018280a}
+.share-hero{background:var(--accent);color:var(--on-accent);border-color:var(--feature-edge);border-radius:var(--ds-widget)}
+.share-hero>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.share-hero h1{font:var(--ds-title);letter-spacing:-.035em}
+.share-photo,.share-live{background:var(--on-accent);color:var(--accent)}
+.share-kicker,.share-month{color:inherit}
+.share-month{font:var(--ds-label);font-variant-numeric:tabular-nums}
+.share-help{line-height:1.55}
+.share-help strong{color:var(--ink)}
+.share-name input,.share-comment-form :is(textarea,select){min-height:var(--ds-touch);border-radius:14px;color:var(--ink)}
+.share-btn,.share-edit-btn{border-radius:var(--ds-pill)}
+.share-btn.primary{min-height:var(--ds-touch);padding-inline:20px}
+dialog,.share-closed{border-radius:var(--ds-widget)}
+.share-dialog-head h2{font:var(--ds-subtitle)}
+.share-thread li{border-radius:var(--ds-panel) var(--ds-panel) var(--ds-panel) 4px;overflow-wrap:anywhere}
+.share-thread li.team{border-radius:var(--ds-panel) var(--ds-panel) 4px var(--ds-panel);background:var(--ds-selection)}
+.share-comment-form{background:var(--raised)}
+.share-comment-form label{font:var(--ds-label)}
+.share-loading,.share-empty-month{background:var(--surface);border-radius:var(--ds-widget);padding-inline:var(--ds-pad)}
+@media(max-width:640px){
+  .share-name input,.share-comment-form :is(textarea,select){font-size:16px}
+  .share-hero>div{flex-basis:calc(100% - 68px)}
+  .share-live{margin-left:64px}
+}
+.share-table-wrap{box-shadow:none}
 .share-table th{text-transform:none;letter-spacing:0;font-size:12px;font-weight:650}
 .share-table tbody tr{transition:background-color .15s ease}
 .share-table tbody tr:hover{background:color-mix(in srgb,var(--raised) 55%,transparent)}

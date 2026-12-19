@@ -6,19 +6,24 @@
 <meta name="theme-color" content="#f0f1ec">
 <link rel="icon" href="/icon-192.png">
 <title>Política de privacidad · Ideario App</title>
+<link rel="stylesheet" href="/controls.css">
+<script type="module">
+  import { applyAppearance, appearance, systemTheme } from '/theme.js'
+  applyAppearance('home')
+  systemTheme.addEventListener('change', () => { if (appearance.mode === 'system') applyAppearance('home') })
+</script>
 <style>
-  :root{color-scheme:light dark;--ink:#171e26;--muted:#505a64;--bg:#f0f1ec;--surface:#fff;--line:#d9ddd6}
-  @media(prefers-color-scheme:dark){:root{--ink:#f2f3f7;--muted:#b4b9c6;--bg:#0b0c10;--surface:#1b1e28;--line:#2c3040}}
-  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "DM Sans",system-ui,sans-serif}
-  main{max-width:720px;margin:0 auto;padding:48px 22px 64px}
-  article{padding:34px 32px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}
-  h1{margin:0 0 6px;font-size:30px;letter-spacing:-.03em;line-height:1.15;text-wrap:balance}
-  h2{margin:28px 0 6px;font-size:18px}
-  p,li{color:var(--muted);text-wrap:pretty}
+  @font-face{font-family:"DM Sans";src:url("/fonts/dm-sans.woff2");font-display:swap;font-weight:400 800}
+  @font-face{font-family:Manrope;src:url("/fonts/manrope.woff2");font-display:swap;font-weight:400 800}
+  body{margin:0;background:var(--b-canvas,Canvas);color:var(--b-ink,CanvasText);font:16px/1.65 var(--ds-body,system-ui)}
+  main{max-width:760px;margin:auto;padding:clamp(16px,4vw,52px) 16px}
+  article{padding:clamp(20px,5vw,48px);border:1px solid var(--b-edge);border-radius:var(--ds-widget);background:var(--b-card)}
+  h1{margin:0 0 12px;font:var(--ds-title);letter-spacing:-.04em;text-wrap:balance}
+  h2{margin:28px 0 6px;padding-top:22px;border-top:1px solid var(--ds-divider);font:var(--ds-subtitle)}
+  p,li{color:var(--b-muted);text-wrap:pretty}
   ul{padding-left:20px}
-  a{color:inherit;text-underline-offset:3px}
-  .updated{margin:0 0 20px;font-size:14px}
-  @media(max-width:560px){article{padding:24px 20px}h1{font-size:25px}}
+  li::marker,a{color:var(--accent-ink);text-underline-offset:3px}
+  .updated{display:inline-block;margin:0 0 16px;background:var(--accent);color:var(--on-accent);padding:6px 12px;border-radius:var(--ds-pill);font:var(--ds-label)}
 </style>
 </head>
 <body>

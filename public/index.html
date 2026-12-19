@@ -19,19 +19,18 @@ try{var n=navigator,c=n.connection;if((n.deviceMemory&&n.deviceMemory<=3)||(n.ha
 </script>
 <style>
 /* Vista previa mientras carga: la app nunca se ve en blanco */
-.boot{min-height:100vh;padding:14px clamp(14px,2.4vw,32px);box-sizing:border-box;background:#08080a}
-:root[data-theme=light] .boot{background:#f3f4ef}
-.boot i{display:block;border-radius:22px;background:linear-gradient(100deg,#ffffff0d 30%,#ffffff1f 50%,#ffffff0d 70%) 0 0/300% 100%;animation:boot 1.2s ease-in-out infinite}
-:root[data-theme=light] .boot i{background-image:linear-gradient(100deg,#0000000a 30%,#00000014 50%,#0000000a 70%)}
+:root{--boot-bg:#101010;--boot-card:#202020;--boot-ink:#f7f7f7}
+:root[data-theme=light]{--boot-bg:#e9e9e9;--boot-card:#fff;--boot-ink:#101010}
+.boot{min-height:100vh;padding:14px clamp(14px,2.4vw,32px);box-sizing:border-box;background:var(--b-canvas,var(--boot-bg))}
+.boot i{display:block;border-radius:24px;background:var(--b-card,var(--boot-card));animation:boot 1.3s ease-in-out infinite alternate}
 .boot-top{display:flex;gap:12px;align-items:center}
 .boot-top i:first-child{width:140px;height:50px;border-radius:999px}.boot-top i:nth-child(2){flex:1;max-width:760px;height:50px;border-radius:999px;margin:0 auto}.boot-top i:last-child{width:170px;height:50px;border-radius:999px}
 .boot-title{width:min(420px,70%);height:54px;margin:44px 0 26px}
 .boot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}.boot-grid i{height:230px}
-@keyframes boot{from{background-position:100% 0}to{background-position:0 0}}
+@keyframes boot{from{opacity:.65}to{opacity:1}}
 @media(max-width:700px){.boot-top i:nth-child(2){display:none}.boot-title{margin:30px 0 18px}.boot-grid i{height:150px}}
 @media(prefers-reduced-motion:reduce){.boot i{animation:none}}
-.boot-note{margin:0 0 14px;padding:10px 14px;border-radius:14px;font:600 14px/1.4 system-ui,sans-serif;color:#d6d6de;background:#ffffff12}
-:root[data-theme=light] .boot-note{color:#3a3a48;background:#0000000d}
+.boot-note{margin:0 0 14px;padding:10px 14px;border-radius:14px;font:600 14px/1.4 system-ui,sans-serif;color:var(--boot-ink);background:var(--boot-card)}
 </style>
 <link id="workspace-style" rel="stylesheet" href="/style.css">
 <title>Ideario App · Espacio de trabajo</title>

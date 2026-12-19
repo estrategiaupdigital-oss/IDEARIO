@@ -31,6 +31,14 @@
   --ds-body:"DM Sans",system-ui,sans-serif;
   --ds-widget:24px;--ds-panel:16px;--ds-pill:999px;--ds-touch:44px;
   --ds-fast:160ms ease;
+  --ds-pad:clamp(14px,1.5vw,22px);--ds-gap:clamp(10px,1.1vw,16px);
+  --ds-title:650 clamp(24px,2.6vw,38px)/1.16 var(--ds-heading);
+  --ds-subtitle:650 clamp(16px,1.4vw,19px)/1.3 var(--ds-heading);
+  --ds-label:600 13px/1.4 var(--ds-body);
+  --ds-positive:var(--palette-green-ink);--ds-info:var(--palette-sky-ink);
+  --ds-positive-bg:color-mix(in srgb,var(--palette-green) 14%,var(--b-card));
+  --ds-overlay:color-mix(in srgb,var(--b-canvas) 65%,transparent);
+  --ds-hover:color-mix(in srgb,var(--b-ink) 5%,var(--b-raised));
   --ds-inverse:var(--b-ink);--ds-on-inverse:var(--b-card);
   --ds-selection:color-mix(in srgb,var(--plot-primary) 12%,var(--b-card));
   --ds-critical:var(--palette-red-ink);
@@ -51,7 +59,7 @@
 
 /* Superficies y estados comunes */
 :root :is(.choice-menu,.task-picker[popover],.date-popover,.tab-menu,.account-menu,.brand-filter-panel,#task-options){
-  background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:17px;
+  background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--ds-panel);
   box-shadow:var(--menu-shadow);scrollbar-width:thin;overscroll-behavior:contain
 }
 :root .choice-menu{position:fixed;inset:auto;margin:0;overflow:auto;padding:6px;max-width:calc(100vw - 16px)}
@@ -73,6 +81,7 @@
 :root .choice-menu button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
 :root select[aria-expanded=true]{outline:2px solid var(--accent-ink);outline-offset:2px}
 @media(pointer:coarse){:root .choice-menu [role=option]{min-height:46px}}
+.bg-bento .is-approved{--ds-review:var(--palette-green);--ds-review-ink:var(--on-palette-green)}
 :root{--approved:var(--plot-green,var(--accent-ink));--approved-bg:color-mix(in srgb,var(--approved) 14%,var(--surface))}
 :root #app #contenido :is(.agenda-row,.timeline-card,.task-outline-item,.cal-event,.timeline-event).is-approved,
 :root #app #contenido :is(.brand-table,.task-list-table) tr.is-approved>td,
@@ -84,3 +93,34 @@
 :root .client-plan :is(.cs-item,.cs-events button,article).is-approved{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--approved) 45%,transparent)}
 #app .is-approved .agenda-logo{margin-left:9px}
 #app .is-approved :is(.agenda-title,.task-outline-name) strong::before,.client-plan .is-approved .cs-title::before{content:"✓ ";font-weight:800}
+
+/* Controles y estados para el espacio de trabajo y los enlaces de clientes. */
+:root.bg-bento :is(.choice-menu,.task-picker[popover],.date-popover,.tab-menu,.account-menu,.brand-filter-panel){
+  padding:8px;background:var(--b-card);color:var(--b-ink);border-color:var(--ds-divider);
+  box-shadow:var(--menu-shadow);max-width:calc(100vw - 16px)
+}
+:root.bg-bento :is(.choice-menu,.tab-menu,.account-menu,.task-picker-options) :is([role=option],.tab-menu-item,[data-task-option]){
+  gap:10px;font:550 14px/1.4 var(--ds-body);border-radius:12px
+}
+:root.bg-bento .choice-menu [role=option][aria-selected=true]{
+  background:var(--ds-inverse);color:var(--ds-on-inverse)
+}
+:root.bg-bento .choice-menu [role=option][aria-selected=true] .menu-icon{color:inherit}
+:root.bg-bento :is(.choice-menu,.tab-menu,.date-popover,.task-picker) button:focus-visible{
+  outline:2px solid var(--focus-ring);outline-offset:-2px
+}
+:root.bg-bento :is(.client-plan,.workspace-form,.task-outline-panel,.share-edit,.access-signin,.finder) :is(input,textarea,select){
+  caret-color:var(--accent-ink);accent-color:var(--plot-primary)
+}
+:root.bg-bento :is(.client-plan,.workspace-form,.task-outline-panel,.share-edit,.access-signin,.finder) :is(input,textarea)::placeholder{
+  color:var(--b-muted);opacity:1
+}
+@media(prefers-reduced-motion:no-preference){
+  :root.bg-bento:not(.lite) :is(.choice-menu button,.tab-menu-item,.cs-open,.share-btn,.inbox-cta,.task-editor-tabs button,.timeline-chart-day){
+    transition:background-color var(--ds-fast),color var(--ds-fast),border-color var(--ds-fast)
+  }
+}
+@media(pointer:coarse),(max-width:700px){
+  :root.bg-bento :is(.choice-menu [role=option],.tab-menu-item,.task-picker-options [data-task-option],.share-btn,.share-edit-btn){min-height:var(--ds-touch)}
+  :root.bg-bento :is(.client-plan,.share-edit,.access-signin,.share-comment-form) :is(input,textarea,select){font-size:16px}
+}

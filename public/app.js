@@ -2676,7 +2676,7 @@ function renderTimeline() {
     <div class="intro timeline-intro"><div><h1>Cronograma</h1><p>Organiza las tareas y fechas de cada marca.</p></div>
       <div class="timeline-access-actions">
         ${brand.key && canShareClients() ? '<button class="btn" type="button" data-action="brand-access">Acceso de clientes</button>' : ''}
-        <button class="btn primary" type="button" data-action="timeline-add" data-id="todo">＋ Nueva tarea</button>
+        <button class="btn primary" type="button" data-action="timeline-add" data-id="todo">${menuIcon('plus')} Nueva tarea</button>
       </div>
     </div>
     <nav class="timeline-brands" aria-label="Marcas del cronograma">
@@ -2720,7 +2720,7 @@ function renderTimelineStats(tasks,today) {
   }
   return `<dl class="timeline-board-stats">${metrics.map(([stage,label,icon]) => {
     const total = stage === 'todo'
-    return `<div class="${stage}${counts[stage] ? '' : ' is-zero'}">
+    return `<div class="metric-tile ${stage}${counts[stage] ? '' : ' is-zero'}">
       <dt>${menuIcon(total ? 'page' : icon)}<span>${total ? 'Tareas' : label}</span></dt>
       <dd>${counts[stage]}</dd>${!total && tasks.length ? progressDial(Math.round(counts[stage] / tasks.length * 100)) : ''}
     </div>`
@@ -2757,6 +2757,7 @@ function renderTimelineActivity(events,day) {
         <span class="timeline-chart-count">${count}</span><span class="timeline-chart-track" aria-hidden="true">
           <span style="--bar-size:${count / maximum * 100}%"></span>
         </span><span>${label}</span>
+        <span class="activity-hint" aria-hidden="true">${dateLabel(date)} · ${count} ${count === 1 ? 'actividad' : 'actividades'}</span>
       </button>`).join('')}
     </div>
   </section>`
@@ -2980,8 +2981,9 @@ function renderSectionKpis(tasks,today,extra = []) {
   const done = tasks.filter(task => task.status === 'done').length
   const percent = tasks.length ? Math.round(done / tasks.length * 100) : 0
   const items = [...extra,['Tareas abiertas',open,'clock','sky'],['Vencidas',late,'alert','red'],['Avance',percent + '%','check','green']]
-  return `<div class="section-kpis">${items.map(([label,value,icon,tone]) => `<div class="section-kpi" style="--kpi:var(--palette-${tone});--kpi-ink:var(--palette-${tone}-ink,var(--palette-${tone}));--kpi-on:var(--on-palette-${tone})">
+  return `<div class="section-kpis">${items.map(([label,value,icon,tone]) => `<div class="section-kpi metric-tile" style="--kpi:var(--palette-${tone});--kpi-ink:var(--palette-${tone}-ink,var(--palette-${tone}));--kpi-on:var(--on-palette-${tone})">
     <span class="section-kpi-label">${menuIcon(icon)}${label}</span><strong>${value}</strong>
+    ${tone === 'green' && tasks.length ? progressDial(percent) : ''}
   </div>`).join('')}</div>`
 }
 
@@ -2996,7 +2998,7 @@ function brandSummary(tasks,today) {
       <div><dt>${menuIcon('clock')}Abiertas</dt><dd>${open.length}</dd></div>
       <div ${late ? 'class="has-delay"' : ''}><dt>${menuIcon('alert')}Vencidas</dt><dd>${late}</dd></div>
     </dl>
-    <div class="brand-progress">Avance<span aria-hidden="true"><i style="width:${percent}%"></i></span><strong>${percent}%</strong></div>
+    <div class="brand-progress">${progressDial(percent)}Avance<span aria-hidden="true"><i style="width:${percent}%"></i></span><strong>${percent}%</strong></div>
   </div>`
   return { open,health,stats }
 }
@@ -4040,7 +4042,7 @@ function renderBrandTasks(brand) {
       </nav>
       <div class="brand-toolbar">
         <div class="brand-toolbar-main">
-          <button class="btn primary" data-action="new-task">＋ Nueva tarea</button>
+          <button class="btn primary" data-action="new-task">${menuIcon('plus')} Nueva tarea</button>
           <label class="brand-task-search">${menuIcon('search')}<input type="search" enterkeyhint="search" id="brandSearch" aria-label="Buscar tareas" placeholder="Buscar" value="${esc(brandSearch)}" autocomplete="off"></label>
         </div>
         <div class="filters brand-task-filters">
@@ -4683,10 +4685,10 @@ function renderProjects() {
   const percent = total ? Math.round(completed / total * 100) : 0
   const summaries = [['Proyectos',entries.length,'projects'],['Tareas abiertas',total - completed,'clock'],['Completadas',completed,'check']]
   return `<section class="projects-page">
-    <div class="intro"><div><h1>Proyectos</h1><p>Consulta el avance de cada proyecto.</p></div><button class="btn primary" data-action="new-project">＋ Nuevo proyecto</button></div>
+    <div class="intro"><div><h1>Proyectos</h1><p>Consulta el avance de cada proyecto.</p></div><button class="btn primary" data-action="new-project">${menuIcon('plus')} Nuevo proyecto</button></div>
     <div class="projects-layout">
       <div class="projects-main">
-        <dl class="projects-stats">${summaries.map(([label,count,icon]) => `<div class="project-panel"><dt>${menuIcon(icon)}${label}</dt><dd>${count}</dd></div>`).join('')}</dl>
+        <dl class="projects-stats">${summaries.map(([label,count,icon]) => `<div class="project-panel metric-tile"><dt>${menuIcon(icon)}${label}</dt><dd>${count}</dd></div>`).join('')}</dl>
         ${renderProjectActivity(entries,today)}
         <section class="project-panel" aria-labelledby="project-list-title">
           <h2 id="project-list-title">Lista de proyectos</h2>
@@ -4694,12 +4696,12 @@ function renderProjects() {
             <span class="project-list-icon ${esc(project.color)}">${menuIcon('projects')}</span>
             <div class="project-list-name"><strong>${esc(project.name)}</strong><small>${esc(project.brand || 'Sin marca')}</small></div>
             <div class="project-list-progress"><small>${done} de ${tasks.length} completadas</small><progress aria-label="Avance de ${esc(project.name)}" value="${done}" max="${tasks.length || 1}"></progress></div>
-            <div class="item-actions"><button class="btn" data-action="project-tasks" data-id="${esc(project.id)}">Ver tareas</button><button class="btn" data-action="edit-project" data-id="${esc(project.id)}">Editar</button></div>
+            <div class="item-actions"><button class="btn" data-action="project-tasks" data-id="${esc(project.id)}">Ver tareas ${menuIcon('chevron')}</button><button class="btn" data-action="edit-project" data-id="${esc(project.id)}">Editar</button></div>
           </li>`).join('')}</ul>` : '<p class="projects-empty">Aún no hay proyectos.</p>'}
         </section>
       </div>
       <aside class="projects-side" aria-label="Seguimiento de proyectos">
-        <section class="project-panel projects-completion"><h2>Avance general</h2><strong>${progressDial(percent)}${percent}%</strong><p>${completed} de ${total} tareas completadas</p>
+        <section class="project-panel projects-completion"><h2>Avance general</h2><strong>${progressDial(percent)}<span>${percent}<small>%</small></span></strong><p>${completed} de ${total} tareas completadas</p>
           <progress aria-label="Avance general" value="${percent}" max="100"></progress>
         </section>
         <section class="project-panel" aria-labelledby="project-deliveries-title"><h2 id="project-deliveries-title">Próximas entregas</h2>
@@ -4762,7 +4764,7 @@ const profileBackground = person => person?.profileBackground === 'gradient' || 
 
 function renderPeople() {
   const today = localDay()
-  return `<div class="intro"><div><h1>Equipo</h1><p>Consulta quién se encarga de cada tarea.</p></div><div class="intro-actions">${loginEnabled() && workspaceSession.admin ? `<button class="btn" type="button" data-action="connection-status">${menuIcon('check')} Estado de la conexión</button>` : ''}<button class="btn primary" data-action="new-person">＋ Añadir integrante</button></div></div>
+  return `<div class="intro"><div><h1>Equipo</h1><p>Consulta quién se encarga de cada tarea.</p></div><div class="intro-actions">${loginEnabled() && workspaceSession.admin ? `<button class="btn" type="button" data-action="connection-status">${menuIcon('check')} Estado de la conexión</button>` : ''}<button class="btn primary" data-action="new-person">${menuIcon('plus')} Añadir integrante</button></div></div>
     ${loginEnabled() ? '<p class="people-access-note">Cada integrante entra con el <strong>correo de Google</strong> escrito en su tarjeta. Sin correo no puede entrar ni recibir avisos.</p>' : ''}
     ${renderSectionKpis(state.tasks,today,[['Integrantes',state.people.length,'people','sky']]).replace('Tareas abiertas','Abiertas del equipo')}
     <div class="people-grid">${state.people.map(person => {
@@ -4782,7 +4784,7 @@ function renderPeople() {
           </button>` : loginEnabled() && person.canShareClients ? `<p class="person-qr-badge">${menuIcon('check')} Puede compartir QR con clientes</p>` : ''}
         <dl class="profile-pro-stats">
           <div><dt>${menuIcon('clock')}Abiertas</dt><dd>${assigned.length - done}</dd></div>
-          <div><dt>Completadas</dt><dd>${done}</dd></div>
+          <div><dt>${menuIcon('check')}Completadas</dt><dd>${done}</dd></div>
           <div><dt>Avance</dt><dd>${progressDial(percent)}${percent}%</dd></div>
         </dl>
         <div class="profile-pro-actions">
@@ -4810,14 +4812,14 @@ function renderBlock(block) {
   return `<div class="table-wrap"><table><thead><tr>${block.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${block.rows.map(row => `<tr>${block.headers.map((_,i) => `<td>${esc(row[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
 }
 function renderPage(page) {
-  return `<div class="document"><div class="intro"><div><div class="stat-icon lavender">▤</div><h1>${esc(page.title)}</h1></div><button class="btn" data-action="rename-page">Editar página</button></div>
+  return `<div class="document"><div class="intro"><div><div class="stat-icon lavender">${menuIcon('page')}</div><h1>${esc(page.title)}</h1></div><button class="btn" data-action="rename-page">Editar página</button></div>
     ${page.blocks.map((block,i) => `<article class="block" data-block="${esc(block.id)}"><div class="block-body">${renderBlock(block)}</div><div class="block-tools">
       <button class="icon-btn" draggable="true" data-drag-block="${esc(block.id)}" aria-label="Arrastrar bloque">${menuIcon('drag')}</button>
       <button class="icon-btn" data-action="block-up" data-id="${esc(block.id)}" aria-label="Subir bloque" ${i === 0 ? 'disabled' : ''}>${menuIcon('up')}</button>
       <button class="icon-btn" data-action="block-down" data-id="${esc(block.id)}" aria-label="Bajar bloque" ${i === page.blocks.length - 1 ? 'disabled' : ''}>${menuIcon('down')}</button>
       <button class="btn" data-action="edit-block" data-id="${esc(block.id)}">Editar</button>
       </div></article>`).join('')}
-    <button class="btn primary add-block" data-action="new-block">＋ Añadir bloque</button></div>`
+    <button class="btn primary add-block" data-action="new-block">${menuIcon('plus')} Añadir bloque</button></div>`
 }
 
 modal.addEventListener('close', () => { modal.querySelector('.date-popover:popover-open')?.hidePopover(); syncCovered() })
@@ -7138,7 +7140,7 @@ function renderAssistantAlerts(snapshot) {
   const unlinked = snapshot.person === null ? '<option disabled selected>Sin perfil vinculado</option>' : ''
   assistantAlerts.innerHTML = `<div class="assistant-alert-tools">
     <select aria-label="Filtrar avisos por integrante" id="assistant-person">${unlinked}${options(choices,snapshot.person)}</select>
-    <button class="btn primary" type="button" data-assistant="new-reminder">＋ Recordatorio</button>
+    <button class="btn primary" type="button" data-assistant="new-reminder">${menuIcon('plus')} Recordatorio</button>
   </div>
   ${snapshot.ready.length ? '<h3>Recordatorios activos</h3>' + assistantReminderRows(snapshot.ready,true) : ''}
   <h3>Vencidas <span>${snapshot.overdue.length}</span></h3>${assistantTaskRows(snapshot.overdue,'No hay entregas vencidas.')}
@@ -7963,11 +7965,11 @@ function inboxRow(item,now) {
   const heading = mention ? `<strong>${esc(mention[1])}</strong> ${esc(mention[2])}` : `<strong>${esc(title)}</strong>`
   const comment = group === 'mentions' || group === 'clients'
   const link = inboxLink(item)
-  return `<li class="inbox-row${item.read ? '' : ' unread'}">
+  return `<li data-category="${esc(group)}" class="inbox-row${item.read ? '' : ' unread'}">
     <button type="button" class="inbox-entry" data-inbox-open="${id}">
       ${noticeAvatar(person,icon)}
       <span class="inbox-text">
-        <span class="inbox-meta"><b>${esc(category)}</b><time datetime="${date.toISOString()}" title="${esc(date.toLocaleString('es-CO'))}">${esc(noticeClock.format(date))} · ${esc(inboxAge(item.at,now))}</time></span>
+        <span class="inbox-meta"><b>${menuIcon(icon)}${esc(category)}</b><time datetime="${date.toISOString()}" title="${esc(date.toLocaleString('es-CO'))}">${esc(noticeClock.format(date))} · ${esc(inboxAge(item.at,now))}</time></span>
         <span class="inbox-title">${heading}</span>
         ${body && !comment ? `<span class="inbox-body">${esc(body)}</span>` : ''}
         ${body && comment ? `<span class="inbox-quote">${esc(body)}</span>` : ''}
@@ -7975,7 +7977,7 @@ function inboxRow(item,now) {
       </span>
     </button>
     ${hasBrandTarget(item) || link ? `<span class="inbox-ctas">
-      ${hasBrandTarget(item) ? `<button type="button" class="inbox-cta" data-inbox-brand="${id}" aria-label="Ver ${item.card?.task ? 'tarea' : 'marca'} de ${esc(title)}">Ver</button>` : ''}
+      ${hasBrandTarget(item) ? `<button type="button" class="inbox-cta" data-inbox-brand="${id}" aria-label="Ver ${item.card?.task ? 'tarea' : 'marca'} de ${esc(title)}">Ver ${menuIcon('chevron')}</button>` : ''}
       ${link ? `<a class="inbox-cta inbox-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer" data-safari-link data-inbox-link="${id}" aria-label="Abrir el link de ${esc(title)}">${menuIcon('link')}Enlace</a>` : ''}
     </span>` : ''}
     ${item.read ? '' : `<button type="button" data-inbox-read="${id}" title="Marcar como leída" aria-label="Marcar como leída: ${esc(title)}">${menuIcon('check')}</button>`}
@@ -8012,7 +8014,7 @@ function renderInboxList(reset = false) {
     const date = new Date(item.at)
     const day = localDay(date)
     const label = day === today ? 'Hoy' : day === yesterday ? 'Ayer' : noticeDate.format(date)
-    const header = day === lastDay ? '' : `<li class="inbox-day">${esc(label)}</li>`
+    const header = day === lastDay ? '' : `<li class="inbox-day">${menuIcon('calendar')}${esc(label)}</li>`
     lastDay = day
     return header + inboxRow(item,now)
   }).join('') : `<li class="inbox-empty">${menuIcon('bell')}<p>${empty}</p></li>`

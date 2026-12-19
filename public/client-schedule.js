@@ -30,6 +30,7 @@ const statusIcons = {
 }
 function listPill(label,color,symbol,slot) {
   let style = slot ? ` style="background:var(--palette-${slot});color:var(--on-palette-${slot})"` : ''
+  if (slot === 'review') style = ' style="background:var(--ds-review);color:var(--ds-review-ink)"'
   if (/^#[\da-f]{6}$/i.test(color)) {
     const [r,g,b] = [1,3,5].map(start => {
       const c = parseInt(color.slice(start,start+2),16)/255
@@ -40,7 +41,7 @@ function listPill(label,color,symbol,slot) {
   }
   return `<span class="cs-pill"${style} title="${esc(label)}">${symbol}<span>${esc(label)}</span></span>`
 }
-const statusSlots = {todo:'purple',doing:'sky',review:'pink',done:'green'}
+const statusSlots = {todo:'purple',doing:'sky',review:'review',done:'green'}
 const formatSlots = {reel:'cyan',carrusel:'orchid',historia:'pink',imagen:'gold'}
 const statusTag = task => listPill(task.status,task.statusColor,statusIcons[task.stage],statusSlots[task.stage])
 const formatTag = task => {
