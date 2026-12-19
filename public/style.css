@@ -4178,7 +4178,7 @@ dialog.color-sheet::backdrop{background:#0008}
 .week-head button .menu-icon{color:inherit;opacity:.68;width:14px;height:14px;flex:none}
 .week-ledger .week-head button:is(:hover,[aria-pressed=true]){color:var(--ink)}
 .week-ledger .week-head [aria-pressed=true] .menu-icon{opacity:1;color:var(--accent-ink)}
-:root #app #contenido .week-ledger .brand-week{margin:0;border:0;border-top:1px solid var(--grid-line);border-radius:0;background:none;box-shadow:none}
+:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .week-ledger .brand-week{margin:0;border:0;border-top:1px solid var(--b-line);border-radius:0;background:transparent;box-shadow:none}
 :root #app #contenido .week-ledger .brand-week summary{display:grid;list-style:none;border-radius:0;min-height:54px}
 .week-ledger .brand-week summary::-webkit-details-marker{display:none}
 .week-ledger .brand-week summary:hover,.week-ledger .brand-week[open] summary{background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
@@ -6192,28 +6192,13 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 /* Filas de la lista de tareas: tarjeta blanca con borde fino */
 :root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .task-outline-item{background:var(--b-card);border:1px solid var(--b-edge);box-shadow:none}
 
-/* Inicio → Pendientes semanales: marcas al día con el mismo efecto que «Aprobado» */
-:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current{
-  --ink:var(--on-accent);--muted:var(--on-accent);--theme-ink:var(--on-accent);--theme-muted:var(--on-accent);--line:var(--feature-edge);
-  background:var(--accent);color:var(--on-accent);border-color:transparent;border-radius:18px;box-shadow:none
+/* Inicio · Pendientes semanales */
+:root.bg-bento #app #contenido .week-ledger .brand-week.is-completed>summary{
+  background:var(--completed-paper);color:var(--completed-ink)
 }
-:root:not(#a):not(#b):not(#c) #app #contenido .week-ledger .brand-week.is-current{margin:4px 6px}
-:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current+.brand-week{border-top-color:transparent}
-:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current>summary,
-:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current>summary :is(strong,small,span,.menu-icon){color:var(--on-accent)}
-:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current>summary .week-health{background:var(--on-accent);color:var(--accent);border-color:transparent}
-:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current>summary .week-health .menu-icon{color:var(--accent)}
-:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current>summary .week-progress .progress-dial{width:18px}
-:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current>summary,
-:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current>summary:hover{background:transparent}
-:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current .week-logo{background:var(--on-accent);color:var(--accent)}
-:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current>summary :is(.avatar,.stack>*){box-shadow:0 0 0 2px var(--accent)}
-:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current[open]>:not(summary){background:var(--b-card,var(--surface));color:var(--b-ink,var(--ink));--ink:var(--b-ink);--muted:var(--b-muted);--theme-ink:var(--b-ink);--theme-muted:var(--b-muted);--line:var(--b-line)}
-/* Filas de «Pendientes semanales»: líneas finas, no tarjetas sueltas */
-:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .week-ledger .brand-week:not(.is-current){border:0;border-top:1px solid var(--b-line);border-radius:0;box-shadow:none;background:transparent}
-:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current>summary>*{border-color:transparent}
-:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current>summary>.week-health{justify-self:start;align-self:center;width:fit-content;padding:5px 12px;border-radius:999px;margin-left:10px}
-:root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current>summary .week-logo:not(:has(img)){color:var(--accent)}
+.week-ledger .brand-week.is-completed>summary .week-health{color:inherit}
+:root.bg-bento #app #contenido .week-ledger .brand-week.is-completed>summary:hover{background:var(--b-raised)}
+
 /* Calendario semana/día: columnas neutras; el color queda solo en cada tarjeta */
 :root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .calendar-board :is(.cal-view-week,.cal-view-day) .cal-day{background:var(--b-raised)}
 :root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .calendar-board :is(.cal-view-week,.cal-view-day) .cal-day[data-cal-tone] .cal-day-head>button{color:var(--b-muted)}

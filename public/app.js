@@ -2247,8 +2247,7 @@ function weekRow(row,today,open) {
   const { key,brand,tasks,counts,people,pending,progress,due,tone,health } = row
   const photo = workspaceImage(state.brandProfiles?.find(item => item.key === key)?.photo)
   const names = people.map(p => p.name).join(', ')
-  // Marcas al día (sin retrasos) o completadas: mismo efecto sólido que las tareas aprobadas.
-  return `<details class="brand-week${tone === 'doing' || tone === 'done' ? ' is-current' : ''}" data-brand-key="${esc(key)}" ${open ? 'open' : ''}>
+  return `<details class="brand-week${tone === 'done' ? ' is-completed' : ''}" data-brand-key="${esc(key)}" ${open ? 'open' : ''}>
     <summary class="week-grid">
       <span class="week-brand">${menuIcon('chevron')}<span class="week-logo" aria-hidden="true">${photo ? `<img src="${esc(photo)}" alt="" loading="lazy" decoding="async">` : esc(initials(brand))}</span><strong>${esc(brand)}</strong></span>
       <span class="week-pending" data-unit="${pending === 1 ? 'pendiente' : 'pendientes'}">${pending} <small>de ${tasks.length}</small><span class="sr-only"> pendientes</span></span>
