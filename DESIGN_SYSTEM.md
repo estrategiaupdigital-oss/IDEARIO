@@ -1,0 +1,145 @@
+# Ideario · Sistema de diseño visual
+
+**Guía obligatoria para todas las superficies de Ideario.** Se aplica al espacio de trabajo, las vistas compartidas con clientes y las aplicaciones que las presentan. Una pantalla nueva debe poder diseñarse con estas reglas, los componentes del proyecto y datos reales, sin consultar imágenes externas.
+
+## 1. Cómo componer una pantalla
+
+El usuario debe identificar de inmediato **qué está viendo, qué requiere atención y dónde actuar**. Conserva las secciones y su orden. Aplica la composición Bento dentro de cada contenedor existente.
+
+1. **Contexto.** Encabeza la vista con el título y, cuando aporte información, la marca, fecha o alcance del filtro. Mantén la acción principal junto al contexto.
+2. **Jerarquía.** Destaca el dato que guía la decisión. Usa una superficie de acento para el indicador principal del grupo. Reserva superficies neutras para comparar el resto.
+3. **Detalle.** Agrupa por afinidad. Alinea las cifras comparables y separa los bloques con espacio o una línea fina. Evita encerrar cada línea en su propia tarjeta.
+4. **Acción.** Sitúa las acciones junto al objeto que modifican. Usa verbos concretos como «Abrir», «Aprobar» y «Guardar cambios». Mantén la acción secundaria visible sin competir con la principal.
+
+**Ejemplo de referencia.** En «Avance del equipo», el título y el periodo explican el alcance, el anillo muestra el porcentaje y el texto indica cuántas tareas se completaron sobre el total. Debajo, cada estado reúne su cifra y etiqueta en un botón que filtra la lista. Al reducir el ancho, conserva los valores, las etiquetas y el filtro. Reutiliza [renderAssistantHome y progressDial](public/app.js) para este patrón.
+
+## 2. Fuentes del sistema y compatibilidad
+
+| Responsabilidad | Implementación vigente |
+| --- | --- |
+| Paletas, modos, acentos y contraste | [public/theme.js](public/theme.js) · `appearancePalettes`, `applyAppearance()`, `saveAppearance()` |
+| Superficies Bento, menús y aprobación | [public/controls.css](public/controls.css) y [public/controls.js](public/controls.js) |
+| Componentes, iconos y distribución del equipo | [public/app.js](public/app.js) y [public/style.css](public/style.css) |
+| Cronograma y lista de clientes | [public/client-schedule.js](public/client-schedule.js) y [public/client-schedule.css](public/client-schedule.css) |
+| Página compartida | [public/share.js](public/share.js) y [public/share.css](public/share.css) |
+
+Esta guía concreta la presentación Bento aprobada y complementa [MASTER.md](design-system/ideario/MASTER.md). Conserva sus reglas de interacción, rendimiento y accesibilidad, así como las excepciones por pantalla que establezca en `design-system/ideario/pages/`. Las menciones anteriores a paletas en `app.js` y a fondos independientes describen versiones previas. El catálogo actual reside en `theme.js` y el fondo vigente es Bento.
+
+## 3. Color, identidad y preferencias
+
+La **paleta de marca** se llama Ideario (`nexo`). La **configuración inicial aprobada** usa Lima (`graphiteLime`), modo claro, acento automático unificado, fondo Bento y neón desactivado. Conserva ambas paletas y la preferencia de cada persona. Los códigos siguientes documentan el catálogo y solo se definen en la capa de tema.
+
+| Posición de color | Lima | Ideario |
+| --- | --- | --- |
+| `gold` | `#BEFA23` | `#FFC800` |
+| `sky` | `#7FC6FF` | `#86D2DB` |
+| `green` | `#42DCA0` | `#3FF18B` |
+| `red` | `#FF7967` | `#FF240E` |
+| `cyan` | `#49E2DA` | `#00E8FC` |
+| `pink` | `#FD80B4` | `#FF3E96` |
+| `purple` | `#BCA0FF` | `#752A9E` |
+| `orchid` | `#FFB052` | `#D890D3` |
+| `cream` | `#F8ECAE` | `#FFEDE6` |
+
+Las posiciones identifican funciones dentro del catálogo. Por ejemplo, `gold` corresponde al verde lima en Lima. Conserva el logotipo multicolor, el icono «Id», las imágenes de marca y las personalidades de Ario.
+
+**Catálogo aprobado de 49 paletas.** Conserva nombres, claves, valores, orden del selector, escalas generadas y equivalencias de preferencias anteriores. Consulta los valores completos en `appearancePalettes`.
+
+| Familia | Opciones |
+| --- | --- |
+| Ideario · 6 | Océano, Orquídea, Terracota, Bosque, Lima, Ideario |
+| Escalas de color · 13 | Amapola, Cereza, Violeta, Púrpura, Azul Crayola, Azul celeste, Gris acero, Turquesa, Amazonita, Arlequín, Amarillo cromo, Naranja intenso, Castaño |
+| Combinaciones · 18 | Granate, Tropical, Sorbete, Peonía, Arcilla, Esmeralda, Ocre, Tinta y rojo, Costa, Glaciar, Laguna, Iris, Coral, Hielo, Ópalo, Caramelo, Espectro, Espectro pastel |
+| Teamwork · 12 | Rosa Teamwork, Pizarra Teamwork, Morado, Índigo, Azul, Verde azulado, Verde, Amarillo, Naranja, Rojo, Marrón, Neutros |
+
+### Claro, oscuro y sistema
+
+| Base antes de aplicar el matiz | Claro | Oscuro |
+| --- | --- | --- |
+| Lienzo | `#F4F4F2` | `#0B0B0B` |
+| Tarjeta | `#FFFFFF` | `#151515` |
+| Superficie interior | `#F2F2F0` | `#1F1F1F` |
+| Texto principal | `#111111` | `#F3F3F1` |
+| Texto secundario | `#545650` | `#BCBDBA` |
+
+El modo **Sistema** sigue `prefers-color-scheme`, incluidos los cambios durante la sesión. El tema combina la base con el matiz de la colección y el acento activo. La tarjeta recibe un matiz más sutil que su superficie interior. Mantén las capas diferenciadas y legibles en ambos modos.
+
+Apariencia guarda la configuración en `nexo-appearance`. Conserva el acento unificado, por sección, de paleta o personalizado y la opción de tonos neón. Las etiquetas personalizadas por el equipo conservan prioridad. Un cambio de tema actualiza toda la interfaz sin mover elementos, cambiar dimensiones, reiniciar formularios o modificar datos.
+
+## 4. Design Tokens
+
+Usa las variables del contexto del componente. El tema calcula los colores de contraste. Si falta un rol reutilizable, defínelo en la capa compartida y documenta su función. Evita copiar estilos calculados de una captura.
+
+| Uso | Variables |
+| --- | --- |
+| Fondo, navegación, tarjeta y capa interior | `--canvas`, `--chrome`, `--surface`, `--raised`, `--inset` |
+| Texto, separación y borde | `--ink`, `--muted`, `--line`, `--panel-edge` |
+| Acción principal y contenido sobre ella | `--accent` con `--on-accent` |
+| Acento legible sobre superficie neutra, foco | `--accent-ink`, `--focus-ring` |
+| Selección, fondos suaves y paneles relacionados | `--b-active` con `--b-on-active`, `--accent-soft`, `--panel-secondary`, `--panel-tertiary` |
+| Entrada de datos y menús | `--field-surface`, `--field-line`, `--menu-shadow` |
+| Éxito, advertencia, error e información | `--positive`, `--warning`, `--danger`, `--info` y sus fondos terminados en `-bg` |
+| Estado aprobado y etiquetas | `--approved`, `--approved-bg`, `--task-pill-fill`, `--task-pill-ink` |
+| Series y pista | `--plot-primary`, `--series-plan`, `--series-done`, `--b-track` |
+
+Para un color secundario, empareja fondo y texto de la misma posición, por ejemplo `--palette-sky` con `--on-palette-sky`. Usa `--palette-sky-ink` para texto de ese tono sobre fondo neutro y `--plot-sky` para datos. En una tarjeta destacada aplica `--on-accent` también a los iconos, subtítulos y cifras. Evita asumir que el texto será negro.
+
+## 5. Tipografía, geometría y ritmo
+
+- **Fuentes locales.** DM Sans para lectura, controles, cifras y títulos Bento. Manrope para los encabezados que ya la usan. Ambas se sirven en WOFF2 con `font-display: swap` y respaldo `system-ui, sans-serif`.
+- **Jerarquía.** Título de pantalla de 26–44 px según vista y ancho, alrededor de 28 px en celular. Título de módulo de 15–20 px, peso 500–650. Cuerpo de 14–16 px e interlineado de 1,4–1,6. Metadatos de 12–13 px. Reserva 11 px para etiquetas breves.
+- **Cifras.** Usa `font-variant-numeric: tabular-nums` en fechas, tablas y métricas. Indicador principal de 34–48 px, secundarios de 24–30 px, peso 400 e interlineado 1. Mantén las unidades y el denominador próximos y en menor tamaño.
+- **Espacio.** La escala `--ds-1`, `--ds-2`, `--ds-3`, `--ds-4`, `--ds-5`, `--ds-6`, `--ds-8` corresponde a 4, 8, 12, 16, 20, 24 y 32 px. Usa 4–8 px entre icono y etiqueta, 12–16 px entre grupos y 16–24 px de relleno en tarjetas. La separación Bento habitual es 14 px y se compacta a 10 px en móvil.
+- **Forma.** Tarjetas principales de 24 px de radio como referencia, dentro de 20–28 px. Respeta las variantes compactas del componente. Interiores de 12–18 px y píldoras de 999 px. Usa `--ds-card-radius`, `--r-card`, `--r-inner` y `--r-control` según el contexto. Borde fino de 1 px cuando ayude a separar.
+
+## 6. Componentes y estados
+
+| Componente | Composición y comportamiento |
+| --- | --- |
+| Tarjeta de indicador | Etiqueta con icono, cifra y contexto temporal o total. Destaca el primer indicador del grupo. En los demás usa fondo neutro y color secundario en el indicador. |
+| Agenda y filas de tareas | Marca o avatar, título, responsables, fecha y estado. Conserva «Abrir», la aprobación y las acciones existentes. Al expandir, agrupa contenido, estado y fechas, observaciones y finalmente recursos y enlaces. |
+| Aprobación | En la lista del equipo, destaca la cabecera con el acento y conserva el panel editable neutro. En las demás vistas usa el tratamiento de aprobación compartido. Mantén texto o marca de verificación además del color. Distingue aprobación, finalización y publicación. |
+| Tablas y calendario | Encabezados suaves, columnas estables y divisores finos. Conserva el valor completo al abrir el detalle. Distingue hoy, selección, entrega, publicación, festivo y vencimiento con texto, icono o forma además del color. |
+| Marcas, proyectos y equipo | Identidad y nombre primero, métricas comparables después, progreso y próxima acción al final. Conserva las portadas, el encuadre y las iniciales de respaldo. |
+| Formularios y modales | Título, cierre accesible, etiquetas persistentes, controles agrupados y pie de acciones. En creación de tareas conserva la marca al principio. Permite desplazar el cuerpo con el teclado abierto. Mantén visibles los errores junto al campo. |
+| Avisos y comentarios | Agrupa avisos por fecha. Distingue categoría, hora, objeto y acción «Ver». Mantén el destino exacto del aviso. Separa las observaciones internas de las que puede ver el cliente. |
+| Vacío, carga y error | Explica el estado y ofrece el siguiente paso permitido. Conserva el espacio durante la carga. Evita envíos duplicados. Si falla el guardado, comunica el fallo y facilita la recuperación sin perder el borrador. |
+
+### Botones, iconos y selectores
+
+- Usa `.btn.primary` para la acción principal y `.btn` para las secundarias. Para eliminar, usa el tratamiento de peligro y un verbo explícito. Los filtros son píldoras con selección perceptible.
+- Reutiliza `menuIcon()` e `iconShapes`. SVG de 24 × 24 unidades, trazo 1,85, extremos y uniones redondeados, `currentColor`. Usa `--icon-sm` de 16 px junto a texto y `--icon-md` de 18 px en acciones de solo icono. Da un nombre accesible al botón y oculta el dibujo decorativo al lector de pantalla.
+- Diferencia reposo, puntero encima, foco visible, pulsación, selección y deshabilitado. Usa `aria-current` para navegación, `aria-pressed` para alternancias y `aria-expanded` para desplegables. No dependas de pasar el puntero para descubrir una acción.
+- Conserva el control de formulario original y su validación. Reutiliza los menús compartidos, la navegación con flechas, el cierre con Escape y la devolución del foco. Evita desplegables que queden fuera de la pantalla.
+
+### Gráficas e indicadores
+
+Mantén los cálculos, escalas, valores y filtros originales. Usa barras sólidas de extremos redondeados, líneas limpias y anillos de progreso con la cifra legible. En entregas mensuales, identifica programadas y completadas con la misma pareja de colores en leyenda y gráfica. Para estados, usa las variantes `--plot-*` y `--timeline-*` de `todo`, `doing`, `review`, `done` y `late`.
+
+Muestra unidad, periodo y valor exacto. Un dato ausente se distingue de cero. Ofrece la información de las ayudas emergentes también al enfocar y al tocar. Si la cifra ya figura en texto, marca el anillo decorativo con `aria-hidden="true"`.
+
+## 7. Adaptación, accesibilidad y movimiento
+
+| Contexto | Comportamiento esperado |
+| --- | --- |
+| Celular, hasta 700 px | Margen habitual de 16 px. Apila los interiores y conserva el orden de lectura. Mantén Inicio, Marcas, Calendario, Cronograma y Más en la navegación inferior. Respeta las áreas seguras. |
+| Tablet y anchos intermedios | Margen de referencia de 20 px. Ajusta columnas y etiquetas según el contenido. Conserva los puntos de quiebre propios de cada vista. |
+| Escritorio amplio, desde 1280 px con pestañas | Márgenes de 32 px y contenido centrado de hasta 1440 px. Mantén la navegación superior y las acciones de cuenta existentes. |
+
+Evita el desplazamiento horizontal de la página. Una tabla ancha puede desplazarse dentro de su contenedor. Mantén el foco y el orden de teclado al adaptar el diseño. Permite nombres largos y enlaces sin deformar las tarjetas.
+
+- **Contraste.** Objetivo mínimo de 4,5:1 para texto y 3:1 para indicadores y límites necesarios para reconocer un control. Comprueba los colores finales sobre el fondo real.
+- **Toque.** Objetivos de al menos 44 × 44 px en celular, separados 8 px. En escritorio usa controles de 40 px o compactos de 36 px y conserva el mínimo web de 24 × 24 px. Entradas táctiles de 16 px para evitar el zoom de iOS.
+- **Movimiento.** Transiciones de 120–250 ms mediante transformación u opacidad. Respeta `prefers-reduced-motion` y el modo ligero. Pausa las animaciones de Ario fuera de pantalla.
+
+## 8. Restricciones y revisión antes de entregar
+
+No introduzcas degradados, brillos, sombras pesadas, fondos decorativos que dificulten la lectura, emojis como iconos de interfaz ni colores fijos en componentes. Limita el vidrio sutil a las superposiciones existentes sobre portadas y desactívalo en modo ligero. Conserva la geometría al cambiar de tema.
+
+Un cambio visual conserva módulos, orden, rutas, permisos, integraciones, formularios y lógica de negocio. No sustituyas datos reales por ejemplos ni elimines controles para ganar espacio. Para un rediseño integral, registra el estado inicial, presenta el alcance y los archivos previstos, trabaja en una rama independiente y valida una pantalla piloto antes de extender el cambio. Publica o fusiona únicamente con autorización.
+
+- [ ] Comparar el antes y el después. Verificar acciones, teclado, foco, cierre, guardado y estados vacío, carga, error y éxito.
+- [ ] Revisar claro, oscuro y sistema, el acento personalizado y la persistencia al recargar. Si cambia el sistema global, comprobar las 49 paletas en claro y oscuro en escritorio y celular.
+- [ ] Probar a 375, 768, 1024 y 1440 px, también en horizontal. Revisar áreas seguras, textos largos, teclado virtual y menús cerca de los bordes.
+- [ ] Comprobar las vistas de equipo y clientes afectadas, sin exponer controles ni datos internos.
+- [ ] Ejecutar las pruebas aplicables de [MASTER.md](design-system/ideario/MASTER.md) y la suite del repositorio con `node --test test/*.test.mjs`. Registrar alcance, resultados y limitaciones.
