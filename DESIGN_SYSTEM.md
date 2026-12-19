@@ -27,7 +27,7 @@ Esta guía concreta la presentación Bento aprobada y complementa [MASTER.md](de
 
 ## 3. Color, identidad y preferencias
 
-La **paleta de marca** se llama Ideario (`nexo`). La **configuración inicial** usa Eléctrico (`electric`), modo claro, acento automático unificado, fondo Bento y neón desactivado. La selección guardada tiene prioridad. Conserva Lima (`graphiteLime`) y todas las combinaciones anteriores. Los códigos siguientes documentan el catálogo y solo se definen en la capa de tema.
+La **paleta de marca** se llama Ideario (`nexo`). La **configuración inicial** usa Ideario (`nexo`), modo claro, acento automático unificado, fondo Bento y neón desactivado. La selección guardada tiene prioridad. Conserva Lima (`graphiteLime`) y todas las combinaciones anteriores. Los códigos siguientes documentan el catálogo y solo se definen en la capa de tema.
 
 | Posición de color | Lima | Ideario |
 | --- | --- | --- |
@@ -43,33 +43,24 @@ La **paleta de marca** se llama Ideario (`nexo`). La **configuración inicial** 
 
 Las posiciones identifican funciones dentro del catálogo. Por ejemplo, `gold` corresponde al verde lima en Lima. Conserva el logotipo multicolor, el icono «Id», las imágenes de marca y las personalidades de Ario.
 
-**Catálogo de 50 paletas.** Conserva nombres, claves, valores, orden del selector, escalas generadas y equivalencias de preferencias anteriores. Consulta los valores completos en `appearancePalettes`.
+**Catálogo de 49 paletas.** Conserva nombres, claves, valores, orden del selector, escalas generadas y equivalencias de preferencias anteriores. Consulta los valores completos en `appearancePalettes`.
 
 | Familia | Opciones |
 | --- | --- |
-| Ideario · 7 | Océano, Orquídea, Terracota, Bosque, Lima, Ideario, Eléctrico |
+| Ideario · 6 | Océano, Orquídea, Terracota, Bosque, Lima, Ideario |
 | Escalas de color · 13 | Amapola, Cereza, Violeta, Púrpura, Azul Crayola, Azul celeste, Gris acero, Turquesa, Amazonita, Arlequín, Amarillo cromo, Naranja intenso, Castaño |
 | Combinaciones · 18 | Granate, Tropical, Sorbete, Peonía, Arcilla, Esmeralda, Ocre, Tinta y rojo, Costa, Glaciar, Laguna, Iris, Coral, Hielo, Ópalo, Caramelo, Espectro, Espectro pastel |
 | Teamwork · 12 | Rosa Teamwork, Pizarra Teamwork, Morado, Índigo, Azul, Verde azulado, Verde, Amarillo, Naranja, Rojo, Marrón, Neutros |
 
-### Eléctrico · identidad y aplicación
+### Identidad y aplicación
 
-La composición aprobada en Inicio se aplica a todo el espacio de trabajo, a las vistas de clientes y a las pantallas de acceso y privacidad. Reutiliza el selector y los roles comunes. Las preferencias guardadas prevalecen sobre los valores iniciales.
-
-| Uso en Eléctrico | Claro | Oscuro |
-| --- | --- | --- |
-| Lienzo | `#E9E9E9` | `#101010` |
-| Tarjeta | `#FFFFFF` | `#202020` |
-| Superficie interior | `#F7F7F7` | `#292929` |
-| Texto principal | `#101010` | `#F7F7F7` |
-
-Usa verde eléctrico `#BEFF00` para el acento inicial, lavanda `#AE9BF6` para entregas programadas, verde pastel `#A5F39B` para completadas y naranja `#FF542E` para alertas. Las gráficas y textos utilizan las variantes de contraste generadas. En esta colección las superficies permanecen neutras al personalizar el acento.
+La preferencia retirada `electric` se resuelve como `nexo`. Conserva el modo, el acento personalizado y las demás preferencias. La paleta activa aporta matiz al lienzo, las tarjetas (`--b-card`, 5 %), las superficies interiores (`--b-raised`, 14 %), los bordes y los controles. Conserva la geometría al cambiar de tema. Reserva el acento sólido para acciones, selecciones e indicadores.
 
 Usa `--ds-heading` (Manrope semibold) en títulos e indicadores y `--ds-body` (DM Sans) en contenido y controles. Reutiliza `--ds-widget` (24 px), `--ds-panel` (16 px), `--ds-pill` y `--ds-touch` (44 px). En Inicio conserva los cinco filtros de Agenda en una fila en celular, la tarjeta de avance en el acento activo con texto `--on-accent`, sus tres filtros y el panel de Ario con acción de contraste `--ds-inverse`. Los meses ofrecen el recuento al enfocar, tocar o pasar el puntero.
 
 ### Claro, oscuro y sistema
 
-Bases de las 49 paletas anteriores
+Bases compartidas por las 49 paletas
 
 | Base antes de aplicar el matiz | Claro | Oscuro |
 | --- | --- | --- |
@@ -96,7 +87,7 @@ Usa las variables del contexto del componente. El tema calcula los colores de co
 | Selección, fondos suaves y paneles relacionados | `--b-active` con `--b-on-active`, `--accent-soft`, `--panel-secondary`, `--panel-tertiary` |
 | Entrada de datos y menús | `--field-surface`, `--field-line`, `--menu-shadow` |
 | Éxito, advertencia, error e información | `--positive`, `--warning`, `--danger`, `--info` y sus fondos terminados en `-bg` |
-| Estado aprobado y etiquetas | `--approved`, `--approved-bg`, `--task-pill-fill`, `--task-pill-ink` |
+| Finalización y etiquetas | `--completed-paper`, `--completed-ink`, `--task-pill-fill`, `--task-pill-ink` |
 | Superposición y separador | `--ds-overlay` y `--ds-divider` |
 | Interacción y selección | `--ds-hover`, `--ds-selection`, `--ds-inverse` con `--ds-on-inverse` |
 | Revisión, confirmación y peligro | `--ds-review` con `--ds-review-ink`, `--ds-positive` con `--ds-positive-bg`, `--ds-critical` con `--ds-critical-bg` |
@@ -118,7 +109,8 @@ Para un color secundario, empareja fondo y texto de la misma posición, por ejem
 | --- | --- |
 | Tarjeta de indicador | Etiqueta con icono, cifra y contexto temporal o total. Destaca el primer indicador del grupo. En los demás usa fondo neutro y color secundario en el indicador. |
 | Agenda y filas de tareas | Marca o avatar, título, responsables, fecha y estado. Conserva «Abrir», la aprobación y las acciones existentes. Al expandir, agrupa contenido, estado y fechas, observaciones y finalmente recursos y enlaces. |
-| Aprobación | En la lista del equipo, destaca la cabecera con el acento y conserva el panel editable neutro. En las demás vistas usa el tratamiento de aprobación compartido. Mantén texto o marca de verificación además del color. Distingue aprobación, finalización y publicación. |
+| Aprobación | Muestra una marca de verificación y conserva el botón de aprobación donde exista. Mantén la superficie normal de la fila. |
+| Tarea completada | Aplica `.is-completed` solo con `status === 'done'` o `stage === 'done'` en el portal. Usa fondo atenuado, título tachado y etiquetas discretas. Conserva el contraste de las acciones y del detalle editable. La aprobación y la publicación son independientes. |
 | Tablas y calendario | Encabezados suaves, columnas estables y divisores finos. Conserva el valor completo al abrir el detalle. Distingue hoy, selección, entrega, publicación, festivo y vencimiento con texto, icono o forma además del color. |
 | Marcas, proyectos y equipo | Identidad y nombre primero, métricas comparables después, progreso y próxima acción al final. Conserva las portadas, el encuadre y las iniciales de respaldo. |
 | Cronograma | En `.metric-tile`, coloca la etiqueta encima del dato. La cifra y el anillo comparten la segunda fila. Conserva la escala de actividad semanal, el día seleccionado y las cantidades legibles con teclado, puntero y tacto. |
@@ -161,7 +153,7 @@ No introduzcas degradados, brillos, sombras pesadas, fondos decorativos que difi
 Un cambio visual conserva módulos, orden, rutas, permisos, integraciones, formularios y lógica de negocio. No sustituyas datos reales por ejemplos ni elimines controles para ganar espacio. Para un rediseño integral, registra el estado inicial, presenta el alcance y los archivos previstos, trabaja en una rama independiente y valida una pantalla piloto antes de extender el cambio. Publica o fusiona únicamente con autorización.
 
 - [ ] Comparar el antes y el después. Verificar acciones, teclado, foco, cierre, guardado y estados vacío, carga, error y éxito.
-- [ ] Revisar claro, oscuro y sistema, el acento personalizado y la persistencia al recargar. Si cambia el sistema global, comprobar las 50 paletas en claro y oscuro en escritorio y celular.
+- [ ] Revisar claro, oscuro y sistema, el acento personalizado y la persistencia al recargar. Si cambia el sistema global, comprobar las 49 paletas en claro y oscuro en escritorio y celular.
 - [ ] Probar a 375, 768, 1024 y 1440 px, también en horizontal. Revisar áreas seguras, textos largos, teclado virtual y menús cerca de los bordes.
 - [ ] Comprobar las vistas de equipo y clientes afectadas, sin exponer controles ni datos internos.
 - [ ] Ejecutar las pruebas aplicables de [MASTER.md](design-system/ideario/MASTER.md) y la suite del repositorio con `node --test test/*.test.mjs`. Registrar alcance, resultados y limitaciones.

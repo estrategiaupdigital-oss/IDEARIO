@@ -91,8 +91,7 @@ const collections = {
   marine:{ name:'Océano',tint:'#468DE5' },
   bloom:{ name:'Orquídea',tint:'#AA76E6' },
   dune:{ name:'Terracota',tint:'#D68251' },
-  forestMint:{ name:'Bosque',tint:'#379F81' },
-  electric:{ name:'Eléctrico',tint:'#292929' }
+  forestMint:{ name:'Bosque',tint:'#379F81' }
 }
 const accentNames = ['Principal','Azul','Verde','Coral','Turquesa','Rosa','Violeta','Naranja','Crema']
 const appearancePalettes = {
@@ -115,13 +114,6 @@ const appearancePalettes = {
     names:['Amarillo','Azul cielo','Verde','Rojo','Cian','Rosa','Morado','Orquídea','Crema'],
     order:[0,6,1,7,3,2,4,5,8]
   },
-  electric:{
-    label:collections.electric.name,group:'brand',baseIndex:0,
-    colors:['#BEFF00','#AE9BF6','#A5F39B','#FF542E','#292929','#202020','#E9E9E9','#101010','#F7F7F7'],
-    names:['Verde eléctrico','Lavanda','Verde pastel','Naranja','Gris oscuro','Carbón','Gris claro','Negro profundo','Blanco suave'],
-    timelineIndexes:[6,1,0,2,3],
-    canvas:{ light:'#E9E9E9',dark:'#101010' }
-  },
   ...Object.fromEntries(Object.entries(scalePalettes).map(([key,[label,base]]) => [
     key,{ label,group:'scales',colors:shadeSteps.map(step => tintHex(base,step)),names:shadeNames }
   ])),
@@ -141,6 +133,7 @@ const appearancePalettes = {
 }
 const paletteGroups = { brand:'Ideario', scales:'Escalas de color', mixes:'Combinaciones', teamwork:'Teamwork' }
 const previousPalettes = {
+  electric:'nexo',
   ocean:'glacier', forest:'tropical', sunset:'sorbet', plum:'garnet', raspberry:'cerise', papaya:'poppy',
   tangerine:'blaze', amber:'chrome', lime:'harlequin', leaf:'tropical', mint:'amazonite', turquoise:'aqua',
   petrol:'lagoon', lavender:'iris', cherry:'cerise', mineral:'gunmetal', coffee:'chestnut'
@@ -180,7 +173,7 @@ const robotStyles = {
   chef:{ label:'Chef', color:'#ff2828',left:'joy',right:'aqua',
     tone:'Práctico e ingenioso',greeting:'¡Manos a la masa!',intro:'¿Qué vamos a preparar hoy?',gesture:'wink' }
 }
-const appearance = { robot:'classic', mode:'light', palette:'electric', accent:'section', customColor:'#7C5CFC', neon:false, unified:true, backdrop:'bento' }
+const appearance = { robot:'classic', mode:'light', palette:'nexo', accent:'section', customColor:'#7C5CFC', neon:false, unified:true, backdrop:'bento' }
 const hexColor = value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)
 const sectionColors = { home:'gold', brands:'purple', calendar:'cyan', timeline:'green', projects:'pink', people:'sky', page:'orchid' }
 const appearanceSection = view => (view.split('/')[0] === 'tasks' ? 'brands' : view.split('/')[0]) || 'home'
@@ -303,7 +296,7 @@ function applyAppearance(view = location.hash.slice(1)) {
   }
   // La barra del navegador sigue al lienzo incluso con acento personalizado.
   const base = dark ? [11,11,11] : [244,244,242]
-  const chrome = palette.canvas ? rgb(palette.canvas[root.dataset.theme]) : rgb(tint).map((v,i) => Math.round(base[i] * .95 + v * .02 + accent[i] * .03))
+  const chrome = rgb(tint).map((v,i) => Math.round(base[i] * .87 + v * .05 + accent[i] * .08))
   root.style.setProperty('--b-canvas',`rgb(${chrome.join(' ')})`)
   document.querySelector('meta[name="theme-color"]').content = '#' + chrome.map(value => value.toString(16).padStart(2,'0')).join('')
   lastAppearance = key

@@ -2,23 +2,23 @@
 :root.bg-bento {
   --base-sheet:#fff;--base-raised:#f2f2f0;--base-ink:#111;--base-muted:#545650;
   --menu-shadow:0 6px 20px #0002;--cover-shade:#10121c73;
-  --tone-source:color-mix(in srgb,var(--theme-tint) 40%,var(--accent));
-  --b-card:color-mix(in srgb,var(--tone-source) 2%,var(--base-sheet));
-  --b-raised:color-mix(in srgb,var(--tone-source) 9%,var(--base-raised));
+  --tone-source:color-mix(in srgb,var(--theme-tint) 30%,var(--accent));
+  --b-card:color-mix(in srgb,var(--tone-source) 5%,var(--base-sheet));
+  --b-raised:color-mix(in srgb,var(--tone-source) 14%,var(--base-raised));
   --b-ink:color-mix(in srgb,var(--tone-source) 5%,var(--base-ink));
   --b-muted:color-mix(in srgb,var(--tone-source) 6%,var(--base-muted));
-  --b-edge:color-mix(in srgb,var(--b-ink) 9%,var(--b-card));
-  --b-line:color-mix(in srgb,var(--b-ink) 13%,var(--b-card));
+  --b-edge:color-mix(in srgb,var(--tone-source) 22%,var(--b-card));
+  --b-line:color-mix(in srgb,var(--accent-ink) 22%,var(--b-card));
   --b-track:color-mix(in srgb,var(--plot-primary) 12%,var(--b-card));
   --b-pill:var(--b-card);--b-pill-hover:var(--b-raised);
   --b-active:var(--accent);--b-on-active:var(--on-accent);
   --b-shadow:none;--b-shadow-hover:none;--b-glow:transparent;
   --feature-edge:color-mix(in srgb,var(--on-accent) 18%,var(--accent));
   --feature-soft:color-mix(in srgb,var(--on-accent) 7%,var(--accent));
-  --panel-secondary:color-mix(in srgb,var(--palette-sky) 12%,var(--b-card));
-  --panel-tertiary:color-mix(in srgb,var(--palette-purple) 12%,var(--b-card));
+  --panel-secondary:color-mix(in srgb,var(--palette-sky) 17%,var(--b-card));
+  --panel-tertiary:color-mix(in srgb,var(--palette-purple) 17%,var(--b-card));
   --focus-ring:var(--accent-ink);--series-plan:var(--plot-sky);--series-done:var(--plot-green);
-  --field-surface:color-mix(in srgb,var(--b-card) 53%,var(--b-raised));
+  --field-surface:color-mix(in srgb,var(--b-card) 38%,var(--b-raised));
   --field-line:color-mix(in srgb,var(--b-muted) 35%,var(--field-surface));
 }
 :root.bg-bento[data-theme=dark]{
@@ -43,20 +43,10 @@
   --ds-selection:color-mix(in srgb,var(--plot-primary) 12%,var(--b-card));
   --ds-critical:var(--palette-red-ink);
   --ds-critical-bg:color-mix(in srgb,var(--palette-red) 12%,var(--b-card));
-  --ds-divider:color-mix(in srgb,var(--b-ink) 11%,var(--b-card));
+  --ds-divider:color-mix(in srgb,var(--accent-ink) 17%,var(--b-card));
   --ds-illustration:color-mix(in srgb,var(--palette-sky) 8%,var(--b-card));
   --ds-review:var(--palette-pink);--ds-review-ink:var(--on-palette-pink)
 }
-:root.bg-bento[data-palette=electric]{
-  --b-card:var(--base-sheet);--b-raised:var(--palette-cream);
-  --b-ink:var(--palette-orchid);--b-muted:color-mix(in srgb,var(--b-ink) 68%,var(--b-card));
-  --b-track:color-mix(in srgb,var(--b-ink) 10%,var(--b-card));
-  --ds-review:var(--palette-gold);--ds-review-ink:var(--on-palette-gold)
-}
-:root.bg-bento[data-palette=electric][data-theme=dark]{
-  --b-card:var(--palette-pink);--b-raised:var(--palette-cyan);--b-ink:var(--palette-cream)
-}
-
 /* Superficies y estados comunes */
 :root :is(.choice-menu,.task-picker[popover],.date-popover,.tab-menu,.account-menu,.brand-filter-panel,#task-options){
   background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--ds-panel);
@@ -81,18 +71,13 @@
 :root .choice-menu button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
 :root select[aria-expanded=true]{outline:2px solid var(--accent-ink);outline-offset:2px}
 @media(pointer:coarse){:root .choice-menu [role=option]{min-height:46px}}
-.bg-bento .is-approved{--ds-review:var(--palette-green);--ds-review-ink:var(--on-palette-green)}
-:root{--approved:var(--plot-green,var(--accent-ink));--approved-bg:color-mix(in srgb,var(--approved) 14%,var(--surface))}
-:root #app #contenido :is(.agenda-row,.timeline-card,.task-outline-item,.cal-event,.timeline-event).is-approved,
-:root #app #contenido :is(.brand-table,.task-list-table) tr.is-approved>td,
-:root .client-plan :is(.cs-item,.cs-events button,article).is-approved{
-  background:var(--approved-bg);border-color:color-mix(in srgb,var(--approved) 58%,var(--line));color:var(--ink)
+/* La aprobación es independiente del cierre. El detalle abierto conserva todo su contraste. */
+:root.bg-bento{
+  --completed-paper:color-mix(in srgb,var(--b-muted) 12%,var(--b-card));
+  --completed-ink:color-mix(in srgb,var(--b-ink) 26%,var(--b-muted))
 }
-/* Sin rayita lateral: la aprobación se marca con el fondo y un borde completo */
-:root #app #contenido :is(.agenda-row,.timeline-card,.task-outline-item,.cal-event,.timeline-event).is-approved,
-:root .client-plan :is(.cs-item,.cs-events button,article).is-approved{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--approved) 45%,transparent)}
-#app .is-approved .agenda-logo{margin-left:9px}
-#app .is-approved .task-outline-name strong::before,.client-plan .is-approved .cs-title::before{content:"✓ ";font-weight:800}
+#app .is-approved :is(.task-outline-name strong,.board-title strong,.task-title-cell .cell-trigger)::before,
+#app :is(.cal-event,.timeline-event).is-approved>strong::before,.client-plan .is-approved .cs-title::before{content:"✓ ";font-weight:800}
 
 /* Controles y estados para el espacio de trabajo y los enlaces de clientes. */
 :root.bg-bento :is(.choice-menu,.task-picker[popover],.date-popover,.tab-menu,.account-menu,.brand-filter-panel){
@@ -123,4 +108,20 @@
 @media(pointer:coarse),(max-width:700px){
   :root.bg-bento :is(.choice-menu [role=option],.tab-menu-item,.task-picker-options [data-task-option],.share-btn,.share-edit-btn){min-height:var(--ds-touch)}
   :root.bg-bento :is(.client-plan,.share-edit,.access-signin,.share-comment-form) :is(input,textarea,select){font-size:16px}
+}
+
+:root .client-plan :is(.cs-item,.cs-events button,article).is-completed,
+:root #app #contenido :is(.timeline-card,.timeline-event,.agenda-row).is-completed{
+  background:var(--completed-paper)
+}
+:root .client-plan .is-completed :is(.cs-title,.cs-card-top + strong),
+:root .client-plan .cs-events button.is-completed strong,
+:root #app #contenido .is-completed :is(.task-outline-name strong,.agenda-title strong,.board-title strong,.task-title-cell .cell-trigger),
+:root #app #contenido .timeline-event.is-completed strong{
+  color:var(--completed-ink);text-decoration:line-through;text-decoration-thickness:1px
+}
+:root .client-plan .is-completed :is(.cs-row .cs-pill,.cs-card-top),
+:root #app #contenido .is-completed :is(.task-outline-row .task-pill,.task-outline-people,.board-tags,.cal-avatars),
+:root #app #contenido tr.is-completed .task-pill{
+  filter:saturate(.2)
 }

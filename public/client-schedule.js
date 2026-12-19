@@ -15,6 +15,7 @@ const offset = (day,n) => iso(new Date(date(day).getTime() + n * 86400000))
 const weekday = day => (date(day).getUTCDay()+6)%7
 const dayName = day => day && Number.isFinite(+date(day)) ? dayFormat.format(date(day)) : 'Sin fecha'
 const monthName = month => monthFormat.format(date(month + '-01'))
+const taskStateClasses = task => approvedClass(task.status) + (task.stage === 'done' ? ' is-completed' : '')
 const pill = task => `<span class="cs-pill cs-${task.stage}">${esc(task.status)}</span>`
 const icon = path => `<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`
 const datesIcon = icon('M4 5h16v16H4z M4 10h16 M8 3v4 M16 3v4 M8 14h2 M14 14h2 M8 17h2')
@@ -75,7 +76,7 @@ function taskList(tasks,fields,actions) {
       return `<i aria-hidden="true">${esc(initials.toUpperCase())}</i>`
     }).join('')
     const late = task.due && task.due < now && task.stage !== 'done'
-    return `<li class="cs-item${approvedClass(task.status)}" data-item="${index}">
+    return `<li class="cs-item${taskStateClasses(task)}" data-item="${index}">
       <div class="cs-row">
         <span class="cs-index">${index+1}</span>
         <button class="cs-title" ${toggle} title="${esc(task.title)}">${esc(task.title || 'Sin nombre')}</button>
@@ -141,7 +142,7 @@ function calendar(events,day) {
         <button type="button" data-day="${offset(day,7)}" aria-label="Semana siguiente">${icon('M9 6l6 6-6 6')}</button>
       </div></header>
       <div class="cs-events">${week.map(key => events.get(key).map(({ task,kind,index }) => `
-        <button type="button" data-row="${index}" class="${approvedClass(task.status)} ${day === key ? 'current' : ''}">
+        <button type="button" data-row="${index}" class="${taskStateClasses(task)} ${day === key ? 'current' : ''}">
           <time datetime="${key}">${dayName(key)}</time><span class="cs-kind ${kind === 'Entrega' ? 'delivery' : ''}">${kind}</span><strong>${esc(task.title)}</strong>${pill(task)}${arrow}
         </button>`).join('')).join('') || '<p>Sin entregas ni publicaciones esta semana.</p>'}</div>
     </div></section>`
@@ -149,7 +150,7 @@ function calendar(events,day) {
 
 function board(tasks,actions,stages) {
   const lanes = { todo:[],doing:[],review:[],done:[] }
-  tasks.forEach((task,i) => lanes[task.stage].push(`<article class="${approvedClass(task.status)}">
+  tasks.forEach((task,i) => lanes[task.stage].push(`<article class="${taskStateClasses(task)}">
     <button type="button" data-row="${i}">
       <span class="cs-card-top">${task.format ? `<span class="cs-pill">${esc(task.format)}</span>` : pill(task)}${arrow}</span>
       <strong>${esc(task.title)}</strong>

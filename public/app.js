@@ -2068,7 +2068,7 @@ function calendarCard(event, compact = false, showPeople = !compact) {
     ${!compact && meta ? `<small>${esc(meta)}</small>` : ''}
     ${people.length ? `<span class="cal-avatars" aria-label="${esc(people.map(person => person.name).join(', '))}">${people.slice(0,3).map(person => avatar(person,true)).join('')}${people.length > 3 ? `<small>+${people.length-3}</small>` : ''}</span>` : ''}`
   return task
-    ? `<button title="${esc(title)}" data-cal-tone="${calendarTone(event)}" class="cal-event${approval(task)} cal-${kind} ${late ? 'cal-late' : ''}" data-action="edit-task" data-id="${esc(task.id)}">${content}</button>`
+    ? `<button title="${esc(title)}" data-cal-tone="${calendarTone(event)}" class="cal-event${taskStateClasses(task)} cal-${kind} ${late ? 'cal-late' : ''}" data-action="edit-task" data-id="${esc(task.id)}">${content}</button>`
     : `<div data-cal-tone="${calendarTone(event)}" class="cal-event cal-${kind}">${content}</div>`
 }
 
@@ -2467,7 +2467,7 @@ function renderAgenda(tasks,today) {
       const key = brandKey(project?.brand)
       const logo = workspaceImage(state.brandProfiles?.find(item => item.key === key)?.photo)
       const label = [brand,assigneeNames(task)].join(' · ')
-      return `<div class="agenda-row${approval(task)}">
+      return `<div class="agenda-row${taskStateClasses(task)}">
         <button type="button" data-action="find-task" data-id="${esc(task.id)}" title="Abrir tarea en ${esc(brand)}">
           <span class="agenda-logo" style="${brandTone(key || brand)}">${brandLogo(brand,logo)}</span>
           <span class="agenda-title"><strong>${esc(task.title || 'Sin nombre')}</strong>
@@ -2844,7 +2844,7 @@ function renderTimelineTask(task,today,choices) {
   const names = esc(assigneeNames(task) || 'Sin asignar')
   const id = esc(task.id)
   const title = esc(task.title)
-  return `<article class="timeline-card${approval(task)}" draggable="true" data-timeline-task="${id}">
+  return `<article class="timeline-card${taskStateClasses(task)}" draggable="true" data-timeline-task="${id}">
     <button type="button" class="timeline-card-main" data-action="edit-task" data-id="${id}" aria-label="Editar tarea: ${title}">
       <span class="board-title">
         ${menuIcon(task.format ? 'page' : 'check')}
@@ -2932,7 +2932,7 @@ function renderBrandTimeline({ key,name },days,today,tasks,events) {
           ${items.map(({ task,kind }) => {
             const late = kind === 'delivery' && isOverdue(task,today)
             const label = kind === 'publication' ? 'Publicación' : late ? 'Entrega vencida' : 'Entrega'
-            return `<button type="button" class="timeline-event${approval(task)} timeline-${kind} ${late ? 'timeline-late' : ''}" data-action="edit-task" data-id="${esc(task.id)}">
+            return `<button type="button" class="timeline-event${taskStateClasses(task)} timeline-${kind} ${late ? 'timeline-late' : ''}" data-action="edit-task" data-id="${esc(task.id)}">
               <small>${label}</small><strong>${esc(task.title)}</strong><span>${esc(assigneeNames(task))}</span>
             </button>`
           }).join('')}` : ''}
@@ -3456,10 +3456,10 @@ function renderTaskOutline(tasks,label) {
     <ol class="task-outline" aria-label="Tareas: ${esc(label)}">${tasks.map(renderItem).join('')}</ol>`
 }
 
-function approval(task) {
-  if (task.approved) return ' is-approved'
+function taskStateClasses(task) {
   const option = task.statusOption && nameBy(state.taskStatuses || [],task.statusOption)
-  return approvedClass(option?.name || baseStatusName(task.status,state))
+  const approved = task.approved ? ' is-approved' : approvedClass(option?.name || baseStatusName(task.status,state))
+  return approved + (task.status === 'done' ? ' is-completed' : '')
 }
 
 function quickStatusRenderer() {
@@ -3489,7 +3489,7 @@ function renderOutlineItem(task,index,status) {
   const late = isOverdue(task,localDay())
   const people = assignees(task)
   const review = safeHttpUrl(task.editLink || '')
-  return `<li class="task-outline-item${approval(task)}${open ? ' is-open' : ''}" data-outline="${esc(task.id)}">
+  return `<li class="task-outline-item${taskStateClasses(task)}${open ? ' is-open' : ''}" data-outline="${esc(task.id)}">
     <div class="task-outline-row">
       <span class="task-outline-num">${index + 1}</span>
       <button type="button" class="task-outline-name" data-outline-toggle="${esc(task.id)}" aria-expanded="${open}" aria-controls="outline-${esc(task.id)}"
@@ -4546,7 +4546,7 @@ function renderBrandTable(tasks,label,lazy) {
     const heading = key === 'teamNotes' ? 'Observación de tarea' : taskHeader(key,key === 'rowNumber' ? 'N.º' : inlineFields[key])
     return `<th scope="col" data-task-field="${key}">${heading}</th>`
   }).join('')
-  const row = (task,index) => `<tr class="${approval(task)}">${brandColumns.map(key => {
+  const row = (task,index) => `<tr class="${taskStateClasses(task)}">${brandColumns.map(key => {
     switch (key) {
       case 'rowNumber': return `<td data-task-field="rowNumber">${index + 1}</td>`
       case 'title': return taskCell(task,key,esc(task.title),'task-title-cell',taskDetails(task))
@@ -4651,7 +4651,7 @@ function renderList(tasks, today, lazy = false) {
   return `<div class="table-wrap task-list-table"><table role="table"><thead role="rowgroup"><tr role="row">${Object.entries(summaryColumns).map(([key,label]) => `<th scope="col" role="columnheader" data-task-field="${key}">${taskHeader(key,label)}</th>`).join('')}</tr></thead><tbody role="rowgroup">
   ${deferRows(tasks,task => {
     const late = today && isOverdue(task,today)
-    return `<tr role="row" class="${approval(task)}">
+    return `<tr role="row" class="${taskStateClasses(task)}">
       ${taskCell(task,'title',esc(task.title),'task-title-cell',taskDetails(task))}
       ${taskCell(task,'status',taskStatus(task))}
       ${taskCell(task,'people',taskPeople(task))}

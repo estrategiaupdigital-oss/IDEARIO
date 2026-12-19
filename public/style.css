@@ -5882,7 +5882,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 :root #app #contenido .task-outline-item{border-radius:16px}
 :root #app #contenido .task-outline-item.is-open{background-color:var(--surface)}
 :root #app #contenido .task-outline-item.is-open .task-outline-row{background-color:var(--highlight)}
-:root #app #contenido .task-outline-item.is-approved{background-color:var(--approved-bg)}
+
 :root dialog#modal[open]{border-radius:23px;box-shadow:var(--floating-shadow)}
 :root #modal::backdrop{background:#020305a8;backdrop-filter:blur(5px)}
 :root #modal[open] .task-brand{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:0;font-size:13px;font-weight:650}
@@ -5996,7 +5996,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 :root.unified:not(#a):not(#b):not(#c) #app #contenido .document .block:has(h2){border:1px solid var(--accent-line);border-left-width:1px}
 :root:not(#a):not(#b):not(#c) :is(.notes-thread blockquote,.notes-reply){border:1px solid var(--line);border-radius:8px}
 
-/* Contraste de la tarea aprobada sobre el acento de la paleta. */
+/* El botón indica la aprobación sin recolorear la tarea. */
 .task-outline-approve{
   display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:7px 14px;
   border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);
@@ -6022,25 +6022,6 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   .task-outline-row{grid-template-areas:"name actions" "tags tags" "date review" "people approve"}
   .task-outline-approve{min-height:40px}
 }
-:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved{background:var(--accent);border-color:var(--accent);box-shadow:none}
-:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-row{--ink:var(--on-accent);--muted:var(--on-accent);--line:var(--feature-edge);background:transparent;color:var(--on-accent)}
-:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-row :is(.task-outline-name strong,.task-outline-date,.task-outline-date.is-late,.task-outline-date small,.task-outline-date .menu-icon,.task-outline-people,.task-outline-none,.quick-status>.menu-icon){color:var(--on-accent)}
-:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-row .task-outline-date small{color:var(--on-accent)}
-:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-row .task-outline-num{background:var(--feature-edge);color:var(--on-accent)}
-:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-row .task-pill{background:var(--on-accent);color:var(--accent);border-color:var(--on-accent)}
-:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-row .task-pill *{color:inherit}
-:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-row .avatar{background:var(--on-accent);color:var(--accent);border-color:var(--accent)}
-:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-row .task-link{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:30px;padding:5px 11px;border-radius:999px;background:var(--on-accent);color:var(--accent);border:0;font-weight:700;text-decoration:none}
-:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-row .task-link *{color:inherit}
-:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-row .task-outline-open{background:var(--on-accent);color:var(--accent)}
-:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-row .task-details{color:var(--on-accent);border-color:var(--feature-edge);background:transparent}
-:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved .task-outline-approve{background:var(--on-accent);border-color:var(--on-accent);color:var(--accent)}
-:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved.is-open>.task-outline-row{background:transparent}
-:root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved>.task-outline-panel{background:var(--surface);border-radius:0 0 15px 15px}
-@media(max-width:700px){
-  :root:not(#a):not(#b):not(#c) #app #contenido .task-outline-item.is-approved:not(.is-open) :is(.task-outline-when,.task-outline-review){border-color:var(--feature-edge)}
-}
-
 /* ===== Estilo bento (referentes): tarjetas separadas y redondeadas, números grandes y finos,
    botones y controles pequeños en píldora. Solo apariencia: no cambia contenido ni funciones ===== */
 :root:not(#a):not(#b):not(#c) #app #contenido{--bento-r:24px;--bento-gap:14px}
@@ -6207,9 +6188,9 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 /* Tablas limpias: encabezado suave y líneas finas */
 :root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .table-wrap :is(thead th,th){background:var(--b-raised);color:var(--b-muted);font-weight:600;border-color:var(--b-line)}
 :root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .table-wrap td{border-color:var(--b-line)}
-@media(hover:hover){:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .table-wrap tbody tr:not(.is-approved):hover td{background:color-mix(in srgb,var(--b-raised) 70%,transparent)}}
+@media(hover:hover){:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .table-wrap tbody tr:hover td{background:color-mix(in srgb,var(--b-raised) 70%,transparent)}}
 /* Filas de la lista de tareas: tarjeta blanca con borde fino */
-:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .task-outline-item:not(.is-approved){background:var(--b-card);border:1px solid var(--b-edge);box-shadow:none}
+:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .task-outline-item{background:var(--b-card);border:1px solid var(--b-edge);box-shadow:none}
 
 /* Inicio → Pendientes semanales: marcas al día con el mismo efecto que «Aprobado» */
 :root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current{
@@ -6314,9 +6295,9 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 .bg-bento .calendar-board .cal-day.cal-current .cal-day-head strong{border-radius:50%}
 .bg-bento :is(.brand-table,.task-list-table,.project-activity-table) th{background:var(--field-surface);color:var(--muted);font-weight:650}
 .bg-bento :is(.brand-table,.task-list-table,.project-activity-table) tbody tr:hover td{background:var(--b-raised)}
-.bg-bento .task-outline-item:not(.is-approved) .task-outline-row{background:var(--field-surface);border-radius:17px}
-.bg-bento .task-outline-item.is-open:not(.is-approved) .task-outline-row{background:var(--panel-secondary);border-radius:17px 17px 0 0}
-.bg-bento .task-outline-item:not(.is-approved) .task-outline-num{background:var(--b-card);color:var(--accent-ink)}
+.bg-bento .task-outline-item .task-outline-row{background:var(--field-surface);border-radius:17px}
+.bg-bento .task-outline-item.is-open .task-outline-row{background:var(--panel-secondary);border-radius:17px 17px 0 0}
+.bg-bento .task-outline-item .task-outline-num{background:var(--b-card);color:var(--accent-ink)}
 .bg-bento .task-outline-item .task-outline-panel{background:var(--surface);color:var(--ink)}
 .bg-bento :is(.task-outline-panel,.workspace-form) :is(input:not([type=checkbox],[type=radio],[type=color],[type=range]),textarea,select):not(:focus){
   background-color:var(--field-surface);border-color:var(--field-line);color:var(--b-ink)
@@ -6359,12 +6340,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 #app #contenido #inicio .home-start .home-tools button{min-height:var(--ds-touch);font-weight:650}
 #inicio .home-tools strong{font-variant-numeric:tabular-nums}
 :root.bg-bento #app .top .top-actions>.btn .menu-icon{width:18px;height:18px}
-:root.bg-bento[data-palette=electric] .top-brand .ideario-lettering{
-  stroke:var(--b-ink);stroke-width:5px;paint-order:stroke fill
-}
-:root[data-palette=electric] .ideario-lettering use:nth-child(2){fill:var(--palette-green)}
-:root[data-palette=electric] .ideario-lettering use:nth-child(4){fill:var(--palette-cream)}
-:root[data-palette=electric] .ideario-lettering use:nth-child(7){fill:var(--palette-gold)}
+
 
 /* Agenda · el propio botón mantiene la tarea, la marca y su fecha juntas. */
 #app #contenido #inicio #agenda{padding:var(--inset-card) var(--inset-card) 12px}
@@ -6397,10 +6373,10 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 }
 #inicio .agenda-list{border-top:0;padding-top:4px;margin-top:5px}
 #app #contenido #inicio .agenda-row{border:0;gap:var(--ds-2);padding-inline:8px}
-#inicio .agenda-row+.agenda-row:not(.is-approved)::before{
+#inicio .agenda-row+.agenda-row::before{
   content:"";position:absolute;top:0;left:60px;right:8px;height:1px;background:var(--ds-divider)
 }
-#inicio .agenda-row.is-approved+.agenda-row::before{display:none}
+
 #app #contenido #inicio .agenda-row .agenda-logo{margin:0;position:relative}
 #inicio .is-approved .agenda-logo::after{
   content:"✓";position:absolute;right:-4px;bottom:-3px;display:grid;place-items:center;
@@ -6464,7 +6440,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 #inicio .day-alert-count{background:var(--accent);color:var(--on-accent);border-radius:var(--ds-pill)}
 @media(hover:hover){
   #app #contenido #inicio .agenda-filters button:not([aria-pressed=true]):hover,
-  #app #contenido #inicio .agenda-row:not(.is-approved):hover,
+  #app #contenido #inicio .agenda-row:hover,
   #app #contenido #inicio .day-ario-tools>div button:hover,
   #app #contenido #inicio .agenda footer [data-agenda-page]:enabled:hover{background:var(--ds-selection);color:var(--b-ink)}
 }
@@ -6539,7 +6515,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   }
   #inicio .agenda-list{margin-top:9px;padding-top:2px}
   #app #contenido #inicio .agenda-row{padding-inline:4px}
-  #inicio .agenda-row+.agenda-row:not(.is-approved)::before{left:46px}
+  #inicio .agenda-row+.agenda-row::before{left:46px}
   #app #contenido #inicio .agenda-title strong{font-size:14px}
   #app #contenido #inicio .agenda-row .task-pill{font-size:11px;padding:4px 8px}
   #app #contenido #inicio .agenda-row .quick-status{bottom:2px;max-width:52%}
@@ -6624,14 +6600,22 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 #app #contenido .brand-month-count{border-radius:var(--ds-pill);padding:4px 9px;background:var(--b-card);color:var(--b-muted)}
 
 /* Lista, tabla y panel de trabajo */
-#app #contenido .brand-board .task-outline-item:not(.is-approved)>.task-outline-row{background:var(--b-card)}
-#app #contenido .brand-board .task-outline-item.is-open:not(.is-approved)>.task-outline-row{background:var(--ds-selection)}
-#app #contenido .brand-board .task-outline-item:not(.is-approved) .task-outline-num{
+:root.bg-bento #app #contenido .task-outline-item .task-outline-approve[aria-pressed=true]{
+  background:var(--ds-positive-bg);color:var(--ds-positive);border-color:var(--ds-divider)
+}
+:root #app #contenido .task-outline-item.is-completed:not(.is-open)>.task-outline-row,
+:root #app #contenido .table-wrap tbody tr.is-completed>td{background:var(--completed-paper)}
+:root #app #contenido .task-outline-item.is-completed .task-outline-name strong{
+  color:var(--completed-ink);text-decoration:line-through;text-decoration-thickness:1px
+}
+#app #contenido .brand-board .task-outline-item>.task-outline-row{background:var(--b-card)}
+#app #contenido .brand-board .task-outline-item.is-open>.task-outline-row{background:var(--ds-selection)}
+#app #contenido .brand-board .task-outline-item .task-outline-num{
   background:var(--b-raised);color:var(--b-muted);font-variant-numeric:tabular-nums
 }
 #app #contenido .task-outline-name strong{font:650 15px/1.35 var(--ds-heading);letter-spacing:-.015em}
 #app #contenido .task-outline-date{font-variant-numeric:tabular-nums}
-#app #contenido .task-outline-item:not(.is-approved) .task-outline-date.is-late{color:var(--ds-critical)}
+#app #contenido .task-outline-item .task-outline-date.is-late{color:var(--ds-critical)}
 #app #contenido .task-outline-head{font:var(--ds-label);color:var(--b-muted)}
 #app #contenido .task-outline-panel{
   margin:0;padding:var(--ds-pad);gap:var(--ds-gap);border-color:var(--ds-divider)
@@ -6649,7 +6633,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 #app #contenido .task-outline-panel .task-outline-foot{border-color:var(--ds-divider)}
 #app #contenido :is(.task-list-table,.brand-table) th{font:var(--ds-label);letter-spacing:0;vertical-align:middle}
 #app #contenido .brand-table td{padding-block:14px;line-height:1.45}
-#app #contenido .brand-table tr:not(.is-approved) td:first-child{font-weight:650}
+#app #contenido .brand-table tr td:first-child{font-weight:650}
 #app #contenido .brand-table :is(.task-pill,.cell-trigger){font-variant-numeric:tabular-nums}
 
 /* Cronograma y calendario · mismos colores para el indicador y su significado. */
@@ -6709,7 +6693,8 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   padding:10px 9px;gap:6px;border:0;border-radius:11px;background:var(--cal-paper);
   color:var(--b-ink);min-width:0
 }
-:root #app #contenido .calendar-board .cal-day .cal-event.is-approved{background:var(--approved-bg)}
+:root #app #contenido .calendar-board .cal-day .cal-event.is-completed{background:var(--completed-paper)}
+:root #app #contenido .calendar-board .cal-day .cal-event.is-completed strong{color:var(--completed-ink);text-decoration:line-through}
 :root #app #contenido .calendar-board .cal-day .cal-event :is(.cal-event-type,small){
   color:color-mix(in srgb,var(--cal-mark) 50%,var(--b-ink));letter-spacing:0
 }
