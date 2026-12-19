@@ -3504,6 +3504,16 @@ function renderTaskOutline(tasks,label) {
     <ol class="task-outline" aria-label="Tareas: ${esc(label)}">${tasks.map(renderItem).join('')}</ol>`
 }
 
+// Efecto al aprobar: la fila se ilumina con el acento y la marca de verificación aparece con un pequeño salto.
+function celebrateApproval(key) {
+  requestAnimationFrame(() => {
+    const row = app.querySelector(`[data-outline="${CSS.escape(key)}"]`)
+    if (!row) return
+    row.classList.add('just-approved')
+    setTimeout(() => app.querySelector(`[data-outline="${CSS.escape(key)}"]`)?.classList.remove('just-approved'),900)
+  })
+}
+
 function taskStateClasses(task) {
   const option = task.statusOption && nameBy(state.taskStatuses || [],task.statusOption)
   const approved = task.approved ? ' is-approved' : approvedClass(option?.name || baseStatusName(task.status,state))
@@ -6008,6 +6018,7 @@ const actions = {
       else delete current.approved
     }).then(ok => { if (ok !== false) notify(approved ? 'Tarea aprobada.' : 'Se quitó la aprobación.','success') })
       .catch(() => {})
+    if (approved) celebrateApproval(key)
   },
   'toggle-share-permission': key => {
     const person = nameBy(state.people,key)

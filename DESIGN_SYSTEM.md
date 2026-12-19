@@ -109,7 +109,7 @@ Para un color secundario, empareja fondo y texto de la misma posición, por ejem
 | --- | --- |
 | Tarjeta de indicador | Etiqueta con icono, cifra y contexto temporal o total. Destaca el primer indicador del grupo. En los demás usa fondo neutro y color secundario en el indicador. |
 | Agenda y filas de tareas | Marca o avatar, título, responsables, fecha y estado. Conserva «Abrir», la aprobación y las acciones existentes. Al expandir, agrupa contenido, estado y fechas, observaciones y finalmente recursos y enlaces. |
-| Aprobación | Muestra una marca de verificación y conserva el botón de aprobación donde exista. Mantén la superficie normal de la fila. |
+| Aprobación | Muestra una marca de verificación y conserva el botón de aprobación donde exista. Por pedido expreso, la fila aprobada se tiñe con el acento (16 % en la lista, 12 % en tablas y Agenda) y el botón «Aprobado» queda en acento sólido. Al aprobar, un destello recorre la fila y la marca aparece con un salto breve (`celebrateApproval`); se omite con movimiento reducido. |
 | Tarea completada | Aplica `.is-completed` solo con `status === 'done'` o `stage === 'done'` en el portal. Usa fondo atenuado, título tachado y etiquetas discretas. Conserva el contraste de las acciones y del detalle editable. La aprobación y la publicación son independientes. |
 | Tablas y calendario | Encabezados suaves, columnas estables y divisores finos. Conserva el valor completo al abrir el detalle. Distingue hoy, selección, entrega, publicación, festivo y vencimiento con texto, icono o forma además del color. |
 | Marcas, proyectos y equipo | Identidad y nombre primero, métricas comparables después, progreso y próxima acción al final. Conserva las portadas, el encuadre y las iniciales de respaldo. |
