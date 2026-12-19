@@ -184,13 +184,14 @@ function editAppearance() {
   modal.querySelector('[data-robot-picker]').onclick = () => editRobotStyle(true)
   const presetsList = modal.querySelectorAll('[data-collection]')
   const undo = modal.querySelector('[data-theme-undo]')
+  const updateUndo = () => { undo.disabled = Object.keys(initial).every(key => appearance[key] === initial[key]) }
   const updatePreset = () => {
     for (const button of presetsList) {
       const key = button.dataset.collection
       button.setAttribute('aria-pressed',String(appearance.palette === key && appearance.accent === 'section' &&
         appearance.neon === Boolean(collections[key].neon) && appearance.unified && appearance.backdrop === 'bento'))
     }
-    undo.disabled = Object.keys(initial).every(key => appearance[key] === initial[key])
+    updateUndo()
   }
   const swatches = modal.querySelector('.appearance-swatches')
   const currentPalette = modal.querySelector('[data-current-palette]')
@@ -231,25 +232,58 @@ function editAppearance() {
   })
   const picker = modal.querySelector('.appearance-custom input[type="color"]')
   const hexInput = modal.querySelector('.appearance-custom input[type="text"]')
-  const updateCustomColor = value => {
-    appearance.customColor = value.toUpperCase()
-    appearance.accent = 'custom'
-    picker.value = appearance.customColor
+  // El selector nativo puede emitir varios tonos antes del siguiente fotograma.
+  let colorFrame = null
+  let colorSave = null
+  const commitColor = () => {
+    if (colorSave === null) return
+    clearTimeout(colorSave)
+    colorSave = null
+    if (colorFrame !== null) cancelAnimationFrame(colorFrame)
+    colorFrame = null
     saveAppearance()
-    updateAccentButtons()
   }
-  picker.addEventListener('input',() => {
+  const previewColor = () => {
+    colorFrame = null
+    applyAppearance()
+  }
+  const updateCustomColor = value => {
+    const color = value.toUpperCase()
+    const selecting = appearance.accent !== 'custom'
+    if (!selecting && appearance.customColor === color) return
+    appearance.customColor = color
+    appearance.accent = 'custom'
+    if (selecting) updateAccentButtons()
+    else {
+      currentAccent.textContent = color
+      updateUndo()
+    }
+    if (colorFrame === null) colorFrame = requestAnimationFrame(previewColor)
+    clearTimeout(colorSave)
+    colorSave = setTimeout(commitColor,250)
+  }
+  const readPicker = () => {
     hexInput.value = picker.value.toUpperCase()
     hexInput.removeAttribute('aria-invalid')
     updateCustomColor(picker.value)
+  }
+  picker.addEventListener('input',readPicker)
+  picker.addEventListener('change',() => {
+    readPicker()
+    commitColor()
   })
+  window.addEventListener('pagehide',commitColor)
   hexInput.addEventListener('input',() => {
     const value = hexInput.value.startsWith('#') ? hexInput.value : '#' + hexInput.value
     const valid = hexColor(value)
     hexInput.setAttribute('aria-invalid',String(!valid))
-    if (valid) updateCustomColor(value)
+    if (valid) {
+      picker.value = value
+      updateCustomColor(value)
+    }
   })
   hexInput.addEventListener('blur',() => {
+    commitColor()
     hexInput.value = appearance.customColor
     hexInput.removeAttribute('aria-invalid')
   })
@@ -304,6 +338,8 @@ function editAppearance() {
     })
   }
   modal.addEventListener('close',() => {
+    window.removeEventListener('pagehide',commitColor)
+    commitColor()
     if (palette !== appearance.palette) animateIdearioLogo(previousColors || [])
   }, { once:true })
   modal.querySelector('[data-appearance-done]').onclick = () => modal.close()
