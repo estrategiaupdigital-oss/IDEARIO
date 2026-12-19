@@ -2062,7 +2062,9 @@ function calendarCard(event, compact = false, showPeople = !compact) {
   const project = !compact && task && nameBy(state.projects,task.project)
   const meta = project?.brand || project?.name
   const people = showPeople && task ? assignees(task) : []
-  const content = `<span class="cal-event-type">${label}</span><strong>${esc(title)}</strong>
+  const shortLabel = { late:'Vencida',holiday:'Festivo',observance:'Especial' }[calendarTone(event)]
+  const icon = { delivery:'clock',late:'alert',publication:'send',holiday:'calendar',observance:'flag' }[calendarTone(event)]
+  const content = `<span class="cal-event-type" title="${label}">${menuIcon(icon)}<span>${label}</span>${shortLabel ? `<span class="cal-short" aria-hidden="true">${shortLabel}</span>` : ''}</span><strong>${esc(title)}</strong>
     ${!compact && meta ? `<small>${esc(meta)}</small>` : ''}
     ${people.length ? `<span class="cal-avatars" aria-label="${esc(people.map(person => person.name).join(', '))}">${people.slice(0,3).map(person => avatar(person,true)).join('')}${people.length > 3 ? `<small>+${people.length-3}</small>` : ''}</span>` : ''}`
   return task
