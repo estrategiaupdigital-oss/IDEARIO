@@ -2736,7 +2736,6 @@ dialog:has(.connection-status){width:min(640px,94vw);max-width:min(640px,94vw)}
 :root:not(#a):not(#b) .home-v3 .fx-robot .dashboard-date{display:none}
 :root:not(#a):not(#b) .home-v3 .fx-robot .assistant-home-art{margin-top:8px}
 @media(max-width:700px){
-  .fx-chart .fx-chip{display:none}
   .home-fx,.home-fx>*{min-width:0;max-width:100%}
   .fx-bars{gap:4px;min-height:170px}
   .fx-bar small{font-size:9.5px}
@@ -4865,7 +4864,7 @@ dialog.color-sheet::backdrop{background:#0008}
 }
 :root[data-theme=dark]{--panel-shadow:inset 0 1px #ffffff05;--floating-shadow:0 18px 50px #0005,0 3px 9px #0002}
 :root.lite{--panel-shadow:none;--floating-shadow:0 4px 10px #0002}
-:root #app #contenido :is(.home-welcome,.intro h1,.brand-heading h1,.calendar-board h1,.document h1){
+:root #app #contenido :is(.intro h1,.brand-heading h1,.calendar-board h1,.document h1){
   font-family:Manrope,"DM Sans",sans-serif;letter-spacing:-.042em;font-weight:730;line-height:1.15
 }
 :root #app #contenido :is(.fx-head,.timeline-panel-heading,.project-panel,.brand-board-head,.dashboard-task-head) h2{
@@ -4906,7 +4905,7 @@ dialog.color-sheet::backdrop{background:#0008}
 :root #app .top-actions .top-account{border-radius:14px}
 :root #app .home-v3 .fx-go .menu-icon{color:inherit}
 @media(min-width:701px){
-  :root #app #contenido :is(.home-welcome,.intro h1,.brand-heading h1,.document h1){font-size:clamp(32px,3vw,44px)}
+  :root #app #contenido :is(.intro h1,.brand-heading h1,.document h1){font-size:clamp(32px,3vw,44px)}
   :root #app #contenido .home-welcome{margin:0 0 22px}
   :root.tabs-nav #app .top{background:var(--chrome);border-bottom:1px solid var(--panel-edge)}
   :root #app .top .top-brand{height:29px}
@@ -5741,10 +5740,10 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 .day-progress p,.day-progress small{font-size:13px;line-height:1.5;color:var(--muted)}
 .day-stages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-top:10px;border-top:1px solid var(--line)}
 .day-stages button,.day-ario-tools button{background:none;border:0;padding:0;color:inherit}
-.day-stages button{display:grid;justify-items:center;padding:6px 0;gap:6px;border-radius:10px}
+.day-stages button{border-radius:10px}
 .day-stages button span,.day-ario-tools button,.day-ario-tools>div{display:flex;align-items:center;justify-content:center;gap:5px}
 .day-stages button span{font-size:12px;font-weight:600;color:var(--muted)}
-.day-stages strong{font-size:21px;line-height:1.1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.day-stages strong{font-variant-numeric:tabular-nums}
 .day-side .menu-icon{width:16px;height:16px;color:inherit}
 .day-stages button .menu-icon{color:var(--accent-ink);width:14px;height:14px}
 .day-stages button[data-id=review] .menu-icon{color:var(--palette-orange-ink,var(--accent-ink))}
@@ -5832,7 +5831,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   --line:#323434;--theme-ink:#f5f6f2;--theme-muted:#b4b7b6;--chrome:#111212;
 }
 :root #app #contenido.content,:root dialog#modal{--r-card:22px;--r-inner:14px;--r-control:12px}
-:root #app #contenido :is(.home-welcome,.intro h1,.brand-banner-title h1,.calendar-board h1,.document h1){
+:root #app #contenido :is(.intro h1,.brand-banner-title h1,.calendar-board h1,.document h1){
   font-family:Manrope,sans-serif;font-weight:690;letter-spacing:-.044em
 }
 :root #app #contenido :is(.day-report,.day-ario,.fx-card,.section-kpi,.dashboard-panel,.timeline-panel,.timeline-lane,.project-panel,.profile-pro-card,.brand-banner,.brand-workspace,.brand-overview-card,.calendar-board,.cal-side-main,.cal-side-details,.document .collection){
@@ -5848,7 +5847,6 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 }
 :root #app #contenido .day-report :is(.menu-icon,h2,.day-stages button,.day-ring strong){color:var(--on-accent)}
 .day-report .day-ring circle+circle{stroke:var(--on-accent)}
-.day-stages button:hover strong{text-decoration:underline;text-underline-offset:4px}
 :root #app #contenido .day-report button:focus-visible{outline-color:var(--on-accent)}
 :root #app #contenido .home-day .day-ario .assistant-home-art{
   background:var(--surface)
@@ -6049,12 +6047,11 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
    botones y controles pequeños en píldora. Solo apariencia: no cambia contenido ni funciones ===== */
 :root:not(#a):not(#b):not(#c) #app #contenido{--bento-r:24px;--bento-gap:14px}
 /* Números grandes y finos */
-:root:not(#a):not(#b):not(#c) #app #contenido :is(.section-kpi strong,.brand-summary dd,.profile-pro-stats dd,.timeline-board-stats dd,.projects-stats dd,.day-stages strong,.day-ring strong){
+:root:not(#a):not(#b):not(#c) #app #contenido :is(.section-kpi strong,.brand-summary dd,.profile-pro-stats dd,.timeline-board-stats dd,.projects-stats dd){
   font-family:"DM Sans",system-ui,sans-serif;font-weight:400;letter-spacing:-.045em;font-variant-numeric:tabular-nums;line-height:1
 }
 :root:not(#a):not(#b):not(#c) #app #contenido .section-kpi strong{font-size:clamp(34px,3.2vw,48px)}
 :root:not(#a):not(#b):not(#c) #app #contenido .brand-summary dd{font-size:30px}
-:root:not(#a):not(#b):not(#c) #app #contenido .day-stages strong{font-size:30px}
 :root:not(#a):not(#b):not(#c) #app #contenido .profile-pro-stats dd{font-size:24px}
 :root:not(#a):not(#b):not(#c) #app #contenido :is(.timeline-board-stats,.projects-stats) dd{font-size:clamp(28px,2.6vw,40px)}
 :root:not(#a):not(#b):not(#c) #app #contenido .fx-big{font-weight:400;letter-spacing:-.05em}
@@ -6088,7 +6085,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 }
 :root.bg-bento body,:root.bg-bento #app,:root.bg-bento main{background:var(--b-canvas)}
 /* Tarjetas: planas, muy redondeadas, sin degradados */
-:root.bg-bento:not(#a):not(#b) #app #contenido :is(.day-report,.day-ario,.fx-card:not(.fx-open),.section-kpi,.dashboard-panel,.timeline-panel,.timeline-lane,.project-panel,.profile-pro-card,.brand-banner,.brand-workspace,.brand-overview-card,.calendar-board,.cal-side-main,.cal-side-details,.calendar-aside,.cal-quick,.document .collection,.table-wrap,.brand-week,.timeline-card,.metric,.person-card,.projects-stats>div,.timeline-board-stats>div,.document .block){
+:root.bg-bento:not(#a):not(#b) #app #contenido :is(.day-ario,.fx-card:not(.fx-open),.section-kpi,.dashboard-panel,.timeline-panel,.timeline-lane,.project-panel,.profile-pro-card,.brand-banner,.brand-workspace,.brand-overview-card,.calendar-board,.cal-side-main,.cal-side-details,.calendar-aside,.cal-quick,.document .collection,.table-wrap,.brand-week,.timeline-card,.metric,.person-card,.projects-stats>div,.timeline-board-stats>div,.document .block){
   background-color:var(--b-card);background-image:none;border:1px solid var(--b-edge);box-shadow:var(--b-shadow);border-radius:28px
 }
 :root.bg-bento:not(#a):not(#b) #app #contenido :is(.timeline-card,.cal-quick,.table-wrap,.document .block){border-radius:20px}
@@ -6101,8 +6098,8 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 :root.bg-bento:not(#a):not(#b) #app #contenido :is(.section-kpis>.section-kpi:first-child,.projects-stats>div:first-child,.timeline-board-stats>div:first-child) :is(h2,h3,p,small,span,strong,dd,dt,.menu-icon,button){color:var(--on-accent)}
 :root.bg-bento:not(#a):not(#b) #app #contenido .home-v3 .fx-card.fx-open{border-radius:28px;border:0}
 /* Títulos grandes y livianos */
-:root.bg-bento:not(#a):not(#b) #app #contenido :is(.home-welcome,.intro h1,.brand-banner-title h1,.calendar-board h1,.document h1){font-family:"DM Sans",system-ui,sans-serif;font-weight:500;letter-spacing:-.04em}
-:root.bg-bento:not(#a):not(#b) #app #contenido :is(.dashboard-panel,.fx-card,.day-ario,.timeline-panel,.project-panel,.day-report) :is(h2,h3){font-family:"DM Sans",system-ui,sans-serif;font-weight:500;letter-spacing:-.025em}
+:root.bg-bento:not(#a):not(#b) #app #contenido :is(.intro h1,.brand-banner-title h1,.calendar-board h1,.document h1){font-family:"DM Sans",system-ui,sans-serif;font-weight:500;letter-spacing:-.04em}
+:root.bg-bento:not(#a):not(#b) #app #contenido :is(.dashboard-panel,.fx-card,.day-ario,.timeline-panel,.project-panel,.day-report) :is(h2,h3){font-family:var(--widget-font,"DM Sans",system-ui,sans-serif);font-weight:var(--widget-weight,500);letter-spacing:-.025em}
 /* Botones y controles en píldora */
 :root.bg-bento:not(#a):not(#b) #app #contenido :is(.btn:not(.primary),.profile-pro-btn:not(.is-main),.home-tools button:not([data-action=new-task]),.brand-shortcuts button,.brand-task-filters .btn,.brand-month-share .btn,.task-outline-approve){
   background:var(--b-raised);border-color:transparent;color:var(--ink)
@@ -6143,26 +6140,15 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 /* Celular: barra inferior en píldora con la activa resaltada */
 :root.bg-bento:not(#a):not(#b) #app .mobile-nav{background:var(--b-card);border-color:var(--b-edge);box-shadow:0 10px 30px #0006}
 :root.bg-bento:not(#a):not(#b) #app .mobile-nav [aria-current] .mobile-nav-item{background:var(--b-active);color:var(--b-on-active)}
-/* Avance del equipo */
-:root.bg-bento:not(#a):not(#b) #app #contenido .day-report{--ink:var(--b-ink);--muted:var(--b-muted);--line:var(--b-line);--raised:var(--b-raised);background:var(--b-card);color:var(--ink);border-color:var(--b-edge)}
-:root.bg-bento:not(#a):not(#b) #app #contenido .day-report :is(h2,p,small,span,strong,.day-stages button,.day-ring strong){color:var(--ink)}
-:root.bg-bento:not(#a):not(#b) #app #contenido .day-report :is(p,small,.day-stages span){color:var(--muted)}
-:root.bg-bento:not(#a):not(#b) #app #contenido .day-report .menu-icon{color:var(--accent-ink)}
-:root.bg-bento:not(#a):not(#b) #app #contenido .day-report .day-stages button{background:color-mix(in srgb,var(--stage) 13%,var(--b-card));border-color:transparent;border-radius:18px}
-:root.bg-bento:not(#a):not(#b) #app #contenido .day-report .day-stages button[aria-pressed=true]{background:var(--b-active)}
-:root.bg-bento:not(#a):not(#b) #app #contenido .day-report .day-stages button[aria-pressed=true] *{color:var(--b-on-active)}
-:root.bg-bento:not(#a):not(#b) #app #contenido .day-report button:focus-visible{outline-color:var(--accent)}
-:root.bg-bento:not(#a):not(#b) #app #contenido .day-ring circle{stroke:var(--b-track);stroke-linecap:round}
-:root.bg-bento:not(#a):not(#b) #app #contenido .day-ring circle+circle{stroke:var(--plot-primary)}
 :root.bg-bento:not(#a):not(#b) #app #contenido .fx-days small{color:inherit;opacity:.85}
 
 /* ===== Gráficos como en los referentes: barras en píldora de color sólido ===== */
-:root.bg-bento:not(#a):not(#b) #app #contenido .fx-bar-track{width:min(100%,30px);margin-inline:auto;border-radius:999px;background:var(--b-track);overflow:hidden}
+
 :root.bg-bento:not(#a):not(#b) #app #contenido :is(.fx-bar-total,.fx-bar-done){border-radius:999px;box-shadow:none}
-:root.bg-bento:not(#a):not(#b) #app #contenido .fx-chart .fx-bar-total{background:color-mix(in srgb,var(--series-plan) 62%,var(--b-card));opacity:1}
+:root.bg-bento:not(#a):not(#b) #app #contenido .fx-chart .fx-bar-total{background:var(--series-plan);opacity:1}
 :root.bg-bento:not(#a):not(#b) #app #contenido .fx-chart .fx-bar-done{background:var(--series-done)}
 :root.bg-bento:not(#a):not(#b) #app #contenido .fx-bar-total::after{content:none}
-:root.bg-bento:not(#a):not(#b) #app #contenido .fx-chart .fx-chip i.total{background:color-mix(in srgb,var(--series-plan) 62%,var(--b-card))}
+:root.bg-bento:not(#a):not(#b) #app #contenido .fx-chart .fx-chip i.total{background:var(--series-plan)}
 :root.bg-bento:not(#a):not(#b) #app #contenido .fx-chart .fx-chip i.done{background:var(--series-done)}
 :root.bg-bento:not(#a):not(#b) #app #contenido .fx-chip{background:var(--b-raised);border-color:transparent;border-radius:999px}
 :root.bg-bento:not(#a):not(#b) #app #contenido .fx-bar.is-now small,:root.bg-bento:not(#a):not(#b) #app #contenido .fx-bar small{border-radius:999px}
@@ -6170,7 +6156,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 :root.bg-bento:not(#a):not(#b) #app #contenido .home-bar:not([aria-pressed=true]):not(:hover) .home-bar-fill{background:var(--bar-color);opacity:1;box-shadow:none}
 :root.bg-bento:not(#a):not(#b) #app #contenido .home-bar strong{font-weight:400;font-size:22px;letter-spacing:-.03em}
 :root.bg-bento:not(#a):not(#b) #app #contenido :is(.fx-brand-bar,.brand-progress>span,.projects-progress,.project-progress,progress){border-radius:999px;background:var(--b-track);overflow:hidden}
-:root.bg-bento:not(#a):not(#b) #app #contenido :is(.fx-brand-bar span,.brand-progress i){border-radius:999px;background:var(--plot-primary)}
+:root.bg-bento:not(#a):not(#b) #app #contenido .brand-progress i{border-radius:999px;background:var(--plot-primary)}
 
 /* ===== Ventanas (Apariencia, tareas, avisos) con el mismo estilo ===== */
 :root.bg-bento:not(#a):not(#b) dialog#modal[open]{--ink:var(--b-ink);--muted:var(--b-muted);--surface:var(--b-card);--raised:var(--b-raised);--line:var(--b-line);
@@ -6192,7 +6178,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
    la distribución de cada pantalla se mantiene.
    ===================================================================== */
 
-:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido :is(.day-report,.day-ario,.fx-card:not(.fx-open),.section-kpi,.dashboard-panel,.timeline-panel,.timeline-lane,.project-panel,.profile-pro-card,.brand-banner,.brand-workspace,.brand-overview-card,.calendar-board,.cal-side-main,.cal-side-details,.calendar-aside,.document .collection,.table-wrap,.timeline-card,.metric,.person-card,.projects-stats>div,.timeline-board-stats>div){
+:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido :is(.day-ario,.fx-card:not(.fx-open),.section-kpi,.dashboard-panel,.timeline-panel,.timeline-lane,.project-panel,.profile-pro-card,.brand-banner,.brand-workspace,.brand-overview-card,.calendar-board,.cal-side-main,.cal-side-details,.calendar-aside,.document .collection,.table-wrap,.timeline-card,.metric,.person-card,.projects-stats>div,.timeline-board-stats>div){
   border:1px solid var(--b-edge);box-shadow:var(--b-shadow);border-radius:24px
 }
 :root.bg-bento:not(#a):not(#b):not(#c) #app #contenido :is(.section-kpis>.section-kpi:first-child,.projects-stats>div:first-child,.timeline-board-stats>div:first-child,.home-v3 .fx-card.fx-open){border-color:transparent}
@@ -6227,7 +6213,6 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 @media(hover:hover){:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .table-wrap tbody tr:not(.is-approved):hover td{background:color-mix(in srgb,var(--b-raised) 70%,transparent)}}
 /* Filas de la lista de tareas: tarjeta blanca con borde fino */
 :root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .task-outline-item:not(.is-approved){background:var(--b-card);border:1px solid var(--b-edge);box-shadow:none}
-:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .agenda-row:not(.is-approved){border-color:var(--b-line)}
 
 /* Inicio → Pendientes semanales: marcas al día con el mismo efecto que «Aprobado» */
 :root:not(#a):not(#b):not(#c) #app #contenido .brand-week.is-current{
@@ -6270,16 +6255,6 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 :root.bg-bento #app #contenido .agenda-due.late{background:var(--danger-bg);color:var(--danger)}
 :root.bg-bento #app #contenido .day-progress{justify-content:space-between;flex-direction:row-reverse}
 :root.bg-bento #app #contenido .day-progress>div:last-child{flex:1;text-align:left}
-:root.bg-bento #app #contenido .day-stages{gap:6px;border:0}
-:root.bg-bento #app #contenido .day-stages button{display:flex;flex-direction:column-reverse;align-items:flex-start;gap:7px;padding:12px 9px;min-width:0}
-:root.bg-bento #app #contenido .day-stages button[data-id=todo]{--stage:var(--timeline-todo)}
-:root.bg-bento #app #contenido .day-stages button[data-id=doing]{--stage:var(--timeline-doing)}
-:root.bg-bento #app #contenido .day-stages button[data-id=review]{--stage:var(--timeline-review)}
-:root.bg-bento #app #contenido .day-report .day-stages button:hover{outline:1px solid var(--focus-ring)}
-:root.bg-bento #app #contenido .day-report .day-stages button:not([aria-pressed=true]) span{color:var(--b-ink);font-size:12px}
-:root.bg-bento #app #contenido .day-ring svg circle+circle{stroke:var(--plot-primary)}
-:root.bg-bento #app #contenido .day-ario .assistant-home-art{background:var(--panel-tertiary);border-radius:18px;margin:9px 9px 0;width:auto;align-self:stretch}
-:root.bg-bento #app #contenido .day-ario-tools>div button{background:var(--b-raised);border-radius:14px}
 :root.bg-bento #app #contenido .fx-open .fx-sub{display:grid;gap:6px}
 :root.bg-bento #app #contenido .fx-open .fx-sub span{display:flex;gap:7px;align-items:center;color:var(--on-accent);font-size:14px}
 .fx-open .fx-sub span::before{display:none}
@@ -6370,4 +6345,228 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   .bg-bento .timeline-board-stats .progress-dial{position:static;width:20px;margin-left:5px}
   .bg-bento :is(.profile-pro-stats,.brand-summary) dt .menu-icon,.bg-bento .profile-pro-stats .progress-dial{display:none}
   .bg-bento :is(.section-kpi,.timeline-board-stats) .menu-icon{padding:0!important}
+}
+
+/* Inicio · el piloto conserva las rejillas, el orden y las acciones de cada vista. */
+:root.bg-bento #app:has(#contenido #inicio){
+  --widget-font:var(--ds-heading);--widget-weight:650;
+}
+:root.bg-bento #app #contenido #inicio{
+  --inset-card:clamp(16px,1.7vw,24px);
+  font:500 14px/1.45 var(--ds-body);font-variant-numeric:tabular-nums
+}
+#app #contenido #inicio .home-welcome{
+  font:650 clamp(26px,2.65vw,40px)/1.16 var(--ds-heading);letter-spacing:-.05em
+}
+#inicio .home-greeting time{display:flex;align-items:center;gap:7px;font-size:14px}
+#inicio .home-greeting .menu-icon{width:15px;height:15px}
+#app #contenido #inicio .home-section-title{font:650 clamp(20px,2vw,26px)/1.2 var(--ds-heading);letter-spacing:-.04em}
+#app #contenido #inicio .home-start .home-tools button{min-height:var(--ds-touch);font-weight:650}
+#inicio .home-tools strong{font-variant-numeric:tabular-nums}
+@media(min-width:1280px){
+  :root.bg-bento.tabs-nav #app:has(#contenido #inicio) main .top .top-tabs .top-tab>.menu-icon{
+    display:inline-flex;width:16px;height:16px;color:inherit
+  }
+  :root.bg-bento.tabs-nav #app:has(#contenido #inicio) main .top .top-tabs .top-tab{
+    gap:7px;padding-inline:13px;font-size:13px
+  }
+}
+:root.bg-bento #app:has(#contenido #inicio) .top .top-actions>.btn .menu-icon{width:18px;height:18px}
+:root.bg-bento[data-palette=electric] .top-brand .ideario-lettering{
+  stroke:var(--b-ink);stroke-width:5px;paint-order:stroke fill
+}
+:root[data-palette=electric] .ideario-lettering use:nth-child(2){fill:var(--palette-green)}
+:root[data-palette=electric] .ideario-lettering use:nth-child(4){fill:var(--palette-cream)}
+:root[data-palette=electric] .ideario-lettering use:nth-child(7){fill:var(--palette-gold)}
+
+/* Agenda · el propio botón mantiene la tarea, la marca y su fecha juntas. */
+#app #contenido #inicio #agenda{padding:var(--inset-card) var(--inset-card) 12px}
+#app #contenido #inicio #agenda-title{display:flex;gap:9px;align-items:center;font-size:22px;line-height:1.2}
+#app #contenido #inicio .agenda-total{background:var(--b-raised);color:var(--b-muted);border-radius:50%}
+#app #contenido #inicio .agenda-head small{margin-top:4px;font-size:13px}
+:root.bg-bento #app #contenido #inicio #agenda .agenda-head select{
+  background:var(--b-raised);border:1px solid var(--ds-divider);min-height:var(--ds-touch);border-radius:var(--ds-pill)
+}
+#inicio .agenda-filters{gap:4px;margin:var(--ds-4) 0 6px;flex-wrap:wrap;border:0}
+#app #contenido #inicio .agenda-filters button{
+  border-radius:var(--ds-pill);padding:0 12px;min-height:38px;font-size:13px;gap:7px;
+  color:var(--b-muted);line-height:1.25
+}
+#inicio .agenda-filters button[aria-pressed=true]::after{display:none}
+#app #contenido #inicio .agenda-filters button[aria-pressed=true]{
+  background:var(--ds-inverse);color:var(--ds-on-inverse)
+}
+#app #contenido #inicio .agenda-filters strong{
+  display:grid;place-items:center;border-radius:var(--ds-pill);min-width:21px;min-height:21px;font-size:12px
+}
+#inicio .agenda-list{border-top:1px solid var(--ds-divider);padding-top:4px;margin-top:5px}
+#app #contenido #inicio .agenda-row{border:0;gap:var(--ds-2);padding-inline:8px}
+#inicio .agenda-row+.agenda-row:not(.is-approved)::before{
+  content:"";position:absolute;top:0;left:60px;right:8px;height:1px;background:var(--ds-divider)
+}
+#inicio .agenda-row.is-approved+.agenda-row::before{display:none}
+#app #contenido #inicio .agenda-row .agenda-logo{margin:0}
+#inicio .agenda-row .brand-logo{border-radius:50%;border:0}
+#app #contenido #inicio .agenda-title{gap:2px}
+#app #contenido #inicio .agenda-title strong{font-size:15px;font-weight:660;letter-spacing:-.015em}
+#inicio .agenda-title small b{color:inherit;font-weight:550}
+#app #contenido #inicio .agenda-due{padding:4px;gap:6px;background:none;color:var(--b-muted);font-weight:550}
+#app #contenido #inicio .agenda-due.today{color:var(--accent-ink);font-weight:700}
+#app #contenido #inicio .agenda-due.late{color:var(--ds-critical)}
+#app #contenido #inicio .agenda-row .task-pill{padding:5px 10px;font-size:12px;gap:5px;line-height:1.25}
+#inicio .is-approved{--ds-review:var(--palette-green);--ds-review-ink:var(--on-palette-green)}
+#app #contenido #inicio .agenda footer{border-top:1px solid var(--ds-divider);padding-top:8px}
+#app #contenido #inicio .agenda footer [data-agenda-page]{
+  min-width:var(--ds-touch);min-height:var(--ds-touch);border-radius:50%;background:var(--b-raised);border:0
+}
+
+/* Una sola superficie destacada. El contraste del contenido se deriva del acento. */
+#app #contenido #inicio #avance{
+  border:0;border-radius:var(--ds-widget);padding:var(--inset-card);background:var(--accent);
+  color:var(--on-accent);--ink:var(--on-accent);--muted:var(--on-accent);
+  --focus-ring:var(--on-accent);--stage-gap:clamp(5px,1vw,14px)
+}
+#app #contenido #inicio #avance .day-progress{padding:0 0 var(--ds-4);gap:10px}
+#app #contenido #inicio #dashboard-title{font-size:19px;margin-bottom:6px}
+#inicio .day-progress p{font-size:14px}
+#inicio .day-progress small{font-size:12px}
+#app #contenido #inicio .day-ring{width:88px;font:650 25px/1 var(--ds-heading);letter-spacing:-.06em}
+#inicio .day-ring small{font-size:.68em;margin-left:1px;color:inherit}
+#inicio .day-ring svg{stroke:var(--feature-edge);stroke-width:7;stroke-linecap:round}
+#inicio .day-ring circle+circle{stroke:var(--on-accent)}
+#app #contenido #inicio .day-stages{border-top:1px solid var(--feature-edge);gap:0;padding-top:12px}
+#app #contenido #inicio .day-stages button{
+  display:flex;flex-direction:column-reverse;align-items:flex-start;gap:7px;position:relative;
+  padding:4px var(--stage-gap);min-width:0;line-height:1.3;transition:background-color var(--ds-fast)
+}
+#inicio .day-stages button+button::before{
+  content:"";position:absolute;inset:8px auto 8px 0;width:1px;background:var(--feature-edge)
+}
+#app #contenido #inicio .day-stages button :is(span,.menu-icon){color:inherit}
+#inicio .day-stages strong{font:600 32px/1 var(--ds-heading);letter-spacing:-.05em}
+#app #contenido #inicio .day-stages button:hover{background:var(--feature-soft)}
+#app #contenido #inicio .day-stages button[aria-pressed=true]{background:var(--on-accent);color:var(--accent)}
+#app #contenido #inicio .day-stages button:focus-visible{outline:2px solid var(--on-accent);outline-offset:2px}
+
+/* Ario conserva sus animaciones, controles y personalidades. */
+#app #contenido #inicio #ario-inicio .assistant-home-art{
+  background:var(--ds-illustration);border-radius:var(--ds-panel);margin:12px 12px 0;width:auto;
+  align-self:stretch;isolation:isolate;overflow:hidden
+}
+#inicio .assistant-home-art::before{
+  content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:176px;aspect-ratio:1;border-radius:50%;border:1px solid var(--ds-divider);z-index:-1
+}
+#inicio .day-ario-tools{padding:12px 14px 8px}
+#app #contenido #inicio .day-ario-tools .talk-ario{background:var(--ds-inverse);color:var(--ds-on-inverse)}
+#app #contenido #inicio .day-ario-tools>div button{color:var(--b-ink)}
+#inicio .day-alert-count{background:var(--accent);color:var(--on-accent);border-radius:var(--ds-pill)}
+@media(hover:hover){
+  #app #contenido #inicio .agenda-filters button:not([aria-pressed=true]):hover,
+  #app #contenido #inicio .agenda-row:not(.is-approved):hover,
+  #app #contenido #inicio .day-ario-tools>div button:hover,
+  #app #contenido #inicio .agenda footer [data-agenda-page]:enabled:hover{background:var(--ds-selection);color:var(--b-ink)}
+}
+
+/* Resumen · series comparables y lectura exacta también con teclado y tacto. */
+#inicio #resumen .fx-bars{position:relative}
+#inicio #resumen .fx-bar{grid-template-rows:16px 1fr auto;gap:5px}
+#inicio .fx-bar-value{font:650 12px/1.3 var(--ds-body);color:var(--b-ink);text-align:center}
+#inicio .fx-legend{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+#inicio .fx-next-task{white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+#inicio .day-stages .menu-icon svg{width:100%;height:100%}
+#inicio .fx-bar-info{
+  display:none;position:absolute;z-index:1;inset:4px auto auto 50%;transform:translateX(-50%);
+  background:var(--ds-inverse);color:var(--ds-on-inverse);padding:8px 12px;border-radius:12px;
+  width:max-content;max-width:100%;font:600 12px/1.5 var(--ds-body);pointer-events:none;text-align:center
+}
+#inicio .fx-bar:is(:hover,:focus,:active) .fx-bar-info{display:block}
+#inicio .fx-bar:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px;border-radius:12px}
+#app #contenido #inicio #resumen .fx-bar-track{width:min(60%,26px);margin-inline:auto;border-radius:var(--ds-pill);background:var(--b-raised);overflow:hidden}
+#inicio .fx-bar:not(.is-now) small{color:var(--b-muted)}
+#app #contenido #inicio #resumen .fx-chart .fx-chip{background:transparent;padding:4px;font-size:12px;color:var(--b-muted)}
+#inicio .fx-big{font-family:var(--ds-heading);letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+#inicio .fx-big small{letter-spacing:-.015em}
+#inicio .fx-brand-name .progress-dial{width:32px}
+#app #contenido #inicio #resumen .fx-brand-pct{font:600 22px/1 var(--ds-heading);font-variant-numeric:tabular-nums}
+
+#inicio .fx-brands .fx-brand-bar{height:6px;border-radius:var(--ds-pill);margin-block:5px}
+#inicio .fx-brands .fx-brand-meta{font-size:13px}
+@media(min-width:1151px){
+  #inicio .fx-brands ul:not(:has(li:nth-child(4))) button{gap:12px;padding-block:14px}
+  #inicio .fx-brands ul:not(:has(li:nth-child(4))) .progress-dial{width:44px}
+  #inicio .fx-brands ul:not(:has(li:nth-child(4))) .fx-brand-pct{align-self:center}
+}
+@media(min-width:701px) and (max-width:1279px){
+  :root.bg-bento.tabs-nav #app:has(#contenido #inicio) main .top .top-tabs{
+    background:var(--b-card);border-radius:var(--ds-pill);padding:3px;gap:2px
+  }
+  :root.bg-bento.tabs-nav #app:has(#contenido #inicio) main .top .top-tabs .top-tab:not([aria-current]):hover{background:var(--b-raised)}
+}
+#inicio .dashboard-publish-task strong{font:650 16px/1.35 var(--ds-heading)}
+#inicio .dashboard-attention-list dd{font:600 18px/1.2 var(--ds-heading)}
+#inicio .dashboard-attention-list>div{border-radius:12px;padding:8px 12px}
+#inicio .dashboard-task-section .dashboard-task-head h2{font:650 22px/1.25 var(--ds-heading)}
+#inicio .dashboard-task-actions button[aria-pressed=true]{outline:1px solid var(--focus-ring);outline-offset:-2px}
+#inicio #summary-tasks .task-list-table th{letter-spacing:.01em}
+#inicio #summary-tasks .task-list-table td{padding-block:12px}
+#inicio .dashboard-empty{font-size:14px;line-height:1.5}
+@media(min-width:701px){
+  #app #contenido #inicio .agenda-row .quick-status{width:144px}
+  #inicio .day-stages button span{white-space:nowrap}
+  #app #contenido #inicio #resumen .fx-card h2{font-size:17px}
+  #inicio .fx-next-main{display:flex;flex-direction:column;gap:12px}
+  #inicio .fx-next-task{align-self:start;text-align:left}
+  #inicio .home-extra-side .dashboard-panel{padding:var(--inset-card)}
+  #inicio .home-extra-side .dashboard-panel h2{margin-bottom:16px}
+}
+@media(min-width:1021px) and (max-width:1220px), (min-width:701px) and (max-width:790px){
+  #app #contenido #inicio #avance{--stage-gap:6px;padding:16px}
+  #app #contenido #inicio #dashboard-title{font-size:17px}
+  #app #contenido #inicio .day-ring{width:72px;font-size:21px}
+  #app #contenido #inicio .agenda-filters button{padding:0 8px}
+  #app #contenido #inicio .day-stages button span{font-size:11px;gap:3px}
+}
+@media(max-width:700px){
+  #app #contenido #inicio{--inset-card:14px}
+  #app #contenido #inicio #agenda{padding:14px 12px 7px}
+  #app #contenido #inicio #agenda-title{font-size:18px;gap:5px}
+  #app #contenido #inicio .agenda-head small{font-size:12px}
+  #app #contenido #inicio .agenda-filters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;margin:12px 0 0}
+  #app #contenido #inicio .agenda-filters button{
+    padding:5px 0;font-size:clamp(10px,2.9vw,13px);gap:3px;border-radius:14px;min-height:var(--ds-touch);min-width:0
+  }
+  #inicio .agenda-list{margin-top:9px;padding-top:2px}
+  #app #contenido #inicio .agenda-row{padding-inline:4px}
+  #inicio .agenda-row+.agenda-row:not(.is-approved)::before{left:46px}
+  #app #contenido #inicio .agenda-title strong{font-size:14px}
+  #app #contenido #inicio .agenda-row .task-pill{font-size:11px;padding:4px 8px}
+  #app #contenido #inicio .agenda-row .quick-status{bottom:2px;max-width:52%}
+  #app #contenido #inicio .agenda-due{padding-inline:0;gap:4px}
+  #app #contenido #inicio .agenda footer{padding-top:4px}
+  #app #contenido #inicio #avance{padding:16px;--stage-gap:6px}
+  #app #contenido #inicio .day-ring{font-size:21px;width:72px}
+  #app #contenido #inicio .day-progress p{font-size:13px}
+  #app #contenido #inicio #dashboard-title{font-size:17px}
+  #app #contenido #inicio #avance .day-progress{padding-bottom:12px}
+  #app #contenido #inicio .day-stages{padding-top:8px}
+  #inicio .day-stages strong{font-size:26px}
+  #inicio .assistant-home-art::before{width:114px}
+  #app #contenido #inicio #ario-inicio .assistant-home-art{min-height:124px;margin:10px 0 10px 10px}
+  #inicio .day-ario-tools{padding:10px 8px}
+  #inicio .fx-legend{gap:10px}
+  #inicio .fx-open .fx-sub span+span::before{content:none}
+  #app #contenido #inicio .home-bars-row{gap:2px}
+  #app #contenido #inicio .home-bar{min-width:0;padding-inline:0}
+  #app #contenido #inicio .home-bar small{
+    text-overflow:clip;white-space:normal;overflow:visible;font-size:clamp(10px,2.65vw,12px);
+    line-height:1.22;min-height:2.5em;overflow-wrap:anywhere;text-wrap:balance
+  }
+}
+@media(max-width:370px){
+  #app #contenido #inicio #agenda{padding-inline:8px}
+  #app #contenido #inicio #avance{padding:12px}
+  #app #contenido #inicio .day-stages button span{font-size:11px}
+  #app #contenido #inicio .agenda-filters{grid-template-columns:1fr .76fr 1.24fr 1.24fr 1fr}
+  #inicio .home-greeting time{font-size:13px}
 }

@@ -2532,10 +2532,10 @@ function renderSummary(openBrands) {
   const first = (myProfile().name || '').split(' ')[0]
   const me = myPerson()
   const pending = me ? state.tasks.filter(task => isActiveTask(task) && pendingForPerson(task,me.id)).length : 0
-  return `<div class="overview home-v3">
+  return `<div id="inicio" class="overview home-v3">
     <div class="home-start">
       <div class="home-greeting"><h1 class="home-welcome">Hola${first ? `, ${esc(first)}` : ''}</h1>
-        <time datetime="${today}">${esc(date)}</time></div>
+        <time datetime="${today}">${menuIcon('calendar')}${esc(date)}</time></div>
       <div class="home-tools">
         <button type="button" data-action="search">${menuIcon('search')}Buscar<kbd>${/Mac/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd></button>
         ${me ? `<button type="button" data-action="all-pending">${menuIcon('check')}Mis pendientes <strong>${pending}</strong></button>` : ''}
@@ -2543,11 +2543,11 @@ function renderSummary(openBrands) {
       </div>
     </div>
     <div class="home-day">
-      <section class="agenda fx-card" aria-labelledby="agenda-title">${renderAgenda(tasks,today)}</section>
+      <section id="agenda" class="agenda fx-card" aria-labelledby="agenda-title">${renderAgenda(tasks,today)}</section>
       ${renderAssistantHome({ matching,total,percent })}
     </div>
     <h2 class="home-section-title">Resumen del equipo</h2>
-    <div class="home-fx">
+    <div id="resumen" class="home-fx">
       <section class="fx-card fx-open">
         <div class="fx-head"><h2>Tareas abiertas</h2><button class="fx-go" type="button" data-action="summary-filter" data-id="open" aria-label="Ver tareas abiertas" title="Ver tareas abiertas">${menuIcon('chevron')}</button></div>
         <strong class="fx-big">${openTasks.length}<small> de ${total}</small></strong>
@@ -4917,10 +4917,13 @@ function taskPillSlot(key,option) {
 function taskPillStyle(key,option) {
   const value = option.id
   const custom = state.taskLabelColors?.[labelColorKey(key,value)]
+  if (!value) return '--task-pill-fill:var(--raised);--task-pill-ink:var(--muted)'
+  if (hexColor(custom)) return `--task-pill-fill:${custom};--task-pill-ink:${onColor(rgb(custom))}`
+  if (key === 'status' && option.stage === 'review') {
+    return '--task-pill-fill:var(--ds-review);--task-pill-ink:var(--ds-review-ink)'
+  }
   const slot = taskPillSlot(key,option)
-  const fill = !value ? 'var(--raised)' : hexColor(custom) ? custom : `var(--palette-${slot})`
-  const ink = !value ? 'var(--muted)' : hexColor(custom) ? onColor(rgb(custom)) : `var(--on-palette-${slot})`
-  return `--task-pill-fill:${fill};--task-pill-ink:${ink}`
+  return `--task-pill-fill:var(--palette-${slot});--task-pill-ink:var(--on-palette-${slot})`
 }
 function taskPill(key,option) {
   const icon = key === 'status' ? metrics.find(([stage]) => stage === option.stage)?.[2] || 'clock'
@@ -7012,14 +7015,14 @@ function progressDial(percent) {
 function renderAssistantHome({ matching,total,percent }) {
   const done = matching.done.length
   return `<aside class="day-side" aria-label="Equipo y asistente">
-    <section class="day-report" aria-labelledby="dashboard-title">
+    <section id="avance" class="day-report" aria-labelledby="dashboard-title">
       <div class="day-progress">
         <div class="day-ring" aria-hidden="true">
           <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><circle cx="50" cy="50" r="44" pathLength="100" stroke-dasharray="${percent} 100"/></svg>
-          <strong>${total ? percent + '%' : '—'}</strong>
+          <strong>${total ? `${percent}<small>%</small>` : '—'}</strong>
         </div>
         <div><h2 id="dashboard-title">Avance del equipo</h2>
-          <p>${total ? `${done} de ${total} ${total === 1 ? 'tarea completada' : 'tareas completadas'}` : 'Sin tareas registradas'}</p>
+          <p>${total ? `<b>${done} de ${total}</b> ${total === 1 ? 'tarea completada' : 'tareas completadas'}` : 'Sin tareas registradas'}</p>
           <small>Desde esta semana</small>
         </div>
       </div>
@@ -7030,7 +7033,7 @@ function renderAssistantHome({ matching,total,percent }) {
           </button>`).join('')}
       </div>
     </section>
-    <section class="fx-robot day-ario" aria-label="Ario">
+    <section id="ario-inicio" class="fx-robot day-ario" aria-label="Ario">
       <div class="assistant-home-art">
         ${assistantFigure()}
         <button class="robot-touch" type="button" aria-label="Saludar al robot" title="Tócame una, dos o tres veces"></button>
@@ -7060,12 +7063,16 @@ function renderMonthBars(today) {
   const label = m => new Intl.DateTimeFormat('es',{ month:'short',timeZone:'UTC' }).format(new Date(m + '-01T12:00:00Z')).replace('.','')
   return `<section class="fx-card fx-chart" aria-label="Entregas por mes">
     <div class="fx-head"><h2>Entregas por mes</h2>
-      <div class="fx-chips"><span class="fx-chip"><i class="total"></i>Programadas</span><span class="fx-chip"><i class="done"></i>Completadas</span>
+      <div class="fx-chips">
       <button class="fx-go" type="button" data-action="nav" data-id="timeline" aria-label="Abrir cronograma" title="Abrir cronograma">${menuIcon('chevron')}</button></div>
     </div>
     <strong class="fx-big">${now[1]}<small> en ${esc(monthLabel(month).split(' de ')[0])}</small></strong>
-    <div class="fx-bars" role="img" aria-label="${data.map(([m,n,d]) => `${monthLabel(m)}: ${n} programadas, ${d} completadas`).join('; ')}">
-      ${data.map(([m,n,d]) => `<div class="fx-bar${m === month ? ' is-now' : ''}" title="${esc(monthLabel(m))}: ${n} programadas, ${d} completadas">
+    <div class="fx-legend"><span class="fx-chip"><i class="total"></i>Programadas</span><span class="fx-chip"><i class="done"></i>Completadas</span></div>
+    <div class="fx-bars" role="group" aria-label="Entregas por mes">
+      ${data.map(([m,n,d]) => `<div class="fx-bar${m === month ? ' is-now' : ''}" tabindex="0" role="img"
+        aria-label="${esc(monthLabel(m))}: ${n} programadas, ${d} completadas">
+        <span class="fx-bar-info" aria-hidden="true">${esc(monthLabel(m))}<br>${n} programadas · ${d} completadas</span>
+        <span class="fx-bar-value" aria-hidden="true">${n || ''}</span>
         <span class="fx-bar-track"><span class="fx-bar-total" style="height:${Math.round(n / max * 100)}%"></span><span class="fx-bar-done" style="height:${Math.round(d / max * 100)}%"></span></span>
         <small>${esc(label(m))}</small>
       </div>`).join('')}

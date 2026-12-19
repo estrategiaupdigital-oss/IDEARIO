@@ -27,7 +27,7 @@ Esta guía concreta la presentación Bento aprobada y complementa [MASTER.md](de
 
 ## 3. Color, identidad y preferencias
 
-La **paleta de marca** se llama Ideario (`nexo`). La **configuración inicial aprobada** usa Lima (`graphiteLime`), modo claro, acento automático unificado, fondo Bento y neón desactivado. Conserva ambas paletas y la preferencia de cada persona. Los códigos siguientes documentan el catálogo y solo se definen en la capa de tema.
+La **paleta de marca** se llama Ideario (`nexo`). En la rama piloto, la **configuración inicial** usa Eléctrico (`electric`), modo claro, acento automático unificado, fondo Bento y neón desactivado. La selección guardada tiene prioridad. Conserva Lima (`graphiteLime`) y todas las combinaciones anteriores. Los códigos siguientes documentan el catálogo y solo se definen en la capa de tema.
 
 | Posición de color | Lima | Ideario |
 | --- | --- | --- |
@@ -43,16 +43,33 @@ La **paleta de marca** se llama Ideario (`nexo`). La **configuración inicial ap
 
 Las posiciones identifican funciones dentro del catálogo. Por ejemplo, `gold` corresponde al verde lima en Lima. Conserva el logotipo multicolor, el icono «Id», las imágenes de marca y las personalidades de Ario.
 
-**Catálogo aprobado de 49 paletas.** Conserva nombres, claves, valores, orden del selector, escalas generadas y equivalencias de preferencias anteriores. Consulta los valores completos en `appearancePalettes`.
+**Catálogo del piloto de 50 paletas.** Conserva nombres, claves, valores, orden del selector, escalas generadas y equivalencias de preferencias anteriores. Consulta los valores completos en `appearancePalettes`.
 
 | Familia | Opciones |
 | --- | --- |
-| Ideario · 6 | Océano, Orquídea, Terracota, Bosque, Lima, Ideario |
+| Ideario · 7 | Océano, Orquídea, Terracota, Bosque, Lima, Ideario, Eléctrico |
 | Escalas de color · 13 | Amapola, Cereza, Violeta, Púrpura, Azul Crayola, Azul celeste, Gris acero, Turquesa, Amazonita, Arlequín, Amarillo cromo, Naranja intenso, Castaño |
 | Combinaciones · 18 | Granate, Tropical, Sorbete, Peonía, Arcilla, Esmeralda, Ocre, Tinta y rojo, Costa, Glaciar, Laguna, Iris, Coral, Hielo, Ópalo, Caramelo, Espectro, Espectro pastel |
 | Teamwork · 12 | Rosa Teamwork, Pizarra Teamwork, Morado, Índigo, Azul, Verde azulado, Verde, Amarillo, Naranja, Rojo, Marrón, Neutros |
 
+### Eléctrico · alcance del piloto
+
+La composición experimental se limita a Inicio. El selector y los roles cromáticos son compartidos. Para el resto de las vistas conserva las reglas vigentes hasta la aprobación visual de Inicio.
+
+| Uso en Eléctrico | Claro | Oscuro |
+| --- | --- | --- |
+| Lienzo | `#E9E9E9` | `#101010` |
+| Tarjeta | `#FFFFFF` | `#202020` |
+| Superficie interior | `#F7F7F7` | `#292929` |
+| Texto principal | `#101010` | `#F7F7F7` |
+
+Usa verde eléctrico `#BEFF00` para el acento inicial, lavanda `#AE9BF6` para entregas programadas, verde pastel `#A5F39B` para completadas y naranja `#FF542E` para alertas. Las gráficas y textos utilizan las variantes de contraste generadas. En esta colección las superficies permanecen neutras al personalizar el acento.
+
+En Inicio, usa `--ds-heading` (Manrope semibold) en títulos e indicadores y `--ds-body` (DM Sans) en contenido y controles. Reutiliza `--ds-widget` (24 px), `--ds-panel` (16 px), `--ds-pill` y `--ds-touch` (44 px). Conserva los cinco filtros de Agenda en una fila en celular, la tarjeta de avance en el acento activo con texto `--on-accent`, sus tres filtros y el panel de Ario con acción de contraste `--ds-inverse`. Los meses ofrecen el recuento al enfocar, tocar o pasar el puntero.
+
 ### Claro, oscuro y sistema
+
+Bases de las 49 paletas anteriores
 
 | Base antes de aplicar el matiz | Claro | Oscuro |
 | --- | --- | --- |
@@ -139,7 +156,7 @@ No introduzcas degradados, brillos, sombras pesadas, fondos decorativos que difi
 Un cambio visual conserva módulos, orden, rutas, permisos, integraciones, formularios y lógica de negocio. No sustituyas datos reales por ejemplos ni elimines controles para ganar espacio. Para un rediseño integral, registra el estado inicial, presenta el alcance y los archivos previstos, trabaja en una rama independiente y valida una pantalla piloto antes de extender el cambio. Publica o fusiona únicamente con autorización.
 
 - [ ] Comparar el antes y el después. Verificar acciones, teclado, foco, cierre, guardado y estados vacío, carga, error y éxito.
-- [ ] Revisar claro, oscuro y sistema, el acento personalizado y la persistencia al recargar. Si cambia el sistema global, comprobar las 49 paletas en claro y oscuro en escritorio y celular.
+- [ ] Revisar claro, oscuro y sistema, el acento personalizado y la persistencia al recargar. Si cambia el sistema global, comprobar las 50 paletas en claro y oscuro en escritorio y celular.
 - [ ] Probar a 375, 768, 1024 y 1440 px, también en horizontal. Revisar áreas seguras, textos largos, teclado virtual y menús cerca de los bordes.
 - [ ] Comprobar las vistas de equipo y clientes afectadas, sin exponer controles ni datos internos.
 - [ ] Ejecutar las pruebas aplicables de [MASTER.md](design-system/ideario/MASTER.md) y la suite del repositorio con `node --test test/*.test.mjs`. Registrar alcance, resultados y limitaciones.

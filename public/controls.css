@@ -25,6 +25,30 @@
   --base-sheet:#151515;--base-raised:#1f1f1f;--base-ink:#f3f3f1;--base-muted:#bcbdba
 }
 
+/* Roles compartidos. Las preferencias de acento y las etiquetas siguen siendo independientes. */
+:root.bg-bento{
+  --ds-heading:Manrope,system-ui,sans-serif;
+  --ds-body:"DM Sans",system-ui,sans-serif;
+  --ds-widget:24px;--ds-panel:16px;--ds-pill:999px;--ds-touch:44px;
+  --ds-fast:160ms ease;
+  --ds-inverse:var(--b-ink);--ds-on-inverse:var(--b-card);
+  --ds-selection:color-mix(in srgb,var(--plot-primary) 12%,var(--b-card));
+  --ds-critical:var(--palette-red-ink);
+  --ds-critical-bg:color-mix(in srgb,var(--palette-red) 12%,var(--b-card));
+  --ds-divider:color-mix(in srgb,var(--b-ink) 11%,var(--b-card));
+  --ds-illustration:color-mix(in srgb,var(--palette-sky) 8%,var(--b-card));
+  --ds-review:var(--palette-pink);--ds-review-ink:var(--on-palette-pink)
+}
+:root.bg-bento[data-palette=electric]{
+  --b-card:var(--base-sheet);--b-raised:var(--palette-cream);
+  --b-ink:var(--palette-orchid);--b-muted:color-mix(in srgb,var(--b-ink) 68%,var(--b-card));
+  --b-track:color-mix(in srgb,var(--b-ink) 10%,var(--b-card));
+  --ds-review:var(--palette-gold);--ds-review-ink:var(--on-palette-gold)
+}
+:root.bg-bento[data-palette=electric][data-theme=dark]{
+  --b-card:var(--palette-pink);--b-raised:var(--palette-cyan);--b-ink:var(--palette-cream)
+}
+
 /* Superficies y estados comunes */
 :root :is(.choice-menu,.task-picker[popover],.date-popover,.tab-menu,.account-menu,.brand-filter-panel,#task-options){
   background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:17px;
