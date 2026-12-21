@@ -7319,14 +7319,28 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 }
 /* Aurora: degradado diagonal en movimiento bajo una textura fija. */
 :root[data-finish=aurora] :where(#ario-inicio,.client-schedule .intro,.fx-days,.fx-open){position:relative}
-:root[data-finish=aurora] #assistant-panel #assistant-chat{
-  background-color:var(--accent);
-  & .chat-intro,& .chat-intro :is(strong,p,small){color:var(--on-accent)}
-  & .chat-spark,& #assistant-messages .assistant-user{
+:root[data-finish=aurora] #assistant-shell #assistant-panel:has(>#assistant-chat:not([hidden])){
+  background-color:var(--accent);color:var(--on-accent);
+  & :is(.assistant-panel-head,.assistant-tabs){background:transparent;border-color:transparent}
+  & :is(h2,#assistant-connection,.chat-intro,.chat-intro strong,.chat-intro p,.chat-intro small,#assistant-input){
+    color:var(--on-accent)
+  }
+  & #assistant-input::placeholder{color:inherit;opacity:.8}
+  & #assistant-composer button.btn:disabled{opacity:1;background:var(--b-raised);color:var(--b-muted)}
+  & #assistant-composer,& #assistant-messages .assistant-message{
+    background:color-mix(in srgb,var(--aurora-paper) 22%,transparent);color:var(--on-accent)
+  }
+  & #assistant-composer{border-color:color-mix(in srgb,currentColor 28%,transparent)}
+  & #assistant-composer:focus-within{border-color:currentColor;box-shadow:none}
+  & #assistant-messages .assistant-user{background:color-mix(in srgb,var(--aurora-paper) 48%,transparent)}
+  & :is(.assistant-tabs>.btn,.assistant-panel-art,.chat-more,[data-assistant=close]){
+    background:var(--b-raised);color:var(--b-ink)
+  }
+  & :is(.chat-spark,.assistant-tabs>.btn[aria-pressed=true],#assistant-composer button.btn){
     background:var(--on-accent);color:var(--accent)
   }
 }
-:root[data-finish=aurora] #assistant-panel #assistant-chat,
+:root[data-finish=aurora] #assistant-shell #assistant-panel:has(>#assistant-chat:not([hidden])),
 :root[data-finish=aurora] #app:is(#app) :is(.section-kpis .section-kpi:is(:first-child,:last-child),:is(.timeline-board-stats,.projects-stats) .metric-tile:first-child,#ario-inicio,#resumen .fx-open,#resumen .fx-days,.client-schedule .intro){
   --aurora-base:var(--kpi,var(--accent));
   --aurora-edge:var(--kpi-edge,var(--aurora-accent));
