@@ -217,6 +217,26 @@ function contrast(a,b) {
 
 const onColor = color => contrast(color,[0,0,0]) >= contrast(color,[255,255,255]) ? '#000000' : '#ffffff'
 
+// En escalas monocromáticas, dos posiciones distintas pueden verse iguales.
+// Conserva el tono principal y busca un extremo legible de la misma gama.
+function tonalEdge(base,ink,tones) {
+  let edge = base
+  for (const tone of tones) {
+    if (contrast(tone,ink) >= 4.6 && contrast(base,tone) > contrast(base,edge)) edge = tone
+  }
+  if (contrast(base,edge) >= 1.9) return edge
+  // Amplía la gama solo cuando sus extremos legibles son demasiado cercanos.
+  for (const target of [ink[0],255 - ink[0]]) {
+    for (let step = 1; step <= 20; step++) {
+      const tone = mixColor(base,target,step / 20)
+      if (contrast(tone,ink) < 4.55) break
+      if (contrast(base,tone) > contrast(base,edge)) edge = tone
+      if (contrast(base,edge) >= 2.15) return edge
+    }
+  }
+  return edge
+}
+
 function readableAccent(accent,dark) {
   const background = dark ? [63,64,69] : [218,219,223]
   const target = dark ? 255 : 0
@@ -269,12 +289,14 @@ function applyAppearance(view = location.hash.slice(1)) {
   const glow = color => appearance.neon ? neonColor(color) : color
   const accent = brandAccent ? rgb(brandAccent) : appearance.accent === 'custom' ? rgb(appearance.customColor) : glow(rgb(paletteColor(palette,accentIndex)))
   if (appearance.finish === 'aurora') {
+    const tones = ['scales','teamwork'].includes(palette.group)
+      ? palette.colors.map(hex => glow(rgb(hex))) : null
     // Los extremos y la interpolación en luz lineal mantienen el contraste del texto.
     const edge = (name,base,slot) => {
       const ink = rgb(onColor(base))
       const other = glow(rgb(paletteColor(palette,paletteSlots.indexOf(slot))))
       const blend = base.map((v,i) => Math.round(v * .2 + other[i] * .8))
-      let end = blend
+      let end = tones ? tonalEdge(base,ink,tones) : blend
       for (let step = 1; contrast(end,ink) < 4.6 && step <= 20; step++) {
         end = mixColor(blend,255 - ink[0],step / 20)
       }
@@ -297,6 +319,7 @@ function applyAppearance(view = location.hash.slice(1)) {
   root.dataset.finish = appearance.finish
   root.dataset.theme = dark ? 'dark' : 'light'
   root.dataset.palette = appearance.palette
+  root.dataset.paletteFamily = palette.group
   root.style.setProperty('--accent',`rgb(${accent.join(' ')})`)
   root.style.setProperty('--on-accent',onColor(accent))
   const ink = readableAccent(accent,dark)

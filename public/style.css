@@ -7312,12 +7312,17 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 }
 :root[data-finish=aurora] #ario-inicio .day-alert-count{background:var(--ds-action);color:var(--ds-action-ink)}
 
+/* Una franja de tono pleno mantiene visible la transición incluso en modo ligero. */
+:root:is([data-palette-family=scales],[data-palette-family=teamwork]){
+  --aurora-stop:16%;
+  --aurora-size:165%
+}
 @property --aurora-x{syntax:"<percentage>";inherits:false;initial-value:38%}
 :root[data-finish=aurora] #app:is(#app) :is(.section-kpis .section-kpi:is(:first-child,:last-child),:is(.timeline-board-stats,.projects-stats) .metric-tile:first-child,#ario-inicio,#resumen .fx-open,#resumen .fx-days,.client-schedule .intro){
   --aurora-base:var(--kpi,var(--accent));
   --aurora-edge:var(--kpi-edge,var(--aurora-accent));
-  background-image:linear-gradient(115deg in srgb-linear,var(--aurora-edge),var(--aurora-base) 46%,var(--aurora-edge))!important;
-  background-size:205% 100%!important;
+  background-image:linear-gradient(115deg in srgb-linear,var(--aurora-edge) var(--aurora-stop,0%),var(--aurora-base) 46%,var(--aurora-edge) calc(100% - var(--aurora-stop,0%)))!important;
+  background-size:var(--aurora-size,205%) 100%!important;
   background-position:var(--aurora-x) center!important
 }
 @media(prefers-reduced-motion:no-preference){
