@@ -209,8 +209,16 @@
   --b-raised:color-mix(in srgb,var(--accent) 19%,var(--base-raised))
 }
 
-/* El acento unificado tiñe el lienzo y la barra del navegador por igual. */
-:root.bg-bento.unified[data-theme][data-finish]{--ds-canvas:var(--b-canvas)}
+/* Fondo sólido y contraste del contenido que descansa directamente sobre él. */
+:root.bg-bento.unified[data-theme][data-finish]{
+  --ds-canvas:var(--accent);
+  & #app #contenido :is(.intro h1,.intro p,.people-access-note,.home-greeting time,.home-welcome,.home-section-title){
+    color:var(--on-accent)
+  }
+  & #app :is(.top-actions>.top-plus,.intro .btn.primary,.home-tools [data-action=new-task]){
+    background:var(--on-accent)!important;color:var(--accent)!important
+  }
+}
 
 /* El foco de teclado se distingue también sobre los paneles de color. */
 :root.bg-bento :is(#app,#modal) :focus-visible{
