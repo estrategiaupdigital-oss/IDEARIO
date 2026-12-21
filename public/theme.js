@@ -144,7 +144,7 @@ const normalizedAccent = () => {
   const index = paletteSlots.indexOf(appearance.accent)
   return index < 0 ? appearance.accent : paletteSlots[index % appearancePalettes[appearance.palette].colors.length]
 }
-const finishes = { graphite:'Grafito', ink:'Tinta' }
+const finishes = { graphite:'Grafito', ink:'Tinta', aurora:'Aurora' }
 const appearanceModes = { light:'Claro', dark:'Oscuro', system:'Sistema' }
 const robotStyles = {
   classic:{ label:'Ario', color:'#b88ae8',left:'wink',right:'bright',
@@ -174,7 +174,7 @@ const robotStyles = {
   chef:{ label:'Chef', color:'#ff2828',left:'joy',right:'aqua',
     tone:'Práctico e ingenioso',greeting:'¡Manos a la masa!',intro:'¿Qué vamos a preparar hoy?',gesture:'wink' }
 }
-const appearance = { robot:'classic', finish:'graphite', mode:'light', palette:'nexo', accent:'section', customColor:'#7C5CFC', neon:false, unified:true, backdrop:'bento' }
+const appearance = { corners:'original', covers:'original', brandStyles:{}, robot:'classic', finish:'graphite', mode:'light', palette:'nexo', accent:'section', customColor:'#7C5CFC', neon:false, unified:true, backdrop:'bento' }
 const hexColor = value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)
 const sectionColors = { home:'gold', brands:'purple', calendar:'cyan', timeline:'green', projects:'pink', people:'sky', page:'orchid' }
 const appearanceSection = view => (view.split('/')[0] === 'tasks' ? 'brands' : view.split('/')[0]) || 'home'
@@ -188,6 +188,12 @@ try {
   if (Object.hasOwn(appearancePalettes,palette)) appearance.palette = palette
   if (paletteSlots.includes(saved?.accent) || saved?.accent === 'custom') appearance.accent = saved.accent
   if (hexColor(saved?.customColor)) appearance.customColor = saved.customColor
+  if (['soft','fine'].includes(saved?.corners)) appearance.corners = saved.corners
+  if (['soft','solid'].includes(saved?.covers)) appearance.covers = saved.covers
+  if (saved?.brandStyles && typeof saved.brandStyles === 'object' && !Array.isArray(saved.brandStyles)) {
+    appearance.brandStyles = Object.fromEntries(Object.entries(saved.brandStyles)
+      .filter(([,value]) => value === 'auto' || hexColor(value)))
+  }
   if (saved?.unified === false) appearance.unified = false
   if (typeof saved?.neon === 'boolean') appearance.neon = saved.neon
   // Bento es el único fondo: los demás fondos y los temas se quitaron de Apariencia.
@@ -230,40 +236,25 @@ const timelinePaletteIndexes = {
   teamwork:[0,1,2,3,4]
 }
 
-let lastPalette, lastAppearance, brandAccent = ''
-// Deja margen para el contraste del texto sobre los detalles de la fotografía.
-export function brandSurface(color) {
-  const ink = rgb(onColor(color))
-  let surface = color
-  for (let step = 1; contrast(surface,ink) < 7 && step <= 20; step++) {
-    surface = mixColor(color,255 - ink[0],step / 20)
-  }
-  return `rgb(${surface.join(' ')})`
-}
-export function setBrandAccent(color) {
-  brandAccent = color
+let lastPalette, lastAppearance, artworkAccent = '', activeBrandKey = ''
+export function setBrandAccent(color,key = activeBrandKey) {
+  artworkAccent = color
+  activeBrandKey = key
 }
 function saveAppearance() {
   try { localStorage.setItem('nexo-appearance',JSON.stringify(appearance)) } catch {}
   applyAppearance()
 }
 
-// Mantiene el matiz del acento y separa las series incluso con acentos extremos.
-function summaryTone(accent,target) {
-  const endpoint = luminance(accent) < target ? 255 : 0
-  let low = 0, high = 1
-  for (let step = 0; step < 8; step++) {
-    const mid = (low + high) / 2
-    if ((luminance(mixColor(accent,endpoint,mid)) < target) === (endpoint === 255)) low = mid
-    else high = mid
-  }
-  return mixColor(accent,endpoint,high)
-}
-
 function applyAppearance(view = location.hash.slice(1)) {
   const root = document.documentElement
   // El fondo blanco usa siempre los colores claros.
   const dark = appearance.backdrop !== 'white' && (appearance.mode === 'dark' || (appearance.mode === 'system' && systemTheme.matches))
+  root.dataset.corners = appearance.corners
+  root.dataset.covers = appearance.covers
+  const choice = activeBrandKey && Object.hasOwn(appearance.brandStyles,activeBrandKey)
+    ? appearance.brandStyles[activeBrandKey] : ''
+  const brandAccent = choice === 'auto' ? artworkAccent : choice
   const palette = appearancePalettes[appearance.palette]
   // El acento automático se mantiene al navegar cuando el tema está unificado.
   const slot = appearance.unified ? sectionColors.home : sectionColors[appearanceSection(view)] || 'gold'
@@ -275,6 +266,23 @@ function applyAppearance(view = location.hash.slice(1)) {
   if (key === lastAppearance) return
   const glow = color => appearance.neon ? neonColor(color) : color
   const accent = brandAccent ? rgb(brandAccent) : appearance.accent === 'custom' ? rgb(appearance.customColor) : glow(rgb(paletteColor(palette,accentIndex)))
+  if (appearance.finish === 'aurora') {
+    // Los extremos y la interpolación en luz lineal mantienen el contraste del texto.
+    const edge = (name,base,slot) => {
+      const ink = rgb(onColor(base))
+      const other = glow(rgb(paletteColor(palette,paletteSlots.indexOf(slot))))
+      const blend = base.map((v,i) => Math.round(v * .2 + other[i] * .8))
+      let end = blend
+      for (let step = 1; contrast(end,ink) < 4.6 && step <= 20; step++) {
+        end = mixColor(blend,255 - ink[0],step / 20)
+      }
+      root.style.setProperty('--aurora-' + name,`rgb(${end.join(' ')})`)
+    }
+    edge('accent',accent,'pink')
+    for (const [name,slot] of [['purple','pink'],['green','sky'],['sky','purple']]) {
+      edge(name,glow(rgb(paletteColor(palette,paletteSlots.indexOf(name)))),slot)
+    }
+  }
   root.toggleAttribute('data-brand-theme',Boolean(brandAccent))
   const tint = brandAccent || (appearance.accent === 'custom' ? appearance.customColor :
     collections[appearance.palette]?.tint || paletteColor(palette,accentIndex))
@@ -301,10 +309,6 @@ function applyAppearance(view = location.hash.slice(1)) {
     return `rgb(${visible.join(' ')})`
   }
   root.style.setProperty('--plot-primary',plotColor(accent))
-  const levels = dark ? [.43,.25,.59,.78,.18] : [.17,.10,.055,.023,.225]
-  Object.keys(timelinePaletteSlots).forEach((stage,i) => {
-    root.style.setProperty('--summary-' + stage,plotColor(summaryTone(accent,levels[i])))
-  })
   const paletteKey = `${appearance.palette}/${dark}/${appearance.neon}`
   if (lastPalette !== paletteKey) {
     for (const [i,name] of paletteSlots.entries()) {
@@ -320,6 +324,8 @@ function applyAppearance(view = location.hash.slice(1)) {
       const color = paletteIndex === null
         ? mixColor(rgb(palette.colors[0]),128,.72)
         : glow(rgb(palette.colors[paletteIndex]))
+      root.style.setProperty('--summary-' + stage,plotColor(color))
+      root.style.setProperty('--on-stage-' + stage,onColor(color))
       root.style.setProperty('--plot-' + stage,plotColor(color))
       root.style.setProperty('--timeline-' + stage,`rgb(${color.join(' ')})`)
       root.style.setProperty('--timeline-' + stage + '-ink',readableAccent(color,dark))

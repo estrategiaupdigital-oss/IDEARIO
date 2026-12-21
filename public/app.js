@@ -1,4 +1,4 @@
-import { brandSurface, setBrandAccent, paletteSlots, rgb, neonColor, collections, appearancePalettes, paletteGroups, paletteColor, paletteOrder, finishes, appearanceModes, robotStyles, appearance, hexColor, systemTheme, onColor, saveAppearance, applyAppearance } from './theme.js'
+import { setBrandAccent, paletteSlots, rgb, neonColor, collections, appearancePalettes, paletteGroups, paletteColor, paletteOrder, finishes, appearanceModes, robotStyles, appearance, hexColor, systemTheme, onColor, saveAppearance, applyAppearance } from './theme.js'
 import { approvedClass } from './controls.js'
 
 const app = document.querySelector('#app')
@@ -123,6 +123,10 @@ function editRobotStyle(fromAppearance = false) {
 }
 
 function editAppearance() {
+  const localBrand = currentBrand()
+  const brandChoice = () => localBrand?.key && Object.hasOwn(appearance.brandStyles,localBrand.key)
+    ? appearance.brandStyles[localBrand.key] : ''
+
   const initial = { ...appearance }
   const { palette } = initial
   const activeGroup = appearancePalettes[palette].group
@@ -134,13 +138,8 @@ function editAppearance() {
   ).join('')
   const paletteCard = (key,scheme) => {
     const order = paletteOrder(scheme)
-    const color = n => scheme.colors[order[n % order.length]]
+
     return `<button type="button" class="palette-card" data-theme-palette="${key}" aria-pressed="${appearance.palette === key}">
-      <span class="palette-model" aria-hidden="true" style="--pm-main:${color(0)};--pm-2:${color(1)};--pm-3:${color(2)};--pm-4:${color(3)}">
-        <span class="pm-nav"><i></i><i></i><i></i></span>
-        <span class="pm-hero"><i></i><b></b></span>
-        <span class="pm-chart">${[48,72,40,92,60].map((h,i) => `<i style="height:${h}%;background:${i === 3 ? 'var(--pm-main)' : `var(--pm-${2 + i % 3})`}"></i>`).join('')}</span>
-      </span>
       <span class="palette-strip" aria-hidden="true">${order.slice(0,9).map(index => `<i style="background:${scheme.colors[index]}"></i>`).join('')}</span>
       <span class="palette-name">${scheme.label}${menuIcon('check')}</span>
     </button>`
@@ -148,7 +147,7 @@ function editAppearance() {
   openDialog('Apariencia', `<div class="appearance-panel theme-studio appearance-pro">
     <section class="appearance-themes" aria-labelledby="appearance-themes-heading">
       <div class="appearance-section-head">
-        <div><h3 id="appearance-themes-heading">Tema de color</h3><p>La paleta tiñe el fondo, las tarjetas y los gráficos de toda la app.</p></div>
+        <div><h3 id="appearance-themes-heading">Tema de color</h3><p>Elige una paleta para toda la app.</p></div>
         <span class="appearance-setting-value" data-current-palette></span>
       </div>
       <div class="appearance-palette-groups" role="group" aria-label="Familias de paletas">${Object.entries(paletteGroups).map(([key,label]) =>
@@ -160,14 +159,14 @@ function editAppearance() {
     </section>
     <div class="appearance-side">
       <section class="appearance-block" aria-labelledby="appearance-mode-heading">
-        <h3 id="appearance-mode-heading">Modo de pantalla</h3>
+        <h3 id="appearance-mode-heading">Modo</h3>
         <div class="theme-segments">${choices('mode',appearanceModes)}</div>
       </section>
       <section class="appearance-block" aria-labelledby="appearance-finish-heading">
         <h3 id="appearance-finish-heading">Acabado</h3>
         <div class="theme-segments finish-options" role="group" aria-labelledby="appearance-finish-heading">${choices('finish',finishes)}</div>
       </section>
-      <section class="appearance-block" aria-labelledby="appearance-accent-heading">
+      <details class="studio-group"><summary>${menuIcon('palette')}Acento y etiquetas</summary>      <section class="appearance-block" aria-labelledby="appearance-accent-heading">
         <div class="appearance-section-head"><h3 id="appearance-accent-heading">Color de acento</h3><span class="appearance-setting-value" data-current-accent></span></div>
         <div class="appearance-swatches"></div>
         <div class="appearance-custom">
@@ -190,6 +189,24 @@ function editAppearance() {
           </button>
         </div>
       </section>
+      </details>
+      <details class="studio-group"><summary>${menuIcon('brands')}Marcas y tarjetas</summary>
+      <section class="appearance-block studio-detail">
+        <h3>Esquinas de tarjetas</h3>
+        <div class="theme-segments">${choices('corners',{original:'Actuales',fine:'Rectas',soft:'Curvas'})}</div>
+        <h3>Portadas de marcas</h3>
+        <div class="theme-segments">${choices('covers',{original:'Original',soft:'Suave',solid:'Sólida'})}</div>
+        ${localBrand?.key ? `<div class="brand-choice">
+          <h3>Acento de ${esc(localBrand.name)}</h3>
+          <div class="theme-segments">
+            <button type="button" class="btn" data-brand-style="auto">Portada</button>
+            <button type="button" class="btn" data-brand-style="theme">Mi tema</button>
+            <label>Propio <input type="color" data-brand-color aria-label="Color propio de esta marca"></label>
+          </div>
+          <small>Solo en este navegador. Al salir de la marca vuelve tu tema.</small>
+        </div>` : '<small>Abre una marca y entra en Apariencia para elegir su acento.</small>'}
+      </section>
+      </details>
       <button type="button" class="ario-setting" data-robot-picker aria-haspopup="dialog">
         ${robotPreview(appearance.robot)}<span>Estilo de Ario<small>${robotStyles[appearance.robot].label}</small></span>
         ${menuIcon('chevron')}
@@ -312,8 +329,37 @@ function editAppearance() {
   }
   swatches.onclick = selectAccent
   modal.querySelector('.appearance-custom').onclick = selectAccent
+  const brandPicker = modal.querySelector('[data-brand-color]')
+  const syncBrand = () => {
+    if (!brandPicker) return
+    const choice = brandChoice()
+    brandPicker.value = hexColor(choice) ? choice : appearance.customColor
+    brandPicker.parentElement.classList.toggle('chosen',hexColor(choice))
+    modal.querySelectorAll('[data-brand-style]').forEach(button =>
+      button.setAttribute('aria-pressed',String(button.dataset.brandStyle === (choice || 'theme'))))
+  }
+  if (brandPicker) {
+    const setChoice = value => {
+      const styles = { ...appearance.brandStyles, [localBrand.key]:value }
+      if (value === 'theme') delete styles[localBrand.key]
+      appearance.brandStyles = styles
+      updateUndo()
+    }
+    modal.querySelectorAll('[data-brand-style]').forEach(button => {
+      button.onclick = () => { setChoice(button.dataset.brandStyle); syncBrand(); saveAppearance() }
+    })
+    brandPicker.oninput = () => {
+      setChoice(brandPicker.value)
+      if (colorFrame === null) colorFrame = requestAnimationFrame(previewColor)
+      clearTimeout(colorSave)
+      colorSave = setTimeout(commitColor,250)
+    }
+    brandPicker.onchange = () => { setChoice(brandPicker.value); syncBrand(); saveAppearance() }
+    syncBrand()
+  }
   const syncSettings = () => {
-    for (const key of ['mode','finish','palette','backdrop']) {
+    syncBrand()
+    for (const key of ['mode','finish','palette','backdrop','corners','covers']) {
       modal.querySelectorAll(`[data-theme-${key}]`).forEach(option => {
         option.setAttribute('aria-pressed',String(appearance[key] === option.getAttribute(`data-theme-${key}`)))
       })
@@ -339,7 +385,7 @@ function editAppearance() {
     const key = button.dataset.collection
     setTheme({ palette:key,accent:'section',backdrop:'bento',neon:Boolean(collections[key].neon),unified:true })
   }
-  for (const key of ['mode','finish','palette','backdrop']) {
+  for (const key of ['mode','finish','palette','backdrop','corners','covers']) {
     modal.querySelectorAll(`[data-theme-${key}]`).forEach(button => {
       button.onclick = () => {
         if (key === 'palette') rememberLogo()
@@ -969,9 +1015,9 @@ const iconShapes = {
   readAll:'<path d="m1 12 5 5L17 6M9 13l4 4L23 7"/>',
   bolt:'<path d="M13.5 2 4 14h6.5L10 22l10-13h-7z"/>',
   house:'<path d="m3 11 9-8 9 8M5.5 9v10a1 1 0 0 0 1 1H10v-5h4v5h3.5a1 1 0 0 0 1-1V9"/>',
-  home:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
-  brands:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
-  calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/>',
+  home:'<path d="M3 10 10 4a3 3 0 0 1 4 0l7 6v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM9 16h6"/>',
+  brands:'<path d="M3 9.5 12 4l9 5.5-9 5.4zM3 14l9 5.5 9-5.5"/>',
+  calendar:'<rect x="3" y="4.5" width="18" height="17" rx="4"/><path d="M7 2.5v4m10-4v4M3 10h18m-13 5 2.5 2.5 5-5"/>',
   month:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M3 15h18M11 10v10"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
   dots:'<path d="M5 12h.1m6.9 0h.1m6.9 0h.1"/>',
@@ -979,8 +1025,8 @@ const iconShapes = {
   trash:'<path d="M3 6h18M9 6V4h6v2M6 6l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M10 10v6m4-6v6"/>',
   link:'<path d="m10 13 4-4m-6 6-1 1a3 3 0 0 1-4-4l4-4a3 3 0 0 1 4 0m2 6a3 3 0 0 0 4 0l4-4a3 3 0 0 0-4-4l-1 1"/>',
   external:'<path d="M13 4h7v7m0-7-9 9m7 0v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/>',
-  timeline:'<path d="M4 3v18"/><rect x="7" y="4" width="9" height="4" rx="2"/><rect x="9" y="10" width="12" height="4" rx="2"/><rect x="7" y="16" width="9" height="4" rx="2"/>',
-  projects:'<rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1M3 13h18m-11 0v2h4v-2"/>',
+  timeline:'<path d="M4 4v16M8 6h9M12 12h9M8 18h6" stroke-width="2.4"/>',
+  projects:'<path d="M3 8V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8zm0 2h18"/>',
   people:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 5a3 3 0 0 1 0 6m5 9v-2a4 4 0 0 0-3-4"/>',
   page:'<rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6m-6 4h6m-6 4h4"/>',
   search:'<circle cx="10.7" cy="10.7" r="6.1"/><path d="m15.3 15.3 4.2 4.2"/>',
@@ -995,7 +1041,7 @@ const iconShapes = {
   left:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="m13.5 8-4 4 4 4"/>',
   right:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="m10.5 8 4 4-4 4"/>',
   more:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 12h.1m3.9 0h.1m3.9 0h.1"/>',
-  chat:'<path d="M5 19V6.5A1.5 1.5 0 0 1 6.5 5h11A1.5 1.5 0 0 1 19 6.5v8a1.5 1.5 0 0 1-1.5 1.5H8zM8.5 9.5h7m-7 3h4.5"/>',
+  chat:'<path d="M8 19 3 21l1.2-5A9.4 9.4 0 1 1 8 19Z"/><path d="M8 11.5h.2m3.8 0h.2m3.8 0h.2"/>',
   bell:'<path d="M9.5 20a2.5 2.5 0 0 0 5 0m-9-3h13l-1.5-2.5V10a5 5 0 0 0-10 0v4.5z"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   progress:'<path d="M12 3a9 9 0 1 0 9 9h-9Z"/><path d="M16 3.9a9 9 0 0 1 4.1 4.1"/>',
@@ -1898,7 +1944,7 @@ function renderWorkspace() {
   const profile = brand && state.brandProfiles?.find(item => item.key === brand.key)
   const artwork = workspaceImage(profile?.cover) || workspaceImage(profile?.photo)
   const fallback = brand?.key ? paletteColor(appearancePalettes[appearance.palette],paletteSlots.indexOf(brandSlot(brand.key))) : ''
-  setBrandAccent(brandColors.get(artwork) || fallback)
+  setBrandAccent(brandColors.get(artwork) || fallback,brand?.key || '')
   applyAppearance(route)
   const sidebarScroll = app.querySelector('.sidebar-body')?.scrollTop
   const title = brand?.name || page?.title || ({ home: 'Inicio', brands: 'Marcas', calendar: 'Calendario', timeline: 'Cronograma', projects: 'Proyectos', people: 'Equipo' })[route] || 'Página'
@@ -2636,10 +2682,10 @@ function renderSummary(openBrands) {
       ${renderMonthBars(today)}
       <section class="fx-card fx-states" aria-label="Tareas por estado">
         <div class="fx-head"><h2>Por estado</h2></div>
-        <div class="status-breakdown">${metrics.map(([key,label]) => {
+        <div class="status-breakdown">${metrics.map(([key,label,icon]) => {
           const share = matching[key].length / Math.max(1,...metrics.map(([id]) => matching[id].length))
           return `<button type="button" class="home-bar" data-action="summary-filter" data-id="${key}" aria-pressed="${summaryFilter === key}" aria-controls="summary-tasks" aria-label="${label}: ${matching[key].length}">
-            <span>${label}</span><span class="status-track"><i style="width:${share * 100}%"></i></span><strong>${matching[key].length}</strong>
+            <span class="status-name">${menuIcon(icon)}${label}</span><span class="status-track" aria-hidden="true">${share ? `<i style="width:${share * 100}%"></i>` : ''}</span><strong>${matching[key].length}</strong>
           </button>`
         }).join('')}</div>
       </section>
@@ -2823,7 +2869,7 @@ function renderTimelineActivity(events,day) {
       ${days.map(({ label,date,count }) => `<button type="button" class="timeline-chart-day" data-action="timeline-select-day" data-id="${date}"
         aria-pressed="${day === date}" aria-label="${calendarFormat(date,{ dateStyle:'full' })}, ${count} ${count === 1 ? 'actividad' : 'actividades'}">
         <span class="timeline-chart-count">${count}</span><span class="timeline-chart-track" aria-hidden="true">
-          <span style="--bar-size:${count / maximum * 100}%"></span>
+          <span class="${count ? 'has-activity' : ''}" style="--bar-size:${count / maximum * 100}%"></span>
         </span><span>${label}</span>
         <span class="activity-hint" aria-hidden="true">${dateLabel(date)} · ${count} ${count === 1 ? 'actividad' : 'actividades'}</span>
       </button>`).join('')}
@@ -3049,7 +3095,7 @@ function renderSectionKpis(tasks,today,extra = []) {
   const done = tasks.filter(task => task.status === 'done').length
   const percent = tasks.length ? Math.round(done / tasks.length * 100) : 0
   const items = [...extra,['Tareas abiertas',open,'clock','sky'],['Vencidas',late,'alert','red'],['Avance',percent + '%','check','green']]
-  return `<div class="section-kpis">${items.map(([label,value,icon,tone]) => `<div class="section-kpi metric-tile" style="--kpi:var(--palette-${tone});--kpi-ink:var(--palette-${tone}-ink,var(--palette-${tone}));--kpi-on:var(--on-palette-${tone})">
+  return `<div class="section-kpis">${items.map(([label,value,icon,tone]) => `<div class="section-kpi metric-tile" style="--kpi:var(--palette-${tone});--kpi-edge:var(--aurora-${tone});--kpi-ink:var(--palette-${tone}-ink,var(--palette-${tone}));--kpi-on:var(--on-palette-${tone})">
     <span class="section-kpi-label">${menuIcon(icon)}${label}</span><strong>${value}</strong>
     ${tone === 'green' && tasks.length ? progressDial(percent) : ''}
   </div>`).join('')}</div>`
@@ -3116,8 +3162,6 @@ function syncBrandColors() {
           brandColors.set(src,color)
         }
         card.style.setProperty('--brand-tone',color)
-        card.style.setProperty('--cover-ink',onColor(rgb(color)))
-        card.style.setProperty('--cover-base',brandSurface(rgb(color)))
         card.dataset.coverTone = ''
         if (card.classList.contains('brand-banner')) {
           setBrandAccent(color)
@@ -3136,7 +3180,7 @@ function syncBrandColors() {
 }
 
 function brandArtwork(key,cover,frame) {
-  if (cover) return `<div class="brand-art" aria-hidden="true"><div class="brand-bleed"><img class="brand-cover-image" loading="lazy" decoding="async" src="${esc(cover)}" style="${brandCoverStyle(frame)}" alt=""></div></div>`
+  if (cover) return `<div class="brand-art" aria-hidden="true"><img class="brand-cover-image" loading="lazy" decoding="async" src="${esc(cover)}" style="${brandCoverStyle(frame)}" alt=""></div>`
   // La misma marca conserva su ilustración al cambiar de vista u ordenar el directorio.
   const patterns = [
     '<path d="M-15 80 Q88 -45 175 44 T370 0" stroke-width="43"/><path d="M-15 112 Q88 -13 175 76 T370 32" stroke-width="5"/>',
@@ -3835,7 +3879,7 @@ customElements.define('team-notes',class extends HTMLElement {
     list.innerHTML = items.map(item => {
       const parent = this.byId.get(item.replyTo)
       const person = nameBy(state.people,item.person) || { name:item.author,color:'lavender' }
-      return `<article data-note-id="${esc(item.id)}">
+      return `<article class="${item.mine ? 'note-own' : 'note-peer'}" data-note-id="${esc(item.id)}">
         <div class="note-author">${avatar(person,true)}<strong>${esc(item.author)}</strong>${noticeTime(item.at)}
           ${item.mine ? `<button type="button" data-note="delete" aria-label="Eliminar mi observación" title="Eliminar mi observación">${menuIcon('trash')}</button>` : ''}
         </div>
@@ -5065,8 +5109,8 @@ function taskPillStyle(key,option) {
   const custom = state.taskLabelColors?.[labelColorKey(key,value)]
   if (!value) return '--task-pill-fill:var(--raised);--task-pill-ink:var(--muted)'
   if (hexColor(custom)) return `--tag-custom:${custom};--task-pill-fill:${custom};--task-pill-ink:${onColor(rgb(custom))}`
-  if (key === 'status' && option.stage === 'review') {
-    return '--task-pill-fill:var(--ds-review);--task-pill-ink:var(--ds-review-ink)'
+  if (key === 'status' && Object.hasOwn(statusPillSlots,option.stage)) {
+    return `--task-pill-fill:var(--timeline-${option.stage});--task-pill-ink:var(--on-stage-${option.stage})`
   }
   const slot = taskPillSlot(key,option)
   return `--task-pill-fill:var(--palette-${slot});--task-pill-ink:var(--on-palette-${slot})`
@@ -7209,11 +7253,6 @@ function renderMonthBars(today) {
   const max = Math.max(1,...data.map(([,n]) => n))
   const now = data.find(([m]) => m === month)
   const label = m => new Intl.DateTimeFormat('es',{ month:'short',timeZone:'UTC' }).format(new Date(m + '-01T12:00:00Z')).replace('.','')
-  const level = n => 100 - n / max * 100
-  const series = (index,key) => {
-    const points = data.map((row,i) => `${i * 10 + 5},${level(row[index])}`).join(' ')
-    return `<g class="trend-${key}"><polygon points="5,100 ${points} 95,100"/><polyline points="${points}"/></g>`
-  }
   return `<section class="fx-card fx-chart" aria-label="Entregas por mes">
     <div class="fx-head"><h2>Entregas por mes</h2>
       <div class="fx-chips">
@@ -7222,12 +7261,11 @@ function renderMonthBars(today) {
     <strong class="fx-big">${now[1]}<small> en ${esc(monthLabel(month).split(' de ')[0])}</small></strong>
     <div class="fx-legend"><span class="fx-chip"><i class="total"></i>Programadas</span><span class="fx-chip"><i class="done"></i>Completadas</span></div>
     <div class="fx-bars" role="group" aria-label="Entregas por mes">
-      <div class="month-trend" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${series(1,'plan')}${series(2,'done')}</svg></div>
       ${data.map(([m,n,d]) => `<div class="fx-bar${m === month ? ' is-now' : ''}" tabindex="0" role="img"
         aria-label="${esc(monthLabel(m))}: ${n} programadas, ${d} completadas">
         <span class="fx-bar-info" aria-hidden="true">${esc(monthLabel(m))}<br>${n} programadas · ${d} completadas</span>
         <span class="fx-bar-value" aria-hidden="true">${n || ''}</span>
-        <span class="month-points" aria-hidden="true"><i style="top:${level(n)}%"></i><i style="top:${level(d)}%"></i></span>
+        <span class="month-columns" aria-hidden="true"><i style="height:${100*n/max}%"></i><i style="height:${100*d/max}%"></i></span>
         <small>${esc(label(m))}</small>
       </div>`).join('')}
     </div>
