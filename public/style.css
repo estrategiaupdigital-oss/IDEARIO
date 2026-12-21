@@ -6638,7 +6638,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   color:var(--on-accent)!important
 }
 #app #contenido :is(.timeline-board-stats,.projects-stats) .metric-tile:first-child dt .menu-icon{
-  background:color-mix(in srgb,var(--on-accent) 12%,var(--accent))
+  background:var(--on-accent)!important;color:var(--accent)!important
 }
 #app #contenido .timeline-brands button[aria-pressed=true]{
   background:var(--ds-selection);color:var(--accent-ink)
@@ -7312,26 +7312,26 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 }
 :root[data-finish=aurora] #ario-inicio .day-alert-count{background:var(--ds-action);color:var(--ds-action-ink)}
 
-/* Una franja de tono pleno mantiene visible la transición incluso en modo ligero. */
-:root:is([data-palette-family=scales],[data-palette-family=teamwork]){
-  --aurora-stop:16%;
-  --aurora-size:165%
+/* Onda de color en una órbita elíptica. La tinta permanece estable. */
+:root[data-finish=aurora] #app #resumen .fx-days :is(strong,small),
+:root[data-finish=aurora] #app .client-schedule .intro :is(h1,p){
+  color:var(--on-accent)!important;opacity:1
 }
-@property --aurora-x{syntax:"<percentage>";inherits:false;initial-value:38%}
+@property --aurora-angle{syntax:"<angle>";inherits:false;initial-value:325deg}
 :root[data-finish=aurora] #app:is(#app) :is(.section-kpis .section-kpi:is(:first-child,:last-child),:is(.timeline-board-stats,.projects-stats) .metric-tile:first-child,#ario-inicio,#resumen .fx-open,#resumen .fx-days,.client-schedule .intro){
   --aurora-base:var(--kpi,var(--accent));
   --aurora-edge:var(--kpi-edge,var(--aurora-accent));
-  background-image:linear-gradient(115deg in srgb-linear,var(--aurora-edge) var(--aurora-stop,0%),var(--aurora-base) 46%,var(--aurora-edge) calc(100% - var(--aurora-stop,0%)))!important;
-  background-size:var(--aurora-size,205%) 100%!important;
-  background-position:var(--aurora-x) center!important
+  --aurora-x:calc(50% + 34% * cos(var(--aurora-angle)));
+  --aurora-y:calc(50% + 33% * sin(var(--aurora-angle)));
+  background-image:radial-gradient(ellipse 72% 102% at var(--aurora-x) var(--aurora-y) in srgb-linear,var(--aurora-edge),color-mix(in srgb-linear,var(--aurora-base) 85%,var(--aurora-edge)) 72%,var(--aurora-base))!important
 }
 @media(prefers-reduced-motion:no-preference){
   :root[data-finish=aurora]:not(.lite) #app:is(#app) :is(.section-kpis .section-kpi:is(:first-child,:last-child),:is(.timeline-board-stats,.projects-stats) .metric-tile:first-child,#ario-inicio,#resumen .fx-open,#resumen .fx-days,.client-schedule .intro){
-    animation:aurora-card 5s ease-in-out infinite alternate
+    animation:aurora-card 9s linear infinite
   }
   :root[data-finish=aurora] #app .section-kpis .section-kpi:last-child{animation-delay:-3s}
 }
-@keyframes aurora-card{from{--aurora-x:0%}to{--aurora-x:100%}}
+@keyframes aurora-card{from{--aurora-angle:0deg}to{--aurora-angle:360deg}}
 /* La etiqueta pinta la única superficie del buscador y recibe el foco visible. */
 :root.bg-bento #app :is(.brand-finder,.brand-task-search){
   display:flex;align-items:center;gap:9px;padding-inline:12px;

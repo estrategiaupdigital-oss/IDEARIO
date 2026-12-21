@@ -319,7 +319,6 @@ function applyAppearance(view = location.hash.slice(1)) {
   root.dataset.finish = appearance.finish
   root.dataset.theme = dark ? 'dark' : 'light'
   root.dataset.palette = appearance.palette
-  root.dataset.paletteFamily = palette.group
   root.style.setProperty('--accent',`rgb(${accent.join(' ')})`)
   root.style.setProperty('--on-accent',onColor(accent))
   const ink = readableAccent(accent,dark)
