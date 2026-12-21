@@ -7306,6 +7306,10 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
     --bubble:color-mix(in srgb,var(--accent) 18%,var(--b-raised));
     --bubble-ink:var(--b-ink)
   }
+  :root[data-theme="dark"] & .note-peer{
+    --bubble:oklch(from var(--accent) 1 0 h);
+    --bubble-ink:oklch(from var(--accent) .22 .025 h)
+  }
   & .note-own{
     align-self:flex-end;border-radius:26px 26px 10px 26px
   }
