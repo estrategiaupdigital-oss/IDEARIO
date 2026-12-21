@@ -2,6 +2,8 @@
 
 **Guía obligatoria para todas las superficies de Ideario.** Se aplica al espacio de trabajo, las vistas compartidas con clientes y las aplicaciones que las presentan. Una pantalla nueva debe poder diseñarse con estas reglas, los componentes del proyecto y datos reales, sin consultar imágenes externas.
 
+[DESIGN.md](DESIGN.md) reúne los tokens de referencia para Stitch. Los valores dinámicos de cada paleta se resuelven en el tema de la aplicación.
+
 ## 1. Cómo componer una pantalla
 
 El usuario debe identificar de inmediato **qué está viendo, qué requiere atención y dónde actuar**. Conserva las secciones y su orden. Aplica la composición Bento dentro de cada contenedor existente.
@@ -150,7 +152,7 @@ Evita el desplazamiento horizontal de la página. Una tabla ancha puede desplaza
 
 ## 8. Restricciones y revisión antes de entregar
 
-La excepción aprobada es Aurora (`aurora`), un acabado opcional con degradado de la paleta en tarjetas destacadas. El lienzo conserva un fondo sólido. En Inicio, el panel completo de Ario comparte el efecto y usa el contraste de la paleta en sus controles. En Cronograma se aplica solo al total de tareas. Las barras continuas muestran la actividad diaria y las etiquetas distinguen entrega, publicación y vencimiento. Respeta movimiento reducido y modo ligero.
+La excepción aprobada es Aurora (`aurora`), un acabado opcional con degradado de la paleta en tarjetas destacadas. El lienzo conserva un fondo sólido. En Inicio, el panel completo de Ario comparte el efecto y usa el contraste de la paleta en sus controles. En Cronograma destaca el total de tareas y en Proyectos el total de proyectos. Las barras continuas muestran la actividad diaria y las etiquetas distinguen entrega, publicación y vencimiento. Respeta movimiento reducido y modo ligero.
 
 Evita otros degradados, brillos, sombras pesadas, fondos decorativos que dificulten la lectura, emojis como iconos de interfaz ni colores fijos en componentes. Limita el vidrio sutil a las superposiciones existentes sobre portadas y desactívalo en modo ligero. Conserva la geometría al cambiar de tema.
 

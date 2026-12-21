@@ -7,7 +7,7 @@
   --b-card:var(--base-sheet);
   --b-raised:color-mix(in srgb,var(--tone-source) 2%,var(--base-raised));
   --b-ink:color-mix(in srgb,var(--tone-source) 2%,var(--base-ink));
-  --b-muted:color-mix(in srgb,var(--base-muted) 88%,var(--b-card));
+  --b-muted:color-mix(in srgb,var(--base-muted) 95%,var(--b-card));
   --b-edge:color-mix(in srgb,var(--b-ink) 5%,var(--b-card));
   --b-line:color-mix(in srgb,var(--b-ink) 9%,var(--b-card));
   --b-track:color-mix(in srgb,var(--plot-primary) 8%,var(--b-card));
@@ -35,7 +35,7 @@
 /* Acabados compartidos por el espacio de trabajo y las páginas públicas. */
 :root.bg-bento{
   --ds-feature:var(--b-card);
-  --ds-filter:var(--b-card);--ds-filter-ink:var(--accent-ink);
+  --ds-filter:var(--ds-selection);--ds-filter-ink:var(--b-ink);
   --ds-counter:var(--accent);--ds-counter-ink:var(--on-accent);
   --ds-action:var(--ds-selection);--ds-action-ink:var(--b-ink)
 }
@@ -50,7 +50,9 @@
 }
 @supports (color:oklch(from currentColor l c h)){
   :root.bg-bento[data-theme=dark]:not([data-finish=ink]){
-    --b-card:oklch(from var(--tone-source) .118 .004 h)
+    --ds-canvas:oklch(from var(--tone-source) .147 .003 h);
+    --b-card:oklch(from var(--tone-source) .206 .004 h);
+    --b-raised:oklch(from var(--tone-source) .255 .006 h)
   }
   :root.bg-bento[data-theme=dark][data-finish=ink]{
     --ds-canvas:oklch(from var(--tone-source) .158 .012 h);
@@ -63,6 +65,12 @@
 :root.bg-bento{
   --tag-shadow:var(--base-ink);--tag-light:var(--base-sheet);
   --ds-stroke:1.75px;
+  --ds-ring:5px;
+  --ds-chip:8px;
+  --ds-control-radius:12px;
+  --ds-numeric-spacing:-.035em;
+  --ds-surface-tint:12%;
+  --ds-muted-surface:color-mix(in srgb,var(--b-ink) 4%,var(--b-card));
   --ds-grid:color-mix(in srgb,var(--b-muted) 24%,var(--b-card));
   --ds-value:480;
   --ds-heading:Manrope,system-ui,sans-serif;
@@ -78,7 +86,7 @@
   --ds-overlay:color-mix(in srgb,var(--ds-canvas) 65%,transparent);
   --ds-hover:color-mix(in srgb,var(--b-ink) 5%,var(--b-raised));
   --ds-inverse:var(--b-ink);--ds-on-inverse:var(--b-card);
-  --ds-selection:color-mix(in srgb,var(--plot-primary) 12%,var(--b-card));
+  --ds-selection:color-mix(in srgb,var(--plot-primary) var(--ds-surface-tint),var(--b-card));
   --ds-critical:color-mix(in srgb,var(--palette-red-ink) 72%,var(--b-ink));
   --ds-critical-bg:color-mix(in srgb,var(--palette-red) 12%,var(--b-card));
   --ds-divider:var(--b-line);
@@ -200,3 +208,11 @@
   --b-card:color-mix(in srgb,var(--accent) 9%,var(--base-sheet));
   --b-raised:color-mix(in srgb,var(--accent) 19%,var(--base-raised))
 }
+
+/* El foco de teclado se distingue también sobre los paneles de color. */
+:root.bg-bento :is(#app,#modal) :focus-visible{
+  outline:2px solid var(--focus-ring);outline-offset:2px
+}
+:root.bg-bento :is(#app,#modal) :is(input,textarea){caret-color:var(--accent-ink)}
+:root.bg-bento :is(#app,#modal) :is(input,textarea)::placeholder{color:var(--b-muted);opacity:1}
+:root.bg-bento ::selection{background:var(--accent);color:var(--on-accent)}

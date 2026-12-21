@@ -1,0 +1,308 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-21T17:27:00.310354+00:00",
+  "title": "Design System: Ideario",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "canonical": "#FFC800",
+        "displayName": "Primary",
+        "tonalRamp": [
+          "#3f340d",
+          "#6a5710",
+          "#a0800e",
+          "#daac07",
+          "#f9ca1f",
+          "#f0d36a",
+          "#f0e2ad",
+          "#f9f6eb"
+        ]
+      },
+      "on-primary": {
+        "role": "accent",
+        "canonical": "#000000",
+        "displayName": "On-Primary",
+        "tonalRamp": [
+          "#262626",
+          "#3d3d3d",
+          "#575757",
+          "#707070",
+          "#8c8c8c",
+          "#adadad",
+          "#cfcfcf",
+          "#f2f2f2"
+        ]
+      },
+      "cielo": {
+        "role": "accent",
+        "canonical": "#86D2DB",
+        "displayName": "Cielo",
+        "tonalRamp": [
+          "#193134",
+          "#255156",
+          "#2f767e",
+          "#379da9",
+          "#51bbc7",
+          "#89cad2",
+          "#bcdde1",
+          "#eef5f6"
+        ]
+      },
+      "completada": {
+        "role": "accent",
+        "canonical": "#3FF18B",
+        "displayName": "Completada",
+        "tonalRamp": [
+          "#113c23",
+          "#166437",
+          "#18964e",
+          "#15cb63",
+          "#2eea7e",
+          "#74e7a5",
+          "#b2ebca",
+          "#ecf8f1"
+        ]
+      },
+      "vencida": {
+        "role": "accent",
+        "canonical": "#FF240E",
+        "displayName": "Vencida",
+        "tonalRamp": [
+          "#3f120d",
+          "#6a1810",
+          "#a01b0e",
+          "#da1a07",
+          "#f9331f",
+          "#f0776a",
+          "#f0b3ad",
+          "#f9edeb"
+        ]
+      },
+      "progreso": {
+        "role": "accent",
+        "canonical": "#00E8FC",
+        "displayName": "Progreso",
+        "tonalRamp": [
+          "#0d3b3f",
+          "#10636a",
+          "#0e94a0",
+          "#07c9da",
+          "#1fe8f9",
+          "#6ae6f0",
+          "#adebf0",
+          "#ebf8f9"
+        ]
+      },
+      "revision": {
+        "role": "accent",
+        "canonical": "#FF3E96",
+        "displayName": "Revision",
+        "tonalRamp": [
+          "#3f0d24",
+          "#6a1039",
+          "#a00e50",
+          "#da0767",
+          "#f91f83",
+          "#f06aa8",
+          "#f0adcc",
+          "#f9ebf2"
+        ]
+      },
+      "pendiente": {
+        "role": "accent",
+        "canonical": "#752A9E",
+        "displayName": "Pendiente",
+        "tonalRamp": [
+          "#2a1835",
+          "#452357",
+          "#632c81",
+          "#8233ad",
+          "#9f4dcb",
+          "#b987d4",
+          "#d4bbe2",
+          "#f3eef6"
+        ]
+      },
+      "orquidea": {
+        "role": "accent",
+        "canonical": "#D890D3",
+        "displayName": "Orquidea",
+        "tonalRamp": [
+          "#321a31",
+          "#532750",
+          "#7a3475",
+          "#a33e9c",
+          "#c158b9",
+          "#ce8dc9",
+          "#dfbfdc",
+          "#f6eff5"
+        ]
+      },
+      "crema": {
+        "role": "accent",
+        "canonical": "#FFEDE6",
+        "displayName": "Crema",
+        "tonalRamp": [
+          "#3f1b0d",
+          "#6a2910",
+          "#a0370e",
+          "#da4207",
+          "#f95c1f",
+          "#f0906a",
+          "#f0c0ad",
+          "#f9efeb"
+        ]
+      },
+      "papel": {
+        "role": "neutral",
+        "canonical": "#FFFFFF",
+        "displayName": "Papel",
+        "tonalRamp": [
+          "#262626",
+          "#3d3d3d",
+          "#575757",
+          "#707070",
+          "#8c8c8c",
+          "#adadad",
+          "#cfcfcf",
+          "#f2f2f2"
+        ]
+      },
+      "tinta": {
+        "role": "neutral",
+        "canonical": "#111111",
+        "displayName": "Tinta",
+        "tonalRamp": [
+          "#262626",
+          "#3d3d3d",
+          "#575757",
+          "#707070",
+          "#8c8c8c",
+          "#adadad",
+          "#cfcfcf",
+          "#f2f2f2"
+        ]
+      },
+      "lienzo": {
+        "role": "neutral",
+        "canonical": "#F2F2F0",
+        "displayName": "Lienzo",
+        "tonalRamp": [
+          "#282824",
+          "#40403a",
+          "#5c5c51",
+          "#787869",
+          "#949484",
+          "#b2b2a9",
+          "#d1d1cc",
+          "#f3f3f2"
+        ]
+      },
+      "secundario": {
+        "role": "neutral",
+        "canonical": "#545650",
+        "displayName": "Secundario",
+        "tonalRamp": [
+          "#272725",
+          "#3e3f3c",
+          "#585954",
+          "#71746c",
+          "#8e9088",
+          "#aeb0ab",
+          "#cfd0cd",
+          "#f2f3f2"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "titulo": {
+        "displayName": "Titulo",
+        "purpose": "titulo"
+      },
+      "subtitulo": {
+        "displayName": "Subtitulo",
+        "purpose": "subtitulo"
+      },
+      "cifra": {
+        "displayName": "Cifra",
+        "purpose": "cifra"
+      },
+      "etiqueta": {
+        "displayName": "Etiqueta",
+        "purpose": "etiqueta"
+      }
+    },
+    "breakpoints": [
+      {
+        "name": "mobile",
+        "value": "700px"
+      }
+    ],
+    "motion": [
+      {
+        "name": "Aurora",
+        "value": "5s ease-in-out infinite alternate",
+        "purpose": "Superficies destacadas"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Nueva tarea",
+      "kind": "button",
+      "refersTo": "accion",
+      "description": "Nueva tarea",
+      "html": "<button class=\"ds-accion\">Nueva tarea</button>",
+      "css": ".ds-accion{display:inline-block;border:0;padding:6px 12px;font:600 13px \"DM Sans\",sans-serif;background:var(--accent,#FFC800);color:var(--on-accent,#000);border-radius:999px;min-height:44px}.ds-accion:hover{filter:brightness(.96)}.ds-accion:focus-visible{outline:2px solid currentColor;outline-offset:2px}.ds-accion:active{transform:scale(.98)}"
+    },
+    {
+      "name": "Progreso",
+      "kind": "chip",
+      "refersTo": "estado",
+      "description": "Progreso",
+      "html": "<span class=\"ds-estado\">En progreso</span>",
+      "css": ".ds-estado{display:inline-block;border:0;padding:6px 12px;font:600 13px \"DM Sans\",sans-serif;background:var(--timeline-doing,#00E8FC);color:var(--on-stage-doing,#000);border-radius:8px}"
+    },
+    {
+      "name": "Agenda",
+      "kind": "card",
+      "refersTo": "tarjeta",
+      "description": "Agenda",
+      "html": "<span class=\"ds-tarjeta\">Agenda</span>",
+      "css": ".ds-tarjeta{display:inline-block;border:0;padding:6px 12px;font:600 13px \"DM Sans\",sans-serif;font:650 19px Manrope,sans-serif;background:var(--b-card,#fff);color:var(--b-ink,#111);border-radius:24px;padding:24px}"
+    },
+    {
+      "name": "Filtro de fecha",
+      "kind": "button",
+      "refersTo": "filtro",
+      "description": "Filtro de fecha",
+      "html": "<button class=\"ds-filtro\">Hoy</button>",
+      "css": ".ds-filtro{display:inline-block;border:0;padding:6px 12px;font:600 13px \"DM Sans\",sans-serif;border-radius:12px;color:var(--b-ink,#111);background:var(--ds-selection,#fff2c2);min-height:44px}.ds-filtro:hover{filter:brightness(.96)}.ds-filtro:focus-visible{outline:2px solid currentColor;outline-offset:2px}.ds-filtro:active{transform:scale(.98)}"
+    },
+    {
+      "name": "Avance",
+      "kind": "custom",
+      "refersTo": "avance",
+      "description": "Avance",
+      "html": "<span class=\"ds-avance\">45%</span>",
+      "css": ".ds-avance{display:inline-block;border:0;padding:6px 12px;font:600 13px \"DM Sans\",sans-serif;font:480 32px Manrope,sans-serif;letter-spacing:-.035em;font-variant-numeric:tabular-nums}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Cada tarea debe poder leerse de un vistazo",
+    "overview": "Cada tarea debe poder leerse de un vistazo. Primero se identifica la pieza y su marca, después la fecha y el estado. La acción se mantiene junto al dato que modifica. En Inicio, la Agenda concentra el trabajo del día, Avance permite filtrar y Ario ofrece ayuda.",
+    "keyCharacteristics": [
+      "Espacio de trabajo para planificar entregas, revisar piezas y coordinar varias marcas."
+    ],
+    "rules": [],
+    "dos": [
+      "Conserva foco visible, etiquetas de texto y objetivos táctiles de 44 px en móvil.",
+      "Verifica la lectura de cada estado en claro, oscuro y con acento personalizado."
+    ],
+    "donts": [
+      "Evita divisores decorativos entre tareas y colores fijos en componentes.",
+      "No extiendas Aurora al fondo general ni a las filas completadas."
+    ]
+  }
+}
