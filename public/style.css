@@ -7319,6 +7319,14 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 }
 /* Aurora: degradado diagonal en movimiento bajo una textura fija. */
 :root[data-finish=aurora] :where(#ario-inicio,.client-schedule .intro,.fx-days,.fx-open){position:relative}
+:root[data-finish=aurora] #assistant-panel #assistant-chat{
+  background-color:var(--accent);
+  & .chat-intro,& .chat-intro :is(strong,p,small){color:var(--on-accent)}
+  & .chat-spark,& #assistant-messages .assistant-user{
+    background:var(--on-accent);color:var(--accent)
+  }
+}
+:root[data-finish=aurora] #assistant-panel #assistant-chat,
 :root[data-finish=aurora] #app:is(#app) :is(.section-kpis .section-kpi:is(:first-child,:last-child),:is(.timeline-board-stats,.projects-stats) .metric-tile:first-child,#ario-inicio,#resumen .fx-open,#resumen .fx-days,.client-schedule .intro){
   --aurora-base:var(--kpi,var(--accent));
   --aurora-edge:var(--kpi-edge,var(--aurora-accent));
