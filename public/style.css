@@ -6599,7 +6599,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 #app #contenido .task-outline-panel team-notes{border-radius:var(--ds-panel);background:var(--b-card)}
 #app #contenido team-notes .notes-head{padding:12px 14px;font:650 14px/1.35 var(--ds-heading)}
 #app #contenido team-notes .notes-head>span{border-radius:var(--ds-pill);font:600 12px/1.25 var(--ds-body)}
-#app #contenido team-notes .notes-thread{padding:12px;line-height:1.5}
+#app #contenido team-notes .notes-thread{line-height:1.5}
 #app #contenido team-notes .notes-composer{background:var(--b-raised);padding:10px}
 #app #contenido .task-outline-panel .task-outline-foot{border-color:var(--ds-divider)}
 #app #contenido :is(.task-list-table,.brand-table) th{font:var(--ds-label);letter-spacing:0;vertical-align:middle}
@@ -7265,14 +7265,45 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 #app #contenido .cal-day-marks i{background:var(--entry-tone)!important}
 @media(min-width:1100px){#app #contenido .calendar-board .cal-event-type .menu-icon{display:inline-flex}}
 /* Conversación del equipo */
-#app team-notes .notes-thread{display:flex;flex-direction:column;gap:10px;background:var(--b-card)}
-#app team-notes .notes-thread article{width:fit-content;min-width:min(290px,100%);max-width:min(90%,650px);flex:none;padding:11px 14px;align-self:flex-start;background:var(--b-raised);border:0;border-radius:17px 17px 17px 4px;overflow-wrap:anywhere}
-#app team-notes .notes-thread .note-own{align-self:flex-end;border-radius:17px 17px 4px 17px;background:color-mix(in srgb,var(--accent) 16%,var(--b-raised))}
-#app team-notes .notes-thread p{margin-block:8px;font-size:14px;line-height:1.45}
-#app team-notes .notes-thread blockquote{background:var(--b-card);border-inline-start:3px solid var(--accent-ink)}
-#app team-notes .note-reactions{gap:6px}
+:is(#app,#modal) team-notes .notes-thread{
+  display:flex;flex-direction:column;gap:21px;background:var(--b-card);
+  padding:14px 14px 22px;max-height:clamp(330px,49vh,500px);
+  & article{
+    --bubble:var(--b-raised);--bubble-ink:var(--b-ink);
+    position:relative;flex:none;align-self:flex-start;width:fit-content;min-width:min(292px,100%);max-width:min(90%,650px);
+    padding:12px 16px;background:var(--bubble);color:var(--bubble-ink);
+    border:0;border-radius:26px 26px 26px 10px;overflow-wrap:anywhere;
+    box-shadow:0 5px 15px color-mix(in srgb,var(--b-ink) 6%,transparent)
+  }
+  & .note-own{
+    --bubble:oklch(from var(--accent) .23 calc(c * .35) h);--bubble-ink:oklch(from var(--accent) .98 .01 h);
+    align-self:flex-end;border-radius:26px 26px 10px 26px
+  }
+  & .note-peer:has(blockquote){--bubble:var(--accent);--bubble-ink:var(--on-accent)}
+  & article::before,& article::after{
+    content:"";position:absolute;background:var(--bubble);pointer-events:none
+  }
+  & article::before{
+    bottom:-6px;left:11px;width:26px;height:8px;
+    clip-path:path("M0 0H26C19 0 18 8 13 8S7 0 0 0")
+  }
+  & article::after{bottom:-14px;left:12px;width:6px;height:6px;border-radius:50%;box-shadow:inherit}
+  & .note-own::before{left:auto;right:11px}
+  & .note-own::after{left:auto;right:12px}
+  & p{margin-block:8px;font-size:14px;line-height:1.45;color:inherit}
+  & .note-author :is(time,strong,button),& .note-mention{color:inherit}
+  & .note-author time{font-size:11px;opacity:.85}
+  & blockquote{border-color:transparent!important;background:color-mix(in srgb,currentColor 9%,transparent);color:inherit}
+  & .note-reactions{gap:6px;justify-content:space-between}
+  & .note-reactions>span{flex-wrap:wrap;width:auto}
+  & .note-reactions button{margin:0;border-radius:var(--ds-pill);color:inherit}
+  & [data-emoji]{min-width:30px;background:color-mix(in srgb,currentColor 8%,transparent)}
+  & [data-emoji][aria-pressed=true]{box-shadow:inset 0 0 0 1px currentColor}
+  & .note-reactions [data-note=reply]{padding-inline:12px;background:var(--bubble-ink);color:var(--bubble)}
+  & button:hover{filter:brightness(.92)}
+  @media(max-width:540px){& article{min-width:0;max-width:96%;padding:11px 13px}}
+}
 #app team-notes .notes-entry textarea{border-radius:16px}
-@media(max-width:540px){#app team-notes .notes-thread article{max-width:96%;min-width:0;padding:10px}}
 #app #contenido .calendar-board .cal-view-month .cal-day .cal-event[data-cal-tone]{
   align-self:start;background:transparent!important;padding:0;gap:6px
 }
@@ -7284,13 +7315,6 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 #app #contenido .calendar-board .cal-day .cal-event.is-completed :is(strong,small){color:var(--b-muted)!important}
 #app #contenido .calendar-board .cal-day .cal-event.is-completed{--entry-tone:var(--b-raised);--entry-label-ink:var(--b-muted)}
 #app #contenido .calendar-board .cal-day .cal-more{color:var(--b-ink);background:transparent}
-#app #contenido team-notes .notes-thread{max-height:clamp(330px,49vh,500px)}
-#app #contenido team-notes .notes-thread article p{color:var(--b-ink)}
-#app team-notes .notes-thread .note-author time{color:var(--b-ink)}
-#app team-notes .notes-thread .note-reactions{justify-content:space-between}
-#app team-notes .notes-thread .note-reactions>span{width:auto}
-#app team-notes .notes-thread .note-reactions button{margin:0}
-#app team-notes .notes-thread .note-reactions [data-emoji]{min-width:30px}
 #modal .appearance-pro .appearance-palette-groups{flex-wrap:wrap;border-radius:16px}
 #modal .appearance-pro .appearance-palette-groups .btn{flex:auto}
 @media(max-width:520px){#modal .appearance-pro .appearance-palette-groups .btn{flex:1 0 44%}}
