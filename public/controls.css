@@ -209,6 +209,9 @@
   --b-raised:color-mix(in srgb,var(--accent) 19%,var(--base-raised))
 }
 
+/* El acento unificado tiñe el lienzo y la barra del navegador por igual. */
+:root.bg-bento.unified[data-theme][data-finish]{--ds-canvas:var(--b-canvas)}
+
 /* El foco de teclado se distingue también sobre los paneles de color. */
 :root.bg-bento :is(#app,#modal) :focus-visible{
   outline:2px solid var(--focus-ring);outline-offset:2px
