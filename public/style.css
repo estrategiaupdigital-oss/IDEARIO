@@ -7317,41 +7317,39 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 :root[data-finish=aurora] #app .client-schedule .intro :is(h1,p){
   color:var(--on-accent)!important;opacity:1
 }
-/* El grano permanece fijo mientras la luz recorre el lateral. */
-:root[data-finish=aurora] :is(.timeline-board-stats,.projects-stats) .metric-tile:first-child,
-:root[data-finish=aurora] #ario-inicio{
-  --aurora-corner:oklch(from var(--accent) .22 calc(c * .6) h)
-}
+/* Aurora: degradado diagonal en movimiento bajo una textura fija. */
 :root[data-finish=aurora] :where(#ario-inicio,.client-schedule .intro,.fx-days,.fx-open){position:relative}
 :root[data-finish=aurora] #app:is(#app) :is(.section-kpis .section-kpi:is(:first-child,:last-child),:is(.timeline-board-stats,.projects-stats) .metric-tile:first-child,#ario-inicio,#resumen .fx-open,#resumen .fx-days,.client-schedule .intro){
   --aurora-base:var(--kpi,var(--accent));
   --aurora-edge:var(--kpi-edge,var(--aurora-accent));
   --aurora-ink:var(--kpi-on,var(--on-accent));
   --aurora-paper:rgb(from var(--aurora-ink) calc(255 - r) calc(255 - g) calc(255 - b));
-  --aurora-light:color-mix(in srgb,var(--aurora-edge) 28%,var(--aurora-paper));
+  --aurora-light:color-mix(in srgb,var(--aurora-base) 28%,color-mix(in srgb,var(--aurora-edge) 20%,var(--aurora-paper)));
   --aurora-limit:color(from var(--aurora-ink) srgb-linear calc(.23 - r * .13) calc(.23 - g * .13) calc(.23 - b * .13));
   --aurora-depth:color-mix(in srgb-linear,var(--aurora-limit) 62%,var(--aurora-base));
-  isolation:isolate;
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='2 0 0 0 -.5 2 0 0 0 -.5 2 0 0 0 -.5 0 0 0 0 .30'/%3E%3C/filter%3E%3Cpath filter='url(%23n)' d='M0 0h160v160H0z'/%3E%3C/svg%3E"),
-    radial-gradient(ellipse 52% 95% at 100% 15%,var(--aurora-corner,transparent) 8%,transparent 97%),
-    linear-gradient(125deg in srgb-linear,var(--aurora-edge),var(--aurora-base) 51%,var(--aurora-depth))!important;
-  background-blend-mode:overlay,normal,normal;
-  overflow:clip;
+  isolation:isolate;overflow:clip;
+  background-image:linear-gradient(125deg,var(--aurora-light),var(--aurora-base) 56%,var(--aurora-depth) 96%)!important;
+  &::before,&::after{
+    content:"";display:block;position:absolute;pointer-events:none;z-index:-1
+  }
   &::before{
-    content:"";display:block;position:absolute;inset:-45% -50% -45% 0;z-index:-1;
-    pointer-events:none;opacity:.82;
-    background:radial-gradient(ellipse 36% 43% at 65% 50% in srgb-linear,
-      var(--aurora-light),color-mix(in srgb-linear,var(--aurora-light) 28%,var(--aurora-base)) 29%,
-      var(--aurora-base) 57%,transparent 98%)
+    inset:-35%;opacity:1;
+    background:
+      radial-gradient(ellipse 50% 83% at 15% 40%,var(--aurora-light) 14%,transparent 83%),
+      radial-gradient(ellipse 42% 52% at 80% 80%,var(--aurora-light),transparent)
+  }
+  &::after{
+    inset:0;width:auto;height:auto;border-radius:inherit;box-shadow:none;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='2 0 0 0 -.5 2 0 0 0 -.5 2 0 0 0 -.5 0 0 0 0 .41'/%3E%3C/filter%3E%3Cpath filter='url(%23n)' d='M0 0h160v160H0z'/%3E%3C/svg%3E");
+    mix-blend-mode:overlay;opacity:.85
   }
   @media(prefers-reduced-motion:no-preference){
-    &:not(.lite *)::before{animation:aurora-card 3s ease-in-out infinite alternate}
+    &:not(.lite *)::before{animation:aurora-card 4s ease-in-out infinite alternate}
   }
 }
 @keyframes aurora-card{
-  from{transform:translate(5%,22%)}
-  to{transform:translate(-7%,-13%)}
+  from{transform:translate(-8%,15%)}
+  to{transform:translate(17%,-16%)}
 }
 /* La etiqueta pinta la única superficie del buscador y recibe el foco visible. */
 :root.bg-bento #app :is(.brand-finder,.brand-task-search){
