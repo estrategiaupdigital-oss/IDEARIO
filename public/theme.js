@@ -192,7 +192,7 @@ try {
   if (['soft','solid'].includes(saved?.covers)) appearance.covers = saved.covers
   if (saved?.brandStyles && typeof saved.brandStyles === 'object' && !Array.isArray(saved.brandStyles)) {
     appearance.brandStyles = Object.fromEntries(Object.entries(saved.brandStyles)
-      .filter(([,value]) => value === 'auto' || hexColor(value)))
+      .filter(([,value]) => value === 'theme' || hexColor(value)))
   }
   if (saved?.unified === false) appearance.unified = false
   if (typeof saved?.neon === 'boolean') appearance.neon = saved.neon
@@ -237,6 +237,9 @@ const timelinePaletteIndexes = {
 }
 
 let lastPalette, lastAppearance, artworkAccent = '', activeBrandKey = ''
+export function brandAccentChoice(key) {
+  return key && Object.hasOwn(appearance.brandStyles,key) ? appearance.brandStyles[key] : 'auto'
+}
 export function setBrandAccent(color,key = activeBrandKey) {
   artworkAccent = color
   activeBrandKey = key
@@ -252,9 +255,8 @@ function applyAppearance(view = location.hash.slice(1)) {
   const dark = appearance.backdrop !== 'white' && (appearance.mode === 'dark' || (appearance.mode === 'system' && systemTheme.matches))
   root.dataset.corners = appearance.corners
   root.dataset.covers = appearance.covers
-  const choice = activeBrandKey && Object.hasOwn(appearance.brandStyles,activeBrandKey)
-    ? appearance.brandStyles[activeBrandKey] : ''
-  const brandAccent = choice === 'auto' ? artworkAccent : choice
+  const choice = brandAccentChoice(activeBrandKey)
+  const brandAccent = choice === 'theme' ? '' : choice === 'auto' ? artworkAccent : choice
   const palette = appearancePalettes[appearance.palette]
   // El acento automático se mantiene al navegar cuando el tema está unificado.
   const slot = appearance.unified ? sectionColors.home : sectionColors[appearanceSection(view)] || 'gold'

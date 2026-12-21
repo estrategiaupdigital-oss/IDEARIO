@@ -1,4 +1,4 @@
-import { setBrandAccent, paletteSlots, rgb, neonColor, collections, appearancePalettes, paletteGroups, paletteColor, paletteOrder, finishes, appearanceModes, robotStyles, appearance, hexColor, systemTheme, onColor, saveAppearance, applyAppearance } from './theme.js'
+import { brandAccentChoice, setBrandAccent, paletteSlots, rgb, neonColor, collections, appearancePalettes, paletteGroups, paletteColor, paletteOrder, finishes, appearanceModes, robotStyles, appearance, hexColor, systemTheme, onColor, saveAppearance, applyAppearance } from './theme.js'
 import { approvedClass } from './controls.js'
 
 const app = document.querySelector('#app')
@@ -124,8 +124,6 @@ function editRobotStyle(fromAppearance = false) {
 
 function editAppearance() {
   const localBrand = currentBrand()
-  const brandChoice = () => localBrand?.key && Object.hasOwn(appearance.brandStyles,localBrand.key)
-    ? appearance.brandStyles[localBrand.key] : ''
 
   const initial = { ...appearance }
   const { palette } = initial
@@ -332,16 +330,16 @@ function editAppearance() {
   const brandPicker = modal.querySelector('[data-brand-color]')
   const syncBrand = () => {
     if (!brandPicker) return
-    const choice = brandChoice()
+    const choice = brandAccentChoice(localBrand.key)
     brandPicker.value = hexColor(choice) ? choice : appearance.customColor
     brandPicker.parentElement.classList.toggle('chosen',hexColor(choice))
     modal.querySelectorAll('[data-brand-style]').forEach(button =>
-      button.setAttribute('aria-pressed',String(button.dataset.brandStyle === (choice || 'theme'))))
+      button.setAttribute('aria-pressed',String(button.dataset.brandStyle === choice)))
   }
   if (brandPicker) {
     const setChoice = value => {
       const styles = { ...appearance.brandStyles, [localBrand.key]:value }
-      if (value === 'theme') delete styles[localBrand.key]
+      if (value === 'auto') delete styles[localBrand.key]
       appearance.brandStyles = styles
       updateUndo()
     }
