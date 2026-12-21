@@ -7296,17 +7296,15 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   display:flex;flex-direction:column;gap:21px;background:var(--b-card);
   padding:14px 14px 22px;max-height:clamp(330px,49vh,500px);
   & article{
-    --bubble:var(--b-raised);--bubble-ink:var(--b-ink);
+    --bubble:var(--accent);--bubble-ink:var(--on-accent);
     position:relative;flex:none;align-self:flex-start;width:fit-content;min-width:min(292px,100%);max-width:min(90%,650px);
     padding:12px 16px;background:var(--bubble);color:var(--bubble-ink);
     border:0;border-radius:26px 26px 26px 10px;overflow-wrap:anywhere;
     box-shadow:0 5px 15px color-mix(in srgb,var(--b-ink) 6%,transparent)
   }
   & .note-own{
-    --bubble:oklch(from var(--accent) .23 calc(c * .35) h);--bubble-ink:oklch(from var(--accent) .98 .01 h);
     align-self:flex-end;border-radius:26px 26px 10px 26px
   }
-  & .note-peer:has(blockquote){--bubble:var(--accent);--bubble-ink:var(--on-accent)}
   & article::before,& article::after{
     content:"";position:absolute;background:var(--bubble);pointer-events:none
   }
@@ -7319,7 +7317,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   & .note-own::after{left:auto;right:12px}
   & p{margin-block:8px;font-size:14px;line-height:1.45;color:inherit}
   & .note-author :is(time,strong,button),& .note-mention{color:inherit}
-  & .note-author time{font-size:11px;opacity:.85}
+  & .note-author time{font-size:11px;opacity:1}
   & blockquote{border-color:transparent!important;background:color-mix(in srgb,currentColor 9%,transparent);color:inherit}
   & .note-reactions{gap:6px;justify-content:space-between}
   & .note-reactions>span{flex-wrap:wrap;width:auto}
