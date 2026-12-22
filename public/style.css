@@ -49,6 +49,16 @@ main{margin-left:var(--sidebar);min-height:100vh}
 .ideario-shadow,.ideario-lettering{stroke:#080808;stroke-width:9;stroke-linejoin:round}
 .ideario-shadow{fill:#080808}
 :root[data-theme=dark] .ideario-shadow{stroke:#333}
+@media (prefers-reduced-motion:no-preference){
+  .top-brand .ideario-lettering use{
+    animation:ideario-wave 2.8s ease-in-out infinite;
+    animation-delay:calc((var(--letter-index) - 7) * .4s)
+  }
+  @keyframes ideario-wave{
+    0%,48%,100%{fill:var(--letter-color);transform:translateY(0)}
+    21%{fill:color-mix(in srgb,var(--letter-color) 48%,white);transform:translateY(-23px)}
+  }
+}
 .top-actions{justify-self:end;display:flex;align-items:center;padding:2px;border:1px solid var(--line);border-radius:11px;background:var(--surface)}
 .top-actions .btn{min-height:34px;padding:5px 8px;gap:6px;border:0;border-radius:8px;background:transparent}
 .top-actions .btn:hover{background:var(--raised)}

@@ -52,23 +52,9 @@ const idearioLogo = `<svg class="top-brand" viewBox="195 573 1285 388" role="img
     ${idearioLetters.map(([letter]) => `<use href="#ideario-${letter}"/>`).join('')}
   </g>
   <g class="ideario-lettering" aria-hidden="true">
-    ${idearioLetters.map(([letter,color]) => `<use href="#ideario-${letter}" fill="var(--palette-${color})"/>`).join('')}
+    ${idearioLetters.map(([letter,color],index) => `<use href="#ideario-${letter}" style="--letter-color:var(--palette-${color});--letter-index:${index}" fill="var(--letter-color)"/>`).join('')}
   </g>
 </svg>`
-const logoLetters = () => app.querySelectorAll('.ideario-lettering use')
-function animateIdearioLogo(previousColors = []) {
-  if (reducedMotion.matches) return
-  logoLetters().forEach((letter,index) => {
-    if (typeof letter.animate !== 'function') return
-    letter.getAnimations?.().forEach(animation => animation.cancel())
-    const color = getComputedStyle(letter).fill
-    letter.animate([
-      { fill:previousColors[index] ?? color, transform:'translateY(0)' },
-      { fill:`color-mix(in srgb,${color} 48%,white)`, transform:'translateY(-23px)', offset:.42 },
-      { fill:color, transform:'translateY(0)' }
-    ], { duration:640,delay:index * 75,easing:'ease-in-out',fill:'backwards' })
-  })
-}
 function robotPreview(style) {
   return `<svg aria-hidden="true" class="bot-svg" viewBox="0 0 200 200" focusable="false">${robotArt(style,true)}</svg>`
 }
@@ -128,9 +114,6 @@ function editAppearance() {
   const initial = { ...appearance }
   const { palette } = initial
   const activeGroup = appearancePalettes[palette].group
-  // Los colores del logo se leen solo si se cambia la paleta: abrir la ventana no fuerza cálculos de estilo.
-  let previousColors = null
-  const rememberLogo = () => { previousColors ??= Array.from(logoLetters(),letter => getComputedStyle(letter).fill) }
   const choices = (key,items) => Object.entries(items).map(([value,label]) =>
     `<button type="button" class="btn" data-theme-${key}="${value}" aria-pressed="${appearance[key] === value}">${label}</button>`
   ).join('')
@@ -368,7 +351,6 @@ function editAppearance() {
     updateAccentButtons()
   }
   const setTheme = settings => {
-    rememberLogo()
     Object.assign(appearance,settings)
     saveAppearance()
     picker.value = appearance.customColor
@@ -386,7 +368,6 @@ function editAppearance() {
   for (const key of ['mode','finish','palette','backdrop','corners','covers']) {
     modal.querySelectorAll(`[data-theme-${key}]`).forEach(button => {
       button.onclick = () => {
-        if (key === 'palette') rememberLogo()
         appearance[key] = button.getAttribute(`data-theme-${key}`)
         if (key === 'palette') appearance.accent = 'section'
         if (key === 'mode' && appearance.backdrop === 'white') appearance.backdrop = 'graphite'
@@ -400,7 +381,6 @@ function editAppearance() {
   modal.addEventListener('close',() => {
     window.removeEventListener('pagehide',commitColor)
     commitColor()
-    if (palette !== appearance.palette) animateIdearioLogo(previousColors || [])
   }, { once:true })
   modal.querySelector('[data-appearance-done]').onclick = () => modal.close()
   for (const key of ['neon','unified']) {
@@ -8675,7 +8655,6 @@ async function startWorkspace() {
     notify('Sin conexión con el servidor: estás viendo la última copia guardada en este equipo. Se actualizará sola.','warning')
   }
   openHashFocus()
-  animateIdearioLogo()
   startLiveSync()
   loadClientActivity()
   loadInbox()
