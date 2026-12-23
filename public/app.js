@@ -1412,8 +1412,9 @@ function openLinkMenu(link,url) {
   })
 }
 document.addEventListener('pointerdown',event => { if (linkMenu && !linkMenu.contains(event.target)) closeLinkMenu() },true)
-addEventListener('resize',closeLinkMenu)
-addEventListener('scroll',() => { if (!mobileLayout.matches) closeLinkMenu() },{ passive:true,capture:true })
+// Solo se cierra con un gesto de la persona: el desplazamiento por inercia o la barra del navegador
+// que se esconde en el celular no deben cerrarlo justo después de abrirlo.
+addEventListener('wheel',event => { if (linkMenu && !linkMenu.contains(event.target)) closeLinkMenu() },{ passive:true })
 document.addEventListener('click',event => {
   if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
   const link = event.target.closest('a.task-link[href]')
