@@ -24,8 +24,8 @@ android {
         applicationId 'app.ideario.workspace'
         minSdk 24
         targetSdk 35
-        versionCode 14
-        versionName '3.0.8'
+        versionCode 15
+        versionName '3.0.9'
         buildConfigField 'String', 'SERVER_URL', "\"${serverUrl}\""
         firebase.each { key, value -> buildConfigField 'String', 'FIREBASE_' + key.toUpperCase(), "\"${value}\"" }
     }

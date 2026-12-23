@@ -1343,11 +1343,14 @@ function browserChoices(url) {
     const target = new URL(url)
     return `intent://${target.host}${target.pathname}${target.search}${target.hash}#Intent;scheme=${target.protocol.slice(0,-1)};package=${pkg};S.browser_fallback_url=${encodeURIComponent(url)};end`
   }
-  const here = nativeApp ? ['Navegador predeterminado',url] : [appleDevice() ? 'Safari' : 'Este navegador',url]
-  if (android) return nativeApp
-    ? [here,['Google Chrome','googlechrome://navigate?url=' + url]]
-    : [here,['Google Chrome',intent('com.android.chrome')],['Microsoft Edge',intent('com.microsoft.emmx')],
-      ['Firefox',intent('org.mozilla.firefox')],['Samsung Internet',intent('com.sec.android.app.sbrowser')]]
+  const here = [appleDevice() ? 'Safari' : 'Este navegador',url]
+  const browsers = [['Google Chrome',intent('com.android.chrome')],['Microsoft Edge',intent('com.microsoft.emmx')],
+    ['Firefox',intent('org.mozilla.firefox')],['Samsung Internet',intent('com.sec.android.app.sbrowser')]]
+  // App de Android 3.0.9 o más nueva: muestra la lista del teléfono con todos los navegadores instalados.
+  if (nativeApp && typeof nativeApp.openWith === 'function') return [['Elegir navegador del teléfono…','chooser'],...browsers]
+  // Apps anteriores solo saben abrir Chrome; se ofrece actualizar para ver todos.
+  if (nativeApp) return [['Google Chrome','googlechrome://navigate?url=' + url],['Actualizar la app para elegir cualquier navegador','update']]
+  if (android) return [here,...browsers]
   if (appleDevice()) return [['Safari',url],['Google Chrome',url.replace(/^http/,'googlechrome')],
     ['Microsoft Edge','microsoft-edge-' + url],['Firefox','firefox://open-url?url=' + encodeURIComponent(url)]]
   if (/Windows/i.test(agent) && !/Edg\//.test(agent)) return [here,['Microsoft Edge','microsoft-edge:' + url]]
@@ -1367,7 +1370,7 @@ function openLinkMenu(link,url) {
   linkMenu.setAttribute('role','menu')
   linkMenu.setAttribute('aria-label','Abrir con')
   linkMenu.innerHTML = `<p class="link-menu-head"><strong>Abrir con…</strong><small>${esc(host)}</small></p>
-    ${choices.map(([name],index) => `<button type="button" role="menuitem" data-link-choice="${index}">${menuIcon('external')}<span>${esc(name)}</span></button>`).join('')}
+    ${choices.map(([name,destination],index) => `<button type="button" role="menuitem" data-link-choice="${index}"${destination === 'chooser' ? ' class="is-main"' : ''}>${menuIcon(destination === 'update' ? 'down' : destination === 'chooser' ? 'more' : 'external')}<span>${esc(name)}</span></button>`).join('')}
     <button type="button" role="menuitem" data-link-copy>${menuIcon('link')}<span>Copiar enlace</span></button>`
   document.body.append(linkMenu)
   const box = link.getBoundingClientRect()
@@ -1394,6 +1397,12 @@ function openLinkMenu(link,url) {
     const [name,destination] = choices[Number(choice.dataset.linkChoice)]
     closeLinkMenu()
     if (destination === url) { window.open(url,'_blank','noopener,noreferrer'); return }
+    if (destination === 'chooser') { nativeApp.openWith(url); return }
+    if (destination === 'update') {
+      notify('Se está descargando la nueva versión de Ideario App. Ábrela al terminar y toca Instalar.','info')
+      location.assign('/descargas/Ideario-App.apk')
+      return
+    }
     clearTimeout(chromeFallbackTimer)
     chromeFallbackTimer = setTimeout(() => {
       if (!document.hidden) notify(`¿No se abrió ${name}?`,'info',{

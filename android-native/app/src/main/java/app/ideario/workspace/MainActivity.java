@@ -150,10 +150,39 @@ public class MainActivity extends Activity {
     }
 
     private void external(Uri uri) {
+        // «intent://…;package=…» abre el link en un navegador concreto (Chrome, Edge, Firefox…).
+        if ("intent".equals(uri.getScheme())) {
+            Intent target;
+            try {
+                target = Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME);
+            } catch (java.net.URISyntaxException bad) {
+                return;
+            }
+            target.addCategory(Intent.CATEGORY_BROWSABLE).setComponent(null).setSelector(null);
+            try {
+                startActivity(target);
+            } catch (ActivityNotFoundException none) {
+                Toast.makeText(this, "Ese navegador no está instalado.", Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, uri));
         } catch (ActivityNotFoundException none) {
             Toast.makeText(this, "No hay una app para abrir este enlace.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    // Lista de Android con todos los navegadores instalados, aunque haya uno predeterminado.
+    private void chooseBrowser(String url) {
+        Uri uri = Uri.parse(url);
+        String scheme = uri.getScheme();
+        if (!"https".equals(scheme) && !"http".equals(scheme)) return;
+        Intent view = new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE);
+        try {
+            startActivity(Intent.createChooser(view, "Abrir con…"));
+        } catch (ActivityNotFoundException none) {
+            Toast.makeText(this, "No hay un navegador para abrir este enlace.", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -321,6 +350,7 @@ public class MainActivity extends Activity {
                 try { startActivity(intent); } catch (ActivityNotFoundException ignored) { }
             });
         }
+        @JavascriptInterface public void openWith(String url) { runOnUiThread(() -> chooseBrowser(url)); }
         @JavascriptInterface public void retry() { runOnUiThread(() -> web.loadUrl(BuildConfig.SERVER_URL)); }
     }
 }
