@@ -1336,6 +1336,13 @@ function chromeDestination(url) {
 
 // Links de tareas: «Abrir con…» deja elegir el navegador. Solo se ofrecen los que el equipo puede abrir
 // desde una página web (en Mac y en computadoras sin Edge solo queda este navegador y copiar el enlace).
+// El instalador de Windows (3.1) deja un ayudante y abre Ideario con ?navegadores=chrome,edge,… :
+// esa lista se guarda para ofrecer en la PC los navegadores que hay instalados.
+const windowsBrowsers = { chrome:'Google Chrome',edge:'Microsoft Edge',firefox:'Firefox',brave:'Brave',opera:'Opera' }
+try {
+  const found = new URLSearchParams(location.search).get('navegadores')
+  if (found !== null) localStorage.setItem('ideario-navegadores',found.split(',').filter(key => Object.hasOwn(windowsBrowsers,key)).join(','))
+} catch {}
 function browserChoices(url) {
   const agent = navigator.userAgent
   const android = Boolean(nativeApp) || /Android/i.test(agent)
@@ -1353,7 +1360,18 @@ function browserChoices(url) {
   if (android) return [here,...browsers]
   if (appleDevice()) return [['Safari',url],['Google Chrome',url.replace(/^http/,'googlechrome')],
     ['Microsoft Edge','microsoft-edge-' + url],['Firefox','firefox://open-url?url=' + encodeURIComponent(url)]]
-  if (/Windows/i.test(agent) && !/Edg\//.test(agent)) return [here,['Microsoft Edge','microsoft-edge:' + url]]
+  if (/Windows/i.test(agent)) {
+    let helper = null
+    try { helper = localStorage.getItem('ideario-navegadores') } catch {}
+    // La app instalada abre «este navegador» en el predeterminado: ahí solo se ofrecen los elegibles.
+    const current = installedApp() ? [] : [here]
+    if (helper !== null) {
+      const keys = helper ? helper.split(',') : ['edge']
+      return [...current,...keys.map(key => [windowsBrowsers[key],`ideario-abrir:${key}/${url}`])]
+    }
+    return [...current,...(/Edg\//.test(agent) ? [] : [['Microsoft Edge','microsoft-edge:' + url]]),
+      ['Instalar el ayudante para elegir cualquier navegador','windows-helper']]
+  }
   return [here]
 }
 let linkMenu = null
@@ -1370,7 +1388,7 @@ function openLinkMenu(link,url) {
   linkMenu.setAttribute('role','menu')
   linkMenu.setAttribute('aria-label','Abrir con')
   linkMenu.innerHTML = `<p class="link-menu-head"><strong>Abrir con…</strong><small>${esc(host)}</small></p>
-    ${choices.map(([name,destination],index) => `<button type="button" role="menuitem" data-link-choice="${index}"${destination === 'chooser' ? ' class="is-main"' : ''}>${menuIcon(destination === 'update' ? 'down' : destination === 'chooser' ? 'more' : 'external')}<span>${esc(name)}</span></button>`).join('')}
+    ${choices.map(([name,destination],index) => `<button type="button" role="menuitem" data-link-choice="${index}"${destination === 'chooser' ? ' class="is-main"' : ''}>${menuIcon(destination === 'update' || destination === 'windows-helper' ? 'down' : destination === 'chooser' ? 'more' : 'external')}<span>${esc(name)}</span></button>`).join('')}
     <button type="button" role="menuitem" data-link-copy>${menuIcon('link')}<span>Copiar enlace</span></button>`
   document.body.append(linkMenu)
   const box = link.getBoundingClientRect()
@@ -1398,12 +1416,21 @@ function openLinkMenu(link,url) {
     closeLinkMenu()
     if (destination === url) { window.open(url,'_blank','noopener,noreferrer'); return }
     if (destination === 'chooser') { nativeApp.openWith(url); return }
+    if (destination === 'windows-helper') {
+      notify('Se está descargando el instalador de Ideario para Windows.','info',{
+        body:'Abre el ZIP, abre Ideario-App-Setup.exe y sigue los pasos. Al terminar podrás elegir el navegador de cada link.'
+      })
+      location.assign('/descargas/Ideario-Windows.zip')
+      return
+    }
     if (destination === 'update') {
       notify('Se está descargando la nueva versión de Ideario App. Ábrela al terminar y toca Instalar.','info')
       location.assign('/descargas/Ideario-App.apk')
       return
     }
     clearTimeout(chromeFallbackTimer)
+    // En Windows el otro navegador abre su propia ventana sin ocultar esta: no hay aviso de respaldo.
+    if (/^(ideario-abrir|microsoft-edge):/.test(destination)) { location.assign(destination); return }
     chromeFallbackTimer = setTimeout(() => {
       if (!document.hidden) notify(`¿No se abrió ${name}?`,'info',{
         key:'browser:' + url, body:'Puede que no esté instalado en este equipo.',
