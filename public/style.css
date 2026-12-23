@@ -7509,3 +7509,22 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   #app #contenido .brand-card-link:hover>.menu-icon,
   #app #contenido .brand-banner-title button:hover{background:var(--accent);color:var(--on-accent)}
 }
+
+/* Menú «Abrir con…» de los links de tareas */
+.link-menu{
+  position:fixed;z-index:2147483000;display:grid;gap:2px;min-width:230px;max-width:min(300px,calc(100vw - 16px));padding:8px;
+  border:1px solid var(--ds-divider,var(--line));border-radius:18px;background:var(--b-card,var(--surface));color:var(--b-ink,var(--ink));
+  box-shadow:0 18px 40px -16px #00000059,0 2px 8px #0000001a;font:inherit
+}
+.link-menu-head{display:grid;gap:1px;margin:0;padding:6px 10px 8px;border-bottom:1px solid var(--ds-divider,var(--line))}
+.link-menu-head strong{font-size:13px;font-weight:650}
+.link-menu-head small{font-size:12px;color:var(--b-muted,var(--muted));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.link-menu button{
+  display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:8px 10px;border:0;border-radius:12px;
+  background:transparent;color:inherit;font:600 14px/1.2 inherit;text-align:left;cursor:pointer
+}
+.link-menu button:hover,.link-menu button:focus-visible{background:var(--b-raised,var(--raised));outline:0}
+.link-menu button .menu-icon{width:16px;height:16px;flex:none;color:var(--accent-ink,var(--accent))}
+.link-menu button[data-link-copy]{margin-top:4px;border-top:1px solid var(--ds-divider,var(--line));border-radius:0 0 12px 12px}
+.link-menu.is-sheet{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-width:none;min-width:0;border-radius:24px;padding:10px}
+.link-menu.is-sheet button{min-height:50px;font-size:16px}

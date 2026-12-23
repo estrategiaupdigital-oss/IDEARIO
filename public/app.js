@@ -1334,6 +1334,96 @@ function chromeDestination(url) {
   return ''
 }
 
+// Links de tareas: «Abrir con…» deja elegir el navegador. Solo se ofrecen los que el equipo puede abrir
+// desde una página web (en Mac y en computadoras sin Edge solo queda este navegador y copiar el enlace).
+function browserChoices(url) {
+  const agent = navigator.userAgent
+  const android = Boolean(nativeApp) || /Android/i.test(agent)
+  const intent = pkg => {
+    const target = new URL(url)
+    return `intent://${target.host}${target.pathname}${target.search}${target.hash}#Intent;scheme=${target.protocol.slice(0,-1)};package=${pkg};S.browser_fallback_url=${encodeURIComponent(url)};end`
+  }
+  const here = nativeApp ? ['Navegador predeterminado',url] : [appleDevice() ? 'Safari' : 'Este navegador',url]
+  if (android) return nativeApp
+    ? [here,['Google Chrome','googlechrome://navigate?url=' + url]]
+    : [here,['Google Chrome',intent('com.android.chrome')],['Microsoft Edge',intent('com.microsoft.emmx')],
+      ['Firefox',intent('org.mozilla.firefox')],['Samsung Internet',intent('com.sec.android.app.sbrowser')]]
+  if (appleDevice()) return [['Safari',url],['Google Chrome',url.replace(/^http/,'googlechrome')],
+    ['Microsoft Edge','microsoft-edge-' + url],['Firefox','firefox://open-url?url=' + encodeURIComponent(url)]]
+  if (/Windows/i.test(agent) && !/Edg\//.test(agent)) return [here,['Microsoft Edge','microsoft-edge:' + url]]
+  return [here]
+}
+let linkMenu = null
+function closeLinkMenu() {
+  linkMenu?.remove()
+  linkMenu = null
+}
+function openLinkMenu(link,url) {
+  closeLinkMenu()
+  const host = new URL(url).hostname.replace(/^www\./,'')
+  const choices = browserChoices(url)
+  linkMenu = document.createElement('div')
+  linkMenu.className = 'link-menu'
+  linkMenu.setAttribute('role','menu')
+  linkMenu.setAttribute('aria-label','Abrir con')
+  linkMenu.innerHTML = `<p class="link-menu-head"><strong>Abrir con…</strong><small>${esc(host)}</small></p>
+    ${choices.map(([name],index) => `<button type="button" role="menuitem" data-link-choice="${index}">${menuIcon('external')}<span>${esc(name)}</span></button>`).join('')}
+    <button type="button" role="menuitem" data-link-copy>${menuIcon('link')}<span>Copiar enlace</span></button>`
+  document.body.append(linkMenu)
+  const box = link.getBoundingClientRect()
+  if (!mobileLayout.matches) {
+    const width = linkMenu.offsetWidth
+    const height = linkMenu.offsetHeight
+    const left = Math.max(8,Math.min(box.left,innerWidth - width - 8))
+    const top = box.bottom + 6 + height > innerHeight ? Math.max(8,box.top - height - 6) : box.bottom + 6
+    Object.assign(linkMenu.style,{ left:left + 'px',top:top + 'px' })
+  } else linkMenu.classList.add('is-sheet')
+  animateEntrance(linkMenu,{ y:mobileLayout.matches ? 16 : -4,scale:.98,opacity:0,duration:180 })
+  linkMenu.querySelector('button')?.focus({ preventScroll:true })
+  linkMenu.addEventListener('click',async event => {
+    const choice = event.target.closest('[data-link-choice]')
+    if (event.target.closest('[data-link-copy]')) {
+      closeLinkMenu()
+      try {
+        await navigator.clipboard.writeText(url)
+        notify('Enlace copiado. Pégalo en el navegador que quieras.','success')
+      } catch { notify('No se pudo copiar el enlace.','error') }
+      return
+    }
+    if (!choice) return
+    const [name,destination] = choices[Number(choice.dataset.linkChoice)]
+    closeLinkMenu()
+    if (destination === url) { window.open(url,'_blank','noopener,noreferrer'); return }
+    clearTimeout(chromeFallbackTimer)
+    chromeFallbackTimer = setTimeout(() => {
+      if (!document.hidden) notify(`¿No se abrió ${name}?`,'info',{
+        key:'browser:' + url, body:'Puede que no esté instalado en este equipo.',
+        action:{ label:'Abrir aquí',run:() => window.open(url,'_blank','noopener,noreferrer') }
+      })
+    },2000)
+    location.assign(destination)
+  })
+  linkMenu.addEventListener('keydown',event => {
+    const items = [...linkMenu.querySelectorAll('button')]
+    const index = items.indexOf(document.activeElement)
+    if (event.key === 'Escape') { closeLinkMenu(); link.focus(); }
+    else if (event.key === 'ArrowDown') { event.preventDefault(); items[(index + 1) % items.length].focus() }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); items[(index - 1 + items.length) % items.length].focus() }
+  })
+}
+document.addEventListener('pointerdown',event => { if (linkMenu && !linkMenu.contains(event.target)) closeLinkMenu() },true)
+addEventListener('resize',closeLinkMenu)
+addEventListener('scroll',() => { if (!mobileLayout.matches) closeLinkMenu() },{ passive:true,capture:true })
+document.addEventListener('click',event => {
+  if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+  const link = event.target.closest('a.task-link[href]')
+  const url = link && safeHttpUrl(link.href)
+  if (!url) return
+  event.preventDefault()
+  event.stopPropagation()
+  openLinkMenu(link,url)
+},true)
+
 let chromeFallbackTimer
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) clearTimeout(chromeFallbackTimer)
