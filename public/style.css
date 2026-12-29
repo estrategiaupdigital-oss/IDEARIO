@@ -6410,10 +6410,6 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   background:var(--ds-illustration);border-radius:var(--ds-panel);margin:12px 12px 0;width:auto;
   align-self:stretch;isolation:isolate;overflow:hidden
 }
-#inicio .assistant-home-art::before{
-  content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
-  width:176px;aspect-ratio:1;border-radius:50%;border:1px solid var(--ds-divider);z-index:-1
-}
 #inicio .day-ario-tools{padding:12px 14px 8px}
 #app #contenido #inicio .day-ario-tools .talk-ario{background:var(--ds-action);color:var(--ds-action-ink)}
 #app #contenido #inicio .day-ario-tools>div button{color:var(--b-ink)}
@@ -6508,7 +6504,6 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   #app #contenido #inicio #avance .day-progress{padding-bottom:12px}
   #app #contenido #inicio .day-stages{padding-top:8px}
   #inicio .day-stages strong{font-size:26px}
-  #inicio .assistant-home-art::before{width:114px}
   #app #contenido #inicio #ario-inicio .assistant-home-art{min-height:124px;margin:10px 0 10px 10px}
   #inicio .day-ario-tools{padding:10px 8px}
   #inicio .fx-legend{gap:10px}
@@ -7551,6 +7546,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   }
   & .home-art{position:absolute;inset:0 0 0 auto;width:58%;height:100%;z-index:-1;pointer-events:none;overflow:hidden}
   & .home-art svg{display:block;width:100%;height:100%}
+  & .home-art svg>*{fill:var(--tone)}
   & .home-greeting{max-width:40%}
   & .home-start .home-greeting :is(h1,time,.menu-icon){color:inherit}
   & .home-start .home-welcome{font-size:clamp(30px,3.4vw,48px);font-weight:750;letter-spacing:-.055em}
@@ -7572,7 +7568,6 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   & #avance .day-progress :is(p,small){color:var(--b-ink)}
   & #avance .day-ring circle+circle{stroke:var(--b-ink)}
   & #avance .day-ring circle:first-child{stroke:color-mix(in srgb,var(--b-ink) 12%,transparent)}
-  & #ario-inicio .assistant-home-art::before{background:var(--palette-cream);border:0}
   & #ario-inicio .talk-ario{background:var(--b-ink);color:var(--b-card)}
 }
 :root[data-theme=dark] #app #contenido #inicio{
@@ -7581,7 +7576,6 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 }
 :root[data-theme=dark]:not([data-finish=aurora]) #app #contenido #inicio{
   & #avance{background:color-mix(in srgb,var(--palette-orchid) 16%,var(--b-card))}
-  & #ario-inicio .assistant-home-art::before{background:color-mix(in srgb,var(--palette-sky) 24%,var(--b-card))}
 }
 @media(max-width:700px){
   #app #contenido #inicio{
@@ -7595,4 +7589,17 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
     & .agenda-filters button{border-radius:10px}
     & #avance .day-stages button{padding:6px}
   }
+}
+
+/* La luz recorre las figuras sin desplazar sus bordes ni afectar al saludo. */
+@keyframes home-chromatic-wave{
+  0%,48%,100%{fill:var(--tone)}
+  21%{fill:color-mix(in srgb,var(--tone) 52%,var(--home-light))}
+}
+@media(prefers-reduced-motion:no-preference){
+  #inicio .home-art svg>*{
+    animation:home-chromatic-wave 5.6s ease-in-out infinite;
+    animation-delay:calc((var(--tile) - 14) * .4s)
+  }
+  :root.lite #inicio .home-art svg>*{animation-iteration-count:1;animation-delay:calc(var(--tile) * .4s)}
 }
