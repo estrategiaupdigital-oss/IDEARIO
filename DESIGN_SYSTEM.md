@@ -166,6 +166,6 @@ Un cambio visual conserva módulos, orden, rutas, permisos, integraciones, formu
 
 ### Inicio · concepto C
 
-La propuesta C elegida para Inicio incorpora una cabecera geométrica decorativa con los colores de la paleta activa. El saludo y la fecha usan el contraste del acento. En celular, el recorte destaca la estrella y deja el texto y las acciones sobre el fondo liso. En Grafito el lienzo de Inicio es neutro. La Agenda usa filtros redondeados y divisores finos, y el avance del equipo usa el matiz Orquídea de la paleta. Aurora conserva sus superficies especiales. Las etiquetas de tareas conservan su diseño y sus colores personalizados.
+La cabecera de Inicio usa un fondo liso sin figuras. El saludo y la fecha conservan el contraste del acento. En Grafito el lienzo de Inicio es neutro. La Agenda usa filtros redondeados y divisores finos, y el avance del equipo usa el matiz Orquídea de la paleta. Aurora conserva sus superficies especiales. Las etiquetas de tareas conservan su diseño y sus colores personalizados.
 
-En Inicio, una onda de luz recorre las figuras de la cabecera siguiendo la paleta activa. Con movimiento reducido se omite y en modo ligero se reproduce una vez. Ario aparece directamente sobre su tarjeta, sin círculo de fondo.
+En Inicio, el fondo cambia suavemente entre el acento y un segundo tono de la paleta activa. Con movimiento reducido se omite y en modo ligero se reproduce una vez. Ario aparece directamente sobre su tarjeta, sin círculo de fondo.

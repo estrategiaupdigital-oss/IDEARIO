@@ -288,21 +288,21 @@ function applyAppearance(view = location.hash.slice(1)) {
   if (key === lastAppearance) return
   const glow = color => appearance.neon ? neonColor(color) : color
   const accent = brandAccent ? rgb(brandAccent) : appearance.accent === 'custom' ? rgb(appearance.customColor) : glow(rgb(paletteColor(palette,accentIndex)))
-  if (appearance.finish === 'aurora') {
-    const tones = ['scales','teamwork'].includes(palette.group)
-      ? palette.colors.map(hex => glow(rgb(hex))) : null
-    // Los extremos y la interpolación en luz lineal mantienen el contraste del texto.
-    const edge = (name,base,slot) => {
-      const ink = rgb(onColor(base))
-      const other = glow(rgb(paletteColor(palette,paletteSlots.indexOf(slot))))
-      const blend = base.map((v,i) => Math.round(v * .2 + other[i] * .8))
-      let end = tones ? tonalEdge(base,ink,tones) : blend
-      for (let step = 1; contrast(end,ink) < 4.6 && step <= 20; step++) {
-        end = mixColor(blend,255 - ink[0],step / 20)
-      }
-      root.style.setProperty('--aurora-' + name,`rgb(${end.join(' ')})`)
+  const tones = ['scales','teamwork'].includes(palette.group)
+    ? palette.colors.map(hex => glow(rgb(hex))) : null
+  // Los extremos y la interpolación en luz lineal mantienen el contraste del texto.
+  const edge = (name,base,slot) => {
+    const ink = rgb(onColor(base))
+    const other = glow(rgb(paletteColor(palette,paletteSlots.indexOf(slot))))
+    const blend = base.map((v,i) => Math.round(v * .2 + other[i] * .8))
+    let end = tones ? tonalEdge(base,ink,tones) : blend
+    for (let step = 1; contrast(end,ink) < 4.6 && step <= 20; step++) {
+      end = mixColor(blend,255 - ink[0],step / 20)
     }
-    edge('accent',accent,'pink')
+    root.style.setProperty('--aurora-' + name,`rgb(${end.join(' ')})`)
+  }
+  edge('accent',accent,'pink')
+  if (appearance.finish === 'aurora') {
     for (const [name,slot] of [['purple','pink'],['green','sky'],['sky','purple']]) {
       edge(name,glow(rgb(paletteColor(palette,paletteSlots.indexOf(name)))),slot)
     }
