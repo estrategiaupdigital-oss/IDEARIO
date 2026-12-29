@@ -7588,7 +7588,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
     & .home-start{padding:18px;gap:16px;align-items:flex-start;flex-direction:column;justify-content:center}
     & .home-art{width:33%}
     & .home-art svg{position:relative;width:auto;max-width:none;left:70%;transform:translateX(-70%)}
-    & .home-greeting,& .home-tools{width:auto;max-width:70%}
+    & .home-greeting,& .home-tools{width:auto;max-width:65%}
     & .home-start .home-welcome{font-size:26px}
     & .home-greeting time{font-size:12px}
     & .agenda-filters{gap:2px}
