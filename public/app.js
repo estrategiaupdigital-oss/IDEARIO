@@ -2480,11 +2480,11 @@ function taskPeople(task) {
 }
 
 
-function homeTasks(today) {
+function homeTasks(today, { includePastReviews = false } = {}) {
   const start = weekStart(today)
   return state.tasks.filter(task => {
     const day = task.due || task.publishOn
-    return isActiveTask(task) && (!day || day >= start)
+    return isActiveTask(task) && (!day || day >= start || (includePastReviews && task.status === 'review'))
   })
 }
 
@@ -2725,7 +2725,9 @@ function renderSummary(openBrands) {
   const now = new Date()
   const today = localDay(now)
   renderedDay = today
-  const tasks = homeTasks(today)
+  const weeklyTasks = homeTasks(today)
+  const tasks = homeTasks(today, { includePastReviews:true })
+  const scope = tasks.length > weeklyTasks.length ? 'Desde esta semana y revisiones anteriores' : 'Desde esta semana'
   const matching = Object.fromEntries(metrics.map(([key]) => [
     key, tasks.filter(task => key === 'late' ? isOverdue(task,today) : task.status === key)
   ]))
@@ -2755,8 +2757,8 @@ function renderSummary(openBrands) {
       </div>
     </div>
     <div class="home-day">
-      <section id="agenda" class="agenda fx-card" aria-labelledby="agenda-title">${renderAgenda(tasks,today)}</section>
-      ${renderAssistantHome({ matching,total,percent })}
+      <section id="agenda" class="agenda fx-card" aria-labelledby="agenda-title">${renderAgenda(weeklyTasks,today)}</section>
+      ${renderAssistantHome({ matching,total,percent,scope })}
     </div>
     <h2 class="home-section-title">Resumen del equipo</h2>
     <div id="resumen" class="home-fx">
@@ -2769,7 +2771,7 @@ function renderSummary(openBrands) {
           <span>${menuIcon('people')}Sin responsable<b>${unassigned}</b></span>
           <span>${menuIcon('calendar')}Sin fecha<b>${undated}</b></span>
         </div>
-        <p class="fx-scope">Desde esta semana</p>
+        <p class="fx-scope">${scope}</p>
       </section>
       <section class="fx-card fx-next">
         <div class="fx-next-main">
@@ -2797,7 +2799,7 @@ function renderSummary(openBrands) {
       ${renderHomeBrandUsage(today)}
     </div>
     <div class="home-extra">
-      ${renderWeeklyBrands(today,openBrands,tasks)}
+      ${renderWeeklyBrands(today,openBrands,weeklyTasks)}
       <div class="home-extra-side">
         <section class="dashboard-panel dashboard-publishing"><h2>Próxima publicación</h2>
           ${nextPublication ? `<button class="dashboard-publish-task" type="button" data-action="edit-task" data-id="${esc(nextPublication.id)}">
@@ -7309,7 +7311,7 @@ function progressDial(percent) {
   return `<svg class="progress-dial" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17"/><circle cx="20" cy="20" r="17" pathLength="100" stroke-dasharray="${percent} 100"/></svg>`
 }
 
-function renderAssistantHome({ matching,total,percent }) {
+function renderAssistantHome({ matching,total,percent,scope }) {
   const done = matching.done.length
   return `<aside class="day-side" aria-label="Equipo y asistente">
     <section id="avance" class="day-report" aria-labelledby="dashboard-title">
@@ -7320,7 +7322,7 @@ function renderAssistantHome({ matching,total,percent }) {
         </div>
         <div><h2 id="dashboard-title">Avance del equipo</h2>
           <p>${total ? `<b>${done} de ${total}</b> ${total === 1 ? 'tarea completada' : 'tareas completadas'}` : 'Sin tareas registradas'}</p>
-          <small>Desde esta semana</small>
+          <small>${scope}</small>
         </div>
       </div>
       <div class="day-stages">
