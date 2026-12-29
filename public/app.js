@@ -468,7 +468,7 @@ function noticeTime(at,reminder = false) {
 
 function noticeAvatar(person,icon = 'bell') {
   const photo = workspaceImage(person?.photo)
-  const picture = photo ? `<img draggable="false" loading="lazy" decoding="async" alt="" src="${esc(photo)}">`
+  const picture = photo ? `<span class="notice-photo">${framedPhoto(photo,person.photoFrame,true)}</span>`
     : person?.name ? `<span>${esc(initials(person.name))}</span>` : menuIcon(icon)
   return `<span class="notice-picture" aria-hidden="true">${picture}${person && icon === 'chat' ? menuIcon('chat') : ''}</span>`
 }
@@ -978,8 +978,11 @@ window.addEventListener('hashchange', () => {
 })
 const findPage = (data = state) => nameBy(data.pages, route.startsWith('page/') ? route.slice(5) : '')
 const initials = name => name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()
-const avatar = (person, small = false) => person
-  ? `<span class="avatar ${esc(person.color)} ${small ? 'small' : ''} ${workspaceImage(person.photo) ? 'has-photo' : ''}" title="${esc(person.name)}">${workspaceImage(person.photo) ? `<img decoding="async" src="${esc(workspaceImage(person.photo))}" alt="">` : esc(initials(person.name))}</span>` : ''
+function avatar(person, small = false) {
+  if (!person) return ''
+  const photo = workspaceImage(person.photo)
+  return `<span class="avatar ${esc(person.color)} ${small ? 'small' : ''} ${photo ? 'has-photo' : ''}" title="${esc(person.name)}">${photo ? framedPhoto(photo,person.photoFrame) : esc(initials(person.name))}</span>`
+}
 const iconShapes = {
   lock:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/>',
   send:'<path d="M21 3 3 10l7 3 3 7zM10 13 21 3"/>',
@@ -1064,7 +1067,7 @@ function myProfile() {
   return person ? { name:person.name,role:person.role || '',photo:person.photo || '',photoFrame:person.photoFrame || null } : sidebarProfile
 }
 
-const framedPhoto = (image,frame) => `<img decoding="async" class="person-framed-image" src="${esc(image)}" style="${personFrameStyle(frame)}" alt="">`
+const framedPhoto = (image,frame,lazy = false) => `<img draggable="false" ${lazy ? 'loading="lazy" ' : ''}decoding="async" class="person-framed-image" src="${esc(image)}" style="${personFrameStyle(frame)}" alt="">`
 
 function profileCard() {
   const { name,role,photo,photoFrame } = myProfile()
@@ -5069,7 +5072,7 @@ function renderPeople() {
       const done = assigned.filter(task => task.status === 'done').length
       const percent = assigned.length ? Math.round(done / assigned.length * 100) : 0
       return `<article class="person-card profile-pro-card" style="${profileGradientStyle(person.gradientColor)}">
-        <span class="profile-pro-photo">${photo ? `<img decoding="async" class="person-framed-image" src="${esc(photo)}" style="${personFrameStyle(person.photoFrame)}" alt="">` : `<span>${esc(initials(person.name || '?'))}</span>`}</span>
+        <span class="profile-pro-photo">${photo ? framedPhoto(photo,person.photoFrame) : `<span>${esc(initials(person.name || '?'))}</span>`}</span>
         <span class="profile-pro-badge">${percent}% al día</span>
         <h2 class="profile-pro-name">${esc(person.name)}</h2>
         ${person.role ? `<p class="profile-pro-role">${esc(person.role)}</p>` : ''}
