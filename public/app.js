@@ -2751,6 +2751,20 @@ function renderSummary(openBrands) {
   const pending = me ? state.tasks.filter(task => isActiveTask(task) && pendingForPerson(task,me.id)).length : 0
   return `<div id="inicio" class="overview home-v3">
     <div class="home-start">
+      <div class="home-art" aria-hidden="true">
+        <svg focusable="false" preserveAspectRatio="xMaxYMid slice" viewBox="0 0 720 180">
+          <path fill="var(--palette-purple)" d="M0 180A180 180 0 0 1 180 0v180"/>
+          <path fill="var(--palette-orchid)" d="M90 180a90 90 0 0 1 90-90v90"/>
+          <path fill="var(--palette-green)" d="M180 0h180v180H180z"/>
+          <path fill="var(--home-dark)" d="M180 0h90v90a90 90 0 0 1-90-90M270 90h90v90a90 90 0 0 1-90-90"/>
+          <path fill="var(--palette-cyan)" d="M360 0h360v180H360z"/>
+          <circle cx="450" cy="90" r="90" fill="var(--palette-pink)"/>
+          <path fill="var(--palette-cream)" d="M450 0q4 88 90 90-86 2-90 90-2-88-90-90 88-2 90-90"/>
+          <path fill="var(--palette-purple)" d="M540 0h180v180H540a90 90 0 0 0 0-180"/>
+          <circle cx="720" cy="0" r="90" fill="var(--palette-orchid)"/>
+          <circle cx="720" cy="180" r="90" fill="var(--palette-green)"/>
+        </svg>
+      </div>
       <div class="home-greeting"><h1 class="home-welcome">Hola${first ? `, ${esc(first)}` : ''}</h1>
         <time datetime="${today}">${menuIcon('calendar')}${esc(date)}</time></div>
       <div class="home-tools">

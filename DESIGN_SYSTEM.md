@@ -163,3 +163,7 @@ Un cambio visual conserva módulos, orden, rutas, permisos, integraciones, formu
 - [ ] Probar a 375, 768, 1024 y 1440 px, también en horizontal. Revisar áreas seguras, textos largos, teclado virtual y menús cerca de los bordes.
 - [ ] Comprobar las vistas de equipo y clientes afectadas, sin exponer controles ni datos internos.
 - [ ] Ejecutar las pruebas aplicables de [MASTER.md](design-system/ideario/MASTER.md) y la suite del repositorio con `node --test test/*.test.mjs`. Registrar alcance, resultados y limitaciones.
+
+### Inicio · concepto C
+
+La propuesta C elegida para Inicio incorpora una cabecera geométrica decorativa con los colores de la paleta activa. El saludo y la fecha usan el contraste del acento. En celular, el recorte destaca la estrella y deja el texto y las acciones sobre el fondo liso. En Grafito el lienzo de Inicio es neutro. La Agenda usa filtros redondeados y divisores finos, y el avance del equipo usa el matiz Orquídea de la paleta. Aurora conserva sus superficies especiales. Las etiquetas de tareas conservan su diseño y sus colores personalizados.
