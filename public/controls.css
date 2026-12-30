@@ -225,3 +225,22 @@
 :root.bg-bento :is(#app,#modal) :is(input,textarea){caret-color:var(--accent-ink)}
 :root.bg-bento :is(#app,#modal) :is(input,textarea)::placeholder{color:var(--b-muted);opacity:1}
 :root.bg-bento ::selection{background:var(--accent);color:var(--on-accent)}
+
+/* La fuente de identidad se reserva para títulos. Los valores usan Manrope. */
+@font-face{
+  font-family:Regards;
+  src:url("/fonts/regards.woff2") format("woff2");
+  font-weight:400;
+  font-style:normal;
+  font-display:swap
+}
+:root{--ds-display:Regards,Manrope,system-ui,sans-serif}
+:root :is(h1,h2,h3,h4,h5,h6,.brand-card-name){
+  font-family:var(--ds-display)!important;
+  font-weight:400!important;
+  letter-spacing:normal!important
+}
+:root :is(.agenda-total,.timeline-lane-header .count,#assistant-alerts h3 span){
+  font-family:var(--ds-heading);
+  font-weight:650
+}

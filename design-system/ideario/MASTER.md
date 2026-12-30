@@ -14,7 +14,8 @@ si existe `design-system/ideario/pages/<pantalla>.md`, sus reglas mandan sobre e
 |---|---|
 | Logo | "Ideario" con letras de colores (`--palette-*`), versión app: "Id" morado `#74089c` |
 | Fuente de texto | DM Sans (`/fonts/dm-sans.woff2`, `font-display: swap`) |
-| Fuente de títulos | Manrope (`/fonts/manrope.woff2`) |
+| Fuente de títulos | Regards Regular (`/fonts/regards.woff2`) |
+| Fuente de indicadores | Manrope (`/fonts/manrope.woff2`) |
 | Temas | Claro, Oscuro, Sistema · Fondo grafito, neón o blanco |
 | Paleta de marca | `nexo` («Ideario»): `#FFC800 #86D2DB #3FF18B #FF240E #00E8FC #FF3E96 #752A9E #D890D3 #FFEDE6` |
 | Otras paletas | Escalas, Combinaciones, Teamwork, Espectro (definidas en `appearancePalettes`, `public/app.js`) |

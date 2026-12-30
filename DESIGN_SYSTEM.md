@@ -60,7 +60,7 @@ La preferencia retirada `electric` se resuelve como `nexo`. Conserva el modo, el
 
 Usa `--ds-canvas` para el lienzo, `--b-card` para tarjetas, `--b-raised` para interiores y `--ds-feature` para superficies destacadas. Conserva la geometría al cambiar de tema. Reserva el acento sólido para acciones, selecciones e indicadores.
 
-Usa `--ds-heading` (Manrope semibold) en títulos e indicadores y `--ds-body` (DM Sans) en contenido y controles. Reutiliza `--ds-widget` (24 px), `--ds-panel` (16 px), `--ds-pill` y `--ds-touch` (44 px). En Inicio conserva los cinco filtros de Agenda en una fila en celular, la tarjeta de avance en `--ds-feature` con el anillo en `--plot-primary`, sus tres filtros y el panel de Ario con acción en `--ds-action` y texto en `--ds-action-ink`. Los meses ofrecen el recuento al enfocar, tocar o pasar el puntero.
+Usa `--ds-display` (Regards Regular) en títulos de página, sección, tarjeta y diálogo, `--ds-heading` (Manrope semibold) en indicadores y `--ds-body` (DM Sans) en contenido y controles. Reutiliza `--ds-widget` (24 px), `--ds-panel` (16 px), `--ds-pill` y `--ds-touch` (44 px). En Inicio conserva los cinco filtros de Agenda en una fila en celular, la tarjeta de avance en `--ds-feature` con el anillo en `--plot-primary`, sus tres filtros y el panel de Ario con acción en `--ds-action` y texto en `--ds-action-ink`. Los meses ofrecen el recuento al enfocar, tocar o pasar el puntero.
 
 ### Claro, oscuro y sistema
 
@@ -101,7 +101,7 @@ Para un color secundario, empareja fondo y texto de la misma posición, por ejem
 
 ## 5. Tipografía, geometría y ritmo
 
-- **Fuentes locales.** Manrope para títulos e indicadores y DM Sans para lectura y controles. Ambas se sirven en WOFF2 con `font-display: swap` y respaldo `system-ui, sans-serif`.
+- **Fuentes locales.** Regards Regular para títulos, Manrope para indicadores y DM Sans para lectura y controles. Las tres se sirven en WOFF2 con `font-display: swap` y respaldo `system-ui, sans-serif`.
 - **Jerarquía.** Usa `--ds-title` para el título de pantalla (24–38 px), `--ds-subtitle` para el título de módulo (16–19 px) y `--ds-label` para las etiquetas (13 px). Cuerpo de 14–16 px e interlineado de 1,4–1,6. Metadatos de 12–13 px. Reserva 11 px para etiquetas breves.
 - **Cifras.** Usa `font-variant-numeric: tabular-nums` en fechas, tablas y métricas. Indicador principal de 34–48 px, secundarios de 24–30 px, peso 400 e interlineado 1. Mantén las unidades y el denominador próximos y en menor tamaño.
 - **Espacio.** La escala `--ds-1`, `--ds-2`, `--ds-3`, `--ds-4`, `--ds-5`, `--ds-6`, `--ds-8` corresponde a 4, 8, 12, 16, 20, 24 y 32 px. Usa 4–8 px entre icono y etiqueta, 12–16 px entre grupos y 16–24 px de relleno en tarjetas. En contenedores fluidos usa `--ds-gap` (10–16 px) y `--ds-pad` (14–22 px).

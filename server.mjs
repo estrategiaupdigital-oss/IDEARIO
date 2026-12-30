@@ -44,6 +44,7 @@ const files = {
   '/icon-512.png': ['icon-512.png', 'image/png'],
   '/fonts/dm-sans.woff2': ['fonts/dm-sans.woff2', 'font/woff2'],
   '/fonts/manrope.woff2': ['fonts/manrope.woff2', 'font/woff2'],
+  '/fonts/regards.woff2': ['fonts/regards.woff2', 'font/woff2'],
   '/assistant-robot.webp': ['assistant-robot.webp', 'image/webp'],
   '/client-schedule.js': ['client-schedule.js', 'text/javascript'],
   '/client-schedule.css': ['client-schedule.css', 'text/css'],
