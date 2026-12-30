@@ -9,14 +9,15 @@ const motionQuery = matchMedia('(prefers-reduced-motion: reduce)')
 const liteDevice = document.documentElement.classList.contains('lite')
 const reducedMotion = { get matches() { return motionQuery.matches || liteDevice } }
 const entranceAnimations = new WeakMap()
+const navigationEase = 'cubic-bezier(.25,.65,.32,1)'
 const glide = 'cubic-bezier(.19,1,.28,1)'
-function animateEntrance(element, { x = 0, y = 12, scale = 1, opacity = .5, duration = 300, delay = 0 } = {}) {
+function animateEntrance(element, { x = 0, y = 12, scale = 1, opacity = .5, duration = 300, delay = 0, easing = glide } = {}) {
   if (reducedMotion.matches || document.hidden || typeof element?.animate !== 'function') return
   entranceAnimations.get(element)?.cancel()
   const animation = element.animate([
     { opacity, transform:`translate3d(${x}px,${y}px,0) scale(${scale})` },
     { opacity:1, transform:'none' }
-  ], { id:'ideario-entrance',duration,delay,easing:glide,fill:'backwards' })
+  ], { id:'ideario-entrance',duration,delay,easing,fill:'backwards' })
   entranceAnimations.set(element,animation)
 }
 
@@ -887,7 +888,7 @@ function growBars(content) {
   const grow = (element,i,axis) => element.animate([
     { transform:`scale${axis}(0)`,transformOrigin:axis === 'Y' ? '50% 100%' : '0 50%' },
     { transform:'none',transformOrigin:axis === 'Y' ? '50% 100%' : '0 50%' }
-  ],{ duration:240,delay:Math.min(i * 18,120),easing:glide,fill:'backwards' })
+  ],{ duration:250,delay:Math.min(60 + i * 12,120),easing:navigationEase,fill:'backwards' })
   horizontal.forEach((element,i) => i < 20 && grow(element,i,'X'))
 }
 function animateNavigation(source) {
@@ -921,19 +922,19 @@ function animateNavigation(source) {
     if (source && element.matches('.brand-cover')) {
       const dx = source.left + source.width / 2 - box.left - box.width / 2
       const dy = source.top + source.height / 2 - box.top - box.height / 2
-      animateEntrance(element,{ x:Math.max(-box.left,Math.min(dx * .35,width - box.right)),y:dy * .45,scale:.94,opacity:.5,duration:250 })
+      animateEntrance(element,{ x:Math.max(-box.left,Math.min(dx * .35,width - box.right)),y:dy * .45,scale:.97,opacity:.5,duration:250,easing:navigationEase })
       return
     }
     // La cabecera abre la vista y las tarjetas suben en orden de lectura.
-    const delay = i * (compact ? 44 : 34)
+    const delay = Math.min(i * (compact ? 22 : 16),120)
     animateEntrance(element,{
-      y:i ? (compact ? 12 : 20) : 8, scale:i ? .985 : 1,
-      opacity:0, duration:i ? 250 : 200, delay
+      y:i ? (compact ? 8 : 12) : 5,
+      opacity:i ? .12 : .45, duration:250, delay, easing:navigationEase
     })
     if (element.matches('.agenda')) {
       const rows = element.querySelector('.agenda-list')?.children
       for (let n = 0; rows && n < Math.min(rows.length,6); n++) {
-        animateEntrance(rows[n],{ y:8,opacity:0,duration:200,delay:delay + 65 + n * 30 })
+        animateEntrance(rows[n],{ y:4,opacity:.25,duration:220,delay:delay + 28 + n * 16,easing:navigationEase })
       }
     }
   })
