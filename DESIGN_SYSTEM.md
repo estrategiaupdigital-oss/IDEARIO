@@ -169,3 +169,7 @@ Un cambio visual conserva módulos, orden, rutas, permisos, integraciones, formu
 La cabecera de Inicio usa un fondo liso sin figuras. El saludo y la fecha conservan el contraste del acento. En Grafito el lienzo es neutro en todas las secciones. La Agenda usa filtros redondeados y divisores finos. Los indicadores usan el color sólido de cada estado con su texto de contraste. El acento identifica los totales y el anillo de avance. Aurora conserva sus superficies especiales. Las etiquetas de tareas conservan su diseño y sus colores personalizados.
 
 En Inicio, el fondo cambia suavemente entre el acento y un segundo tono de la paleta activa. Con movimiento reducido se omite y en modo ligero se reproduce una vez. Ario aparece directamente sobre su tarjeta, sin círculo de fondo.
+
+### Fechas especiales de Colombia
+
+En el espacio del equipo, la opción de decoración en Apariencia se guarda por navegador. La fecha de Bogotá activa los banderines del 20 de julio y el 7 de agosto, los corazones del tercer sábado de septiembre, las velitas del 7 de diciembre, la nieve del 16 al 25 de diciembre y las chispas del 31 de diciembre y el 1 de enero. La decoración se retira al terminar la fecha. Los SVG decorativos no reciben eventos ni se anuncian al lector de pantalla. Los copos de la cabecera se mueven durante cuatro segundos, salvo en modo ligero o con movimiento reducido. Las paletas y las etiquetas se conservan.

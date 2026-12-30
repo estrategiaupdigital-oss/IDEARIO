@@ -7592,3 +7592,44 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   }
   :root.lite #inicio .home-start::before{animation-iteration-count:1;opacity:0}
 }
+
+/* Fechas de Colombia. La decoración se limita al borde superior del panel. */
+#contenido[data-occasion]{--frost:var(--base-sheet)}
+:root[data-theme=dark] #contenido[data-occasion]{--frost:var(--base-ink)}
+#contenido :is(.holiday-snow,.holiday-art,.holiday-flakes){pointer-events:none;user-select:none}
+#contenido[data-occasion=navidad] :is(#avance,#ario-inicio,.calendar-board,.metric-tile,.agenda){position:relative}
+#contenido .holiday-snow{
+  position:absolute;z-index:1;inset:0 2% auto;width:96%;height:16px;
+  fill:currentColor;color:var(--frost);filter:drop-shadow(0 1.5px 1px color-mix(in srgb,var(--plot-sky) 60%,transparent))
+}
+#contenido .metric-tile .holiday-snow{height:10px;inset-inline:6%;width:88%}
+#contenido :is(.metric-tile:nth-child(even),#avance,.fx-next) .holiday-snow{transform:scaleX(-1)}
+#contenido .home-start .holiday-snow{height:23px;width:99%;left:.5%}
+#contenido .home-start .holiday-art{
+  position:absolute;top:0;right:7%;width:175px;height:47px;
+  filter:drop-shadow(0 1px 1px color-mix(in srgb,currentColor 20%,transparent))
+}
+#contenido[data-occasion]:not([data-occasion=navidad]) .home-start .holiday-art{top:5px}
+#contenido h1 .holiday-art{display:inline-block;vertical-align:middle;width:88px;margin-inline-start:12px}
+@media(max-width:900px){
+  #contenido .home-start .holiday-art{right:5%;width:100px;height:27px}
+  #contenido .home-start .holiday-snow{height:12px}
+  #contenido .holiday-snow{height:11px;inset-inline:5%;width:90%}
+  #contenido h1 .holiday-art{width:58px;margin-inline-start:6px}
+}
+@media print{
+  #contenido :is(.holiday-snow,.holiday-art,.holiday-flakes){display:none}
+}
+#contenido .holiday-flakes{position:absolute;inset:0;margin:auto;width:40%;height:100%;fill:var(--frost);z-index:-1}
+@media(max-width:900px){
+  #contenido .holiday-flakes{inset:auto 0 8% auto;width:42%;height:45%}
+  #contenido[data-occasion]:not([data-occasion=""]) .home-start{padding-top:32px}
+}
+@keyframes holiday-drift{
+  from{transform:translate(-5px,-18px)}
+  to{transform:translate(0,0)}
+}
+@media(prefers-reduced-motion:no-preference){
+  :root:not(.lite) #contenido .holiday-flakes{animation:holiday-drift 4s ease-out}
+  :root[data-hidden] #contenido .holiday-flakes{animation-play-state:paused}
+}

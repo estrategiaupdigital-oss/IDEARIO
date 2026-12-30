@@ -174,7 +174,7 @@ const robotStyles = {
   chef:{ label:'Chef', color:'#ff2828',left:'joy',right:'aqua',
     tone:'Práctico e ingenioso',greeting:'¡Manos a la masa!',intro:'¿Qué vamos a preparar hoy?',gesture:'wink' }
 }
-const appearance = { corners:'original', covers:'original', brandStyles:{}, robot:'classic', finish:'graphite', mode:'light', palette:'nexo', accent:'section', customColor:'#7C5CFC', neon:false, unified:true, backdrop:'bento' }
+const appearance = { festive:true, corners:'original', covers:'original', brandStyles:{}, robot:'classic', finish:'graphite', mode:'light', palette:'nexo', accent:'section', customColor:'#7C5CFC', neon:false, unified:true, backdrop:'bento' }
 const hexColor = value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)
 const sectionColors = { home:'gold', brands:'purple', calendar:'cyan', timeline:'green', projects:'pink', people:'sky', page:'orchid' }
 const appearanceSection = view => (view.split('/')[0] === 'tasks' ? 'brands' : view.split('/')[0]) || 'home'
@@ -194,6 +194,7 @@ try {
     appearance.brandStyles = Object.fromEntries(Object.entries(saved.brandStyles)
       .filter(([,value]) => value === 'theme' || hexColor(value)))
   }
+  if (saved?.festive === false) appearance.festive = false
   if (saved?.unified === false) appearance.unified = false
   if (typeof saved?.neon === 'boolean') appearance.neon = saved.neon
   // Bento es el único fondo: los demás fondos y los temas se quitaron de Apariencia.

@@ -166,6 +166,9 @@ function editAppearance() {
           <button type="button" class="appearance-setting-link appearance-neon" data-neon-toggle aria-pressed="${appearance.neon}">
             ${menuIcon('palette')}<span>Tonos neón</span><span class="appearance-switch" aria-hidden="true"><i></i></span>
           </button>
+          <button type="button" class="appearance-setting-link appearance-neon" data-festive-toggle aria-pressed="${appearance.festive}">
+            ${menuIcon('calendar')}<span>Decoración en fechas especiales de Colombia</span><span class="appearance-switch" aria-hidden="true"><i></i></span>
+          </button>
           <button type="button" class="appearance-setting-link" data-action="edit-task-colors">
             ${menuIcon('label')}<span>Colores de etiquetas</span>${menuIcon('chevron')}
           </button>
@@ -346,13 +349,14 @@ function editAppearance() {
         option.setAttribute('aria-pressed',String(appearance[key] === option.getAttribute(`data-theme-${key}`)))
       })
     }
-    for (const key of ['neon','unified']) {
+    for (const key of ['neon','unified','festive']) {
       modal.querySelector(`[data-${key}-toggle]`).setAttribute('aria-pressed',String(appearance[key]))
     }
     updateAccentButtons()
   }
   const setTheme = settings => {
     Object.assign(appearance,settings)
+    refreshCelebration()
     saveAppearance()
     picker.value = appearance.customColor
     hexInput.value = appearance.customColor
@@ -384,12 +388,13 @@ function editAppearance() {
     commitColor()
   }, { once:true })
   modal.querySelector('[data-appearance-done]').onclick = () => modal.close()
-  for (const key of ['neon','unified']) {
+  for (const key of ['neon','unified','festive']) {
     modal.querySelector(`[data-${key}-toggle]`).onclick = () => {
       appearance[key] = !appearance[key]
       saveAppearance()
       syncSettings()
       if (key === 'unified') updateSwatches()
+      if (key === 'festive') refreshCelebration()
     }
   }
 }
@@ -2105,6 +2110,7 @@ function renderWorkspace() {
     </main>
     <div id="task-options" class="brand-options" popover></div>
     <div id="brand-options" class="brand-options" popover></div>`
+  refreshCelebration()
   if (route.startsWith('brands')) syncBrandColors()
   syncAssistantPosition()
   syncSidebar()
@@ -2197,6 +2203,62 @@ function calendarShift(day, amount) {
 }
 const weekStart = day => calendarShift(day,-((calendarObject(day).getUTCDay() + 6) % 7))
 const nextMonday = day => calendarShift(day,(8 - calendarObject(day).getUTCDay()) % 7)
+// El día de Bogotá rige la decoración, independientemente de la zona del dispositivo.
+function celebrationFor(day) {
+  const md = day.slice(5)
+  if (md === '07-20' || md === '08-07') return 'colombia'
+  if (md === '12-07') return 'velitas'
+  if (md >= '12-16' && md <= '12-25') return 'navidad'
+  if (md === '12-31' || md === '01-01') return 'nuevo'
+  if (md >= '09-15' && md <= '09-21' && calendarObject(day).getUTCDay() === 6) return 'amistad'
+  return ''
+}
+
+const flagColors = [appearancePalettes.nexo.colors[0],appearancePalettes['teamwork-blue'].colors[4],appearancePalettes.nexo.colors[3]]
+const celebrationArt = {
+  colombia:`<path d="M0 1Q90 29 180 1" stroke="currentColor" fill="none"/>
+    ${Array.from({length:9},(_,i) => `<path transform="translate(${10+i*20} ${15-.00173*(80-i*20)**2}) rotate(${(4-i)*4})" stroke="currentColor" stroke-opacity=".5" fill="${flagColors[i%3]}" d="M-8 0H8L0 20Z"/>`).join('')}`,
+  velitas:[-2,-1,0,1,2].map(i => `<g transform="translate(${90+i*25} ${Math.abs(i)*4})">
+    <path fill="var(--palette-gold)" stroke="var(--palette-red)" stroke-width="1.5" d="M0 0Q12 15 0 16Q-9 14 0 0"/>
+    <path fill="var(--frost)" d="M0 7Q5 14 0 15Q-4 14 0 7"/>
+    <rect x="-7" y="18" width="14" height="${26-Math.abs(i)*4}" rx="3" fill="var(--palette-${i%2?'pink':'purple'})"/>
+    <path d="M-3 21v12" stroke="var(--frost)" opacity=".6" stroke-width="2"/></g>`).join(''),
+  amistad:[-2,-1,0,1,2].map(i => `<path transform="translate(${90+i*29} ${6+Math.abs(i)*4}) rotate(${i*9}) scale(${1.2-Math.abs(i)*.22})" fill="var(--palette-${i%2?'red':'pink'})" d="M0 5C-12-9-24 9 0 24C24 9 12-9 0 5"/>`).join(''),
+  nuevo:[-2,-1,0,1,2].map(i => `<path transform="translate(${90+i*30} ${i%2?30:17}) scale(${i%2 ? .6 : 1})" d="M0-15V-6M0 6V15M-15 0H-6M6 0H15M-11-11L-4-4M4 4L11 11M-11 11L-4 4M4-4L11-11" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>`).join(''),
+  navidad:[-2,-1,0,1,2].map(i => {
+    const y = [33,19,28,17,35][i+2]
+    return `<g transform="translate(${90+i*33} ${y})"><path d="M0 -40V-6" stroke="currentColor" opacity=".55"/>
+      ${i%2 ? `<path stroke="var(--frost)" stroke-width="2" stroke-linecap="round" d="M0-9V9M-8-4L8 4M-8 4L8-4"/>` :
+      `<rect x="-3" y="-13" width="6" height="6" rx="1" fill="currentColor"/>
+      <circle r="10" fill="var(--palette-${i?'red':'purple'})"/><path d="M-8 0Q0 5 8 0" fill="none" stroke="var(--frost)" stroke-width="2"/><circle cx="-4" cy="-5" r="2" fill="var(--frost)"/>`}
+    </g>`
+  }).join('')
+}
+const snowflakes = `<svg class="holiday-flakes" viewBox="0 0 440 160" aria-hidden="true">
+  ${Array.from({length:30},(_,i) => `<circle cx="${(i*137)%432+4}" cy="${(i*59)%154+3}" r="${1+i%4*.55}" opacity="${.5+i%3*.2}"/>`).join('')}
+</svg>`
+const snowBank = `<svg class="holiday-snow" viewBox="0 0 360 16" preserveAspectRatio="none" aria-hidden="true">
+  <path fill="currentColor" d="M0 3Q6 -1 23 1T55 1Q71 -1 92 1T137 1Q157 -1 183 1T220 1Q260 -1 281 1T322 1Q351 -1 360 3Q355 7 341 6T315 9Q303 12 300 8Q298 7 295 10Q292 15 289 9C285 4 260 10 243 6S202 5 182 7S150 1 118 6Q94 10 80 7Q72 6 71 11Q68 18 65 11Q64 7 60 10Q56 13 53 8C48 3 8 14 0 0Z"/>
+</svg>`
+function refreshCelebration() {
+  const content = app.querySelector('#contenido')
+  if (!content) return
+  const occasion = appearance.festive ? celebrationFor(calendarToday()) : ''
+  if ((content.dataset.occasion || '') === occasion) return
+  content.querySelectorAll('.holiday-snow,.holiday-art,.holiday-flakes').forEach(el => el.remove())
+  content.dataset.occasion = occasion
+  if (!occasion) return
+  const banner = content.querySelector('.home-start,.intro h1,.cal-toolbar h1')
+  banner?.insertAdjacentHTML('beforeend',`<svg class="holiday-art" viewBox="0 0 180 48" aria-hidden="true">${celebrationArt[occasion]}</svg>`)
+  if (occasion === 'navidad') {
+    if (banner?.matches('.home-start')) banner.insertAdjacentHTML('beforeend',snowflakes)
+    content.querySelectorAll('.home-start,.home-day .fx-card,#avance,#ario-inicio,.home-fx>.fx-card,.metric-tile,.calendar-board').forEach(card => {
+      card.insertAdjacentHTML('beforeend',snowBank)
+    })
+  }
+}
+document.addEventListener('visibilitychange',() => { if (!document.hidden) refreshCelebration() })
+
 const calendarFormats = new Map()
 const calendarFormat = (day, options) => {
   const key = JSON.stringify(options)
@@ -2700,7 +2762,9 @@ function updateAgenda(control) {
   if (control.hasAttribute('data-agenda-reset')) Object.assign(agenda,{ filter:'all',person:'' })
   agenda.page = agendaPage ? agenda.page + Number(agendaPage) : 0
   const today = localDay()
+  const snow = panel.querySelector('.holiday-snow')
   panel.innerHTML = renderAgenda(homeTasks(today),today)
+  if (snow) panel.append(snow)
   const selector = agendaPage ? `[data-agenda-page="${agendaPage}"]:enabled` :
     agendaFilter ? `[data-agenda-filter="${agendaFilter}"]` : '[data-agenda-person]'
   const focus = panel.querySelector(selector) || panel.querySelector('[data-agenda-page]:enabled')
@@ -8810,6 +8874,7 @@ async function startWorkspace() {
     }
   }
   setInterval(() => {
+    if (!document.hidden) refreshCelebration()
     if (!document.hidden && (!liveSync || !inboxReady)) loadInbox(true)
     if (!document.hidden && !modal.open && !dragging && !inlineEdit && !outlineBusy()) {
       // Con la sincronización en vivo activa, la consulta completa solo se hace si hay cambios o cada 30 s.
