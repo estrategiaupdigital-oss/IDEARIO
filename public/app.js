@@ -786,7 +786,7 @@ async function refresh() {
     state = latest
     render()
     if (firstView) {
-      animateNavigation('',route)
+      animateNavigation()
       if (route === 'home' && assistantMotion === 'idle') reactAssistant('greet')
     }
   } else if (!saving && ((['home','brands'].includes(route) && renderedDay !== localDay()) ||
@@ -878,38 +878,27 @@ async function change(update) {
   }
 }
 
-// Orden de las secciones: decide si la pantalla nueva entra desde la derecha o desde la izquierda.
-const routeOrder = ['home','brands','calendar','timeline','projects','people']
-function routePosition(value) {
-  const base = value.startsWith('brands/') ? 'brands' : value
-  const index = routeOrder.indexOf(base)
-  if (index >= 0) return index
-  const page = state?.pages.findIndex(item => 'page/' + item.id === value) ?? -1
-  return routeOrder.length + Math.max(page,0)
-}
 // Medir solo los primeros bloques evita recorrer listas largas o animar toda la página.
-const motionGroups = '.home-v3,.home-fx,.brand-overview-grid,.people-grid,.calendar-shell,.timeline-page,.timeline-layout,.projects-page,.projects-layout,.projects-main,.brand-board,.brand-workspace,.document'
+const motionGroups = '.home-v3,.home-day,.day-side,.home-fx,.section-kpis,.brand-directory,.projects-side,.projects-stats,.timeline-board-stats,.brand-overview-grid,.people-grid,.calendar-shell,.timeline-page,.timeline-layout,.projects-page,.projects-layout,.projects-main,.brand-board,.brand-workspace,.document'
 let navigationFrame = 0
 // Gráficos: las barras crecen al entrar en una pantalla (solo transform, sin afectar el diseño).
 function growBars(content) {
-  const horizontal = content.querySelectorAll('.fx-brand-bar>span,.brand-progress i,.status-track i')
+  const horizontal = content.querySelectorAll('.fx-brand-bar>span,.brand-progress i,.status-track i,.open-meter i')
   const grow = (element,i,axis) => element.animate([
     { transform:`scale${axis}(0)`,transformOrigin:axis === 'Y' ? '50% 100%' : '0 50%' },
     { transform:'none',transformOrigin:axis === 'Y' ? '50% 100%' : '0 50%' }
   ],{ duration:240,delay:Math.min(i * 18,120),easing:glide,fill:'backwards' })
   horizontal.forEach((element,i) => i < 20 && grow(element,i,'X'))
 }
-function animateNavigation(from, to, source) {
+function animateNavigation(source) {
   if (reducedMotion.matches || document.hidden || !app.animate) return
   const content = app.querySelector('.content')
   if (!content) return
-  const back = from && (routePosition(to) < routePosition(from) || (to === 'brands' && from.startsWith('brands/')))
-  const direction = back ? -1 : 1
   const compact = mobileLayout.matches
   const height = innerHeight
   const width = innerWidth
   const visible = []
-  const limit = compact ? 4 : 8
+  const limit = compact ? 5 : 12
   let budget = compact ? 14 : 28
   function collect(parent) {
     for (const element of parent.children) {
@@ -929,26 +918,29 @@ function animateNavigation(from, to, source) {
   // En móvil el orden visual de las tarjetas puede cambiar con CSS Grid.
   visible.sort((a,b) => a.box.top - b.box.top || a.box.left - b.box.left)
   visible.slice(0,limit).forEach(({ element,box },i) => {
-    // Evitar que la entrada cree una barra de desplazamiento horizontal.
-    const boundedX = x => Math.max(-box.left,Math.min(x,width - box.right))
     if (source && element.matches('.brand-cover')) {
       const dx = source.left + source.width / 2 - box.left - box.width / 2
       const dy = source.top + source.height / 2 - box.top - box.height / 2
-      animateEntrance(element,{ x:boundedX(dx * .35),y:dy * .45,scale:.88,opacity:.7,duration:390 })
+      animateEntrance(element,{ x:Math.max(-box.left,Math.min(dx * .35,width - box.right)),y:dy * .45,scale:.94,opacity:.5,duration:250 })
       return
     }
-    const card = element.matches('.fx-card,.brand-overview-card,.person-card,.project-panel')
-    const side = card && box.width < width * .48 ? Math.sign(box.left + box.width / 2 - width / 2) : direction
+    // La cabecera abre la vista y las tarjetas suben en orden de lectura.
+    const delay = i * (compact ? 44 : 34)
     animateEntrance(element,{
-      x:boundedX(side * (compact ? 34 : 44)), y:i ? 18 : 0, scale:card ? .975 : 1,
-      opacity:.14, duration:compact ? 320 : 350, delay:Math.min(i * 36,126)
+      y:i ? (compact ? 12 : 20) : 8, scale:i ? .985 : 1,
+      opacity:0, duration:i ? 250 : 200, delay
     })
+    if (element.matches('.agenda')) {
+      const rows = element.querySelector('.agenda-list')?.children
+      for (let n = 0; rows && n < Math.min(rows.length,6); n++) {
+        animateEntrance(rows[n],{ y:8,opacity:0,duration:200,delay:delay + 65 + n * 30 })
+      }
+    }
   })
 }
 
 function go(next, { showSidebar = false, month, person = '', source } = {}) {
   const navigated = route !== next
-  const previousRoute = route
   route = next
   if (month) chooseMonth(month)
   if (next === 'brands' || next.startsWith('brands/')) brandsMenuOpen = true
@@ -965,7 +957,7 @@ function go(next, { showSidebar = false, month, person = '', source } = {}) {
   cancelAnimationFrame(navigationFrame)
   navigationFrame = requestAnimationFrame(() => {
     if (route !== next || reducedMotion.matches) return
-    if (navigated) animateNavigation(previousRoute,next,source)
+    if (navigated) animateNavigation(source)
     app.querySelectorAll('.nav.active,.mobile-nav [aria-current="page"]').forEach(item => item.classList.add('nav-flash'))
   })
 }
@@ -2093,9 +2085,7 @@ function renderWorkspace() {
           ${workspaceSession?.user?.email && !window.IDEARIO_PREVIEW ? `<button class="btn inbox-button" type="button" data-action="inbox" aria-label="${inboxLabel()}" title="Avisos">
             ${menuIcon('bell')}<span class="top-action-label">Avisos</span>${inboxBadge()}
           </button>` : ''}
-          ${clientActivity.enabled ? `<button class="btn client-activity-button" type="button" data-action="client-activity" aria-label="Actividad de clientes${clientActivity.pending ? ': ' + clientActivity.pending + ' por revisar' : ''}" title="Actividad de clientes">
-            ${menuIcon('chat')}<span class="top-action-label">Clientes</span>${clientActivity.pending ? `<span class="client-activity-badge">${clientActivity.pending > 99 ? '99+' : clientActivity.pending}</span>` : ''}
-          </button>` : ''}
+          ${clientActivityButton()}
           ${installOffered() ? `<button class="btn install-app-button legacy-action" type="button" data-action="install-app" aria-label="Instalar app en este dispositivo" title="Instalar app en este dispositivo">
             ${menuIcon('down')}<span class="top-action-label">Instalar app</span>
           </button>` : ''}
@@ -8401,6 +8391,11 @@ const localActivityKey = 'ideario-client-activity-after'
 function activityPath(after) {
   return '/api/client-activity' + (after ? '?after=' + encodeURIComponent(after) : '')
 }
+function clientActivityButton() {
+  return clientActivity.enabled ? `<button class="btn client-activity-button" type="button" data-action="client-activity" aria-label="Actividad de clientes${clientActivity.pending ? ': ' + clientActivity.pending + ' por revisar' : ''}" title="Actividad de clientes">
+    ${menuIcon('chat')}<span class="top-action-label">Clientes</span>${clientActivity.pending ? `<span class="client-activity-badge">${clientActivity.pending > 99 ? '99+' : clientActivity.pending}</span>` : ''}
+  </button>` : ''
+}
 function syncActivityBadges() {
   const button = app.querySelector('.client-activity-button')
   const pending = clientActivity.pending
@@ -8451,8 +8446,11 @@ async function loadClientActivity(live = false) {
       notify(newest.brandName,'info',{ category:'Clientes',body:activitySummary(newest),status:'Por revisar',action:{ label:'Ver actividad',run:showClientActivity } })
     }
     if (before !== result.pending || live || !app.querySelector('.client-activity-button')) {
-      if (app.querySelector('.client-activity-button')) syncActivityBadges()
-      else if (!inlineEdit && !modal.open && !dragging && !outlineBusy()) render()
+      // Conservar el contenido y su animación mientras llega la actividad inicial.
+      if (!app.querySelector('.client-activity-button')) {
+        app.querySelector('.top-actions > .legacy-action')?.insertAdjacentHTML('beforebegin',clientActivityButton())
+      }
+      syncActivityBadges()
       if (modal.open && modal.querySelector('.client-activity')) renderClientActivityList()
     }
   } catch {}
