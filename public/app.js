@@ -101,6 +101,7 @@ function editRobotStyle(fromAppearance = false) {
     document.querySelectorAll('.assistant-figure .bot-svg').forEach(svg => {
       svg.innerHTML = robotArt(selected)
     })
+    decorateArio()
     updateArioTitle()
     if (!assistantPanel.hidden && !assistantHistory.length) renderAssistantConversation()
     leave()
@@ -2132,7 +2133,7 @@ const offscreenMotion = 'IntersectionObserver' in window ? new IntersectionObser
 function watchOffscreenMotion() {
   if (!offscreenMotion) return
   offscreenMotion.disconnect()
-  document.querySelectorAll('.assistant-home-art,.assistant-figure').forEach(element => offscreenMotion.observe(element))
+  document.querySelectorAll('.assistant-home-art,.assistant-figure,.holiday-flakes').forEach(element => offscreenMotion.observe(element))
 }
 document.addEventListener('visibilitychange',() => document.documentElement.toggleAttribute('data-hidden',document.hidden))
 
@@ -2225,37 +2226,92 @@ const celebrationArt = {
     <path d="M-3 21v12" stroke="var(--frost)" opacity=".6" stroke-width="2"/></g>`).join(''),
   amistad:[-2,-1,0,1,2].map(i => `<path transform="translate(${90+i*29} ${6+Math.abs(i)*4}) rotate(${i*9}) scale(${1.2-Math.abs(i)*.22})" fill="var(--palette-${i%2?'red':'pink'})" d="M0 5C-12-9-24 9 0 24C24 9 12-9 0 5"/>`).join(''),
   nuevo:[-2,-1,0,1,2].map(i => `<path transform="translate(${90+i*30} ${i%2?30:17}) scale(${i%2 ? .6 : 1})" d="M0-15V-6M0 6V15M-15 0H-6M6 0H15M-11-11L-4-4M4 4L11 11M-11 11L-4 4M4-4L11-11" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>`).join(''),
-  navidad:[-2,-1,0,1,2].map(i => {
-    const y = [33,19,28,17,35][i+2]
-    return `<g transform="translate(${90+i*33} ${y})"><path d="M0 -40V-6" stroke="currentColor" opacity=".55"/>
-      ${i%2 ? `<path stroke="var(--frost)" stroke-width="2" stroke-linecap="round" d="M0-9V9M-8-4L8 4M-8 4L8-4"/>` :
-      `<rect x="-3" y="-13" width="6" height="6" rx="1" fill="currentColor"/>
-      <circle r="10" fill="var(--palette-${i?'red':'purple'})"/><path d="M-8 0Q0 5 8 0" fill="none" stroke="var(--frost)" stroke-width="2"/><circle cx="-4" cy="-5" r="2" fill="var(--frost)"/>`}
-    </g>`
-  }).join('')
 }
-const snowflakes = `<svg class="holiday-flakes" viewBox="0 0 440 160" aria-hidden="true">
-  ${Array.from({length:30},(_,i) => `<circle cx="${(i*137)%432+4}" cy="${(i*59)%154+3}" r="${1+i%4*.55}" opacity="${.5+i%3*.2}"/>`).join('')}
+
+// La composición se mantiene estable al navegar o sincronizar el espacio.
+function winterLandscape() {
+  const forest = (count,base,range,color) => {
+    const trees = Array.from({length:count},(_,i) => {
+      const x = Math.round(i * 680 / count + (i * 13) % 9)
+      const y = Math.round(base + Math.sin(x/43)*10 + i%8)
+      const scale = (13 + ((i*37+11) % range))/100
+      return `<use href="#holiday-pine" transform="translate(${x} ${y}) scale(${scale})"/>`
+    })
+    return `<g fill="${color}">${trees.join('')}</g>`
+  }
+  return `<div class="holiday-landscape" aria-hidden="true"><svg viewBox="0 0 680 172">
+<defs><path id="holiday-pine" d="M0-100L-9-76L-4-78L-15-58L-8-61L-21-39L-13-42L-28-19L-19-21L-33 0H33L19-21L28-19L13-42L21-39L8-61L15-58L4-78L9-76Z"/>
+<radialGradient id="holiday-sun"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<linearGradient id="holiday-fade"><stop stop-color="#000"/><stop offset=".28" stop-color="#fff"/><stop offset=".75" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
+<mask id="holiday-horizon"><rect width="680" height="172" fill="url(#holiday-fade)"/></mask></defs>
+<g mask="url(#holiday-horizon)"><circle cx="334" cy="74" r="124" fill="url(#holiday-sun)" opacity=".86"/><circle fill="#fffef2" cx="334" cy="74" r="41"/>
+<path fill="#ec904a" opacity=".58" d="M0 130L112 58L143 83L199 41L246 75L267 65L333 111L418 60L458 84L495 45L680 124V172H0Z"/>
+<path fill="#ffebbb" d="M164 71L199 41L246 75L208 56L213 65L192 52Z M393 75L418 60L449 79L420 69L425 76L412 68Z"/>
+${forest(95,145,49,'#be663e')}
+<path fill="#673946" d="M0 90Q123 95 288 144Q488 107 680 112V172H0Z"/>
+${forest(52,159,74,'#673946')}
+<path fill="#fff4db" d="M0 160Q180 123 315 144T680 115V172H0Z"/>
+<g transform="translate(333 141)"><path d="M-33 0V-24L0-53 33-24V0Z" fill="#412634"/><path fill="#412634" d="M-24-26V-51H-16V-26Z"/><path d="M-39-19L0-56L40-19" fill="none" stroke="#fff5e4" stroke-width="6" stroke-linecap="round"/>
+<path fill="#ffc454" d="M-6-36H6V-25H-6ZM-22-18H-12V-8H-22ZM12-18H22V-8H12ZM-5-17H5V0H-5Z"/>
+<circle r="24" cy="-15" fill="url(#holiday-sun)" opacity=".25"/></g>
+<path d="M0 170Q191 149 346 169Q496 113 680 160V172H0" fill="#c6b2bf"/>
+${forest(13,182,103,'#2c2436')}
+<path d="M0 165Q220 143 331 172Q598 128 680 165V172H0" fill="#2c2436"/></g>
+  </svg></div>`
+}
+
+const snowflakes = `<svg class="holiday-flakes" aria-hidden="true" viewBox="0 0 1200 160" preserveAspectRatio="xMidYMid slice">
+  ${[1,2,3].map(layer => {
+    const dots = Array.from({length:40},(_,i) =>
+      `<circle cx="${(i*137+layer*229)%1200}" cy="${(i*59+layer*37)%160}" r="${layer*.8}" opacity="${.25+i%5*.12}"/>`
+    ).join('')
+    return `<g>${dots}<g transform="translate(0 -160)">${dots}</g></g>`
+  }).join('')}
 </svg>`
-const snowBank = `<svg class="holiday-snow" viewBox="0 0 360 16" preserveAspectRatio="none" aria-hidden="true">
-  <path fill="currentColor" d="M0 3Q6 -1 23 1T55 1Q71 -1 92 1T137 1Q157 -1 183 1T220 1Q260 -1 281 1T322 1Q351 -1 360 3Q355 7 341 6T315 9Q303 12 300 8Q298 7 295 10Q292 15 289 9C285 4 260 10 243 6S202 5 182 7S150 1 118 6Q94 10 80 7Q72 6 71 11Q68 18 65 11Q64 7 60 10Q56 13 53 8C48 3 8 14 0 0Z"/>
+const snowBank = `<svg class="holiday-snow" aria-hidden="true" viewBox="0 0 440 25" preserveAspectRatio="none"><path fill="#cce3f6" d="M1 17 Q8 7 31 8T70 6Q83 3 110 9T164 9Q185 5 202 9Q260 15 280 9Q319 1 354 8T385 9Q417 4 439 16Q416 14 400 17T338 15Q310 14 297 20T271 19Q255 16 240 17Q224 20 208 17T169 16Q133 15 116 20T94 19Q83 15 73 19T45 17Q26 14 1 17"/><path fill="#fff" d="M1 16Q8 7 31 8T70 6Q83 3 110 9T164 9Q185 5 202 9Q260 15 280 9Q319 1 354 8T385 9Q417 4 439 16Q412 9 388 14T335 11T298 15T244 14Q200 16 175 13T120 16Q91 12 70 14T1 16"/></svg>`
+const winterStars = `<svg class="holiday-stars" aria-hidden="true" viewBox="0 0 360 160">
+  ${[[43,28],[72,85],[29,98],[291,68],[322,32],[309,109]].map(([x,y],i) =>
+    `<path transform="translate(${x} ${y}) scale(${i%2 ? .55 : .96})" style="animation-delay:-${i*.6}s" d="M0-12Q1-1 9 0Q1 1 0 12Q-1 1-9 0Q-1-1 0-12Z"/>`
+  ).join('')}
 </svg>`
+function decorateArio() {
+  // El gorro se ajusta a la cabeza clásica y acompaña sus gestos.
+  if (appearance.robot !== 'classic') return
+  const head = app.querySelector('#contenido[data-occasion=navidad] #ario-inicio .bot-tilt')
+  if (!head || head.querySelector('.holiday-hat')) return
+  const grad = (id,colors) => `<radialGradient id="${id}" cx="32%" cy="23%" r="82%">
+    ${colors.map((color,i) => `<stop offset="${i/(colors.length-1)}" stop-color="${color}"/>`).join('')}
+  </radialGradient>`
+  head.insertAdjacentHTML('beforeend',`<g class="holiday-hat" aria-hidden="true" transform="rotate(-8 100 65)" stroke="#151217" stroke-width="2.7">
+<defs>${grad('holiday-velvet',['#ff6860','#ec2337','#a00928','#5e0d21'])}${grad('holiday-fur',['#fff','#fff8ee','#daced1'])}</defs>
+<path d="M48 62Q53 15 97 6Q153-6 171 46L151 53Q144 39 129 37L147 62Z" fill="url(#holiday-velvet)"/>
+<path stroke="none" fill="#8c0b22" d="M126 26Q137 34 144 51L129 42Z"/>
+<path d="M49 55Q70 43 105 45Q148 47 151 58Q155 70 141 71Q95 58 54 73Q40 78 39 65Q38 58 49 55Z" fill="url(#holiday-fur)"/>
+<path d="M47 63Q69 50 106 52" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/>
+<circle cx="166" cy="50" r="15" fill="url(#holiday-fur)"/></g>`)
+}
+
 function refreshCelebration() {
   const content = app.querySelector('#contenido')
   if (!content) return
   const occasion = appearance.festive ? celebrationFor(calendarToday()) : ''
   if ((content.dataset.occasion || '') === occasion) return
-  content.querySelectorAll('.holiday-snow,.holiday-art,.holiday-flakes').forEach(el => el.remove())
+  content.querySelectorAll('.holiday-snow,.holiday-art,.holiday-flakes,.holiday-landscape,.holiday-stars,.holiday-hat').forEach(el => el.remove())
   content.dataset.occasion = occasion
   if (!occasion) return
   const banner = content.querySelector('.home-start,.intro h1,.cal-toolbar h1')
-  banner?.insertAdjacentHTML('beforeend',`<svg class="holiday-art" viewBox="0 0 180 48" aria-hidden="true">${celebrationArt[occasion]}</svg>`)
-  if (occasion === 'navidad') {
-    if (banner?.matches('.home-start')) banner.insertAdjacentHTML('beforeend',snowflakes)
-    content.querySelectorAll('.home-start,.home-day .fx-card,#avance,#ario-inicio,.home-fx>.fx-card,.metric-tile,.calendar-board').forEach(card => {
-      card.insertAdjacentHTML('beforeend',snowBank)
-    })
+  if (occasion !== 'navidad') {
+    banner?.insertAdjacentHTML('beforeend',`<svg class="holiday-art" viewBox="0 0 180 48" aria-hidden="true">${celebrationArt[occasion]}</svg>`)
+    return
   }
+  if (banner?.matches('.home-start')) {
+    banner.querySelector('.home-greeting').insertAdjacentHTML('afterend',winterLandscape() + snowflakes)
+    content.querySelector('.assistant-home-art')?.insertAdjacentHTML('beforeend',winterStars)
+    decorateArio()
+  }
+  content.querySelectorAll('#agenda,#avance,#ario-inicio,.home-fx>.fx-card,.metric-tile,.calendar-board').forEach(card => {
+    card.insertAdjacentHTML('beforeend',snowBank)
+  })
 }
 document.addEventListener('visibilitychange',() => { if (!document.hidden) refreshCelebration() })
 
