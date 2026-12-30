@@ -3195,8 +3195,8 @@ function renderSectionKpis(tasks,today,extra = []) {
   const late = tasks.filter(task => isOverdue(task,today)).length
   const done = tasks.filter(task => task.status === 'done').length
   const percent = tasks.length ? Math.round(done / tasks.length * 100) : 0
-  const items = [...extra,['Tareas abiertas',open,'clock','sky'],['Vencidas',late,'alert','red'],['Avance',percent + '%','check','green']]
-  return `<div class="section-kpis">${items.map(([label,value,icon,tone]) => `<div class="section-kpi metric-tile" style="--kpi:var(--palette-${tone});--kpi-edge:var(--aurora-${tone});--kpi-ink:var(--palette-${tone}-ink,var(--palette-${tone}));--kpi-on:var(--on-palette-${tone})">
+  const items = [...extra,['Tareas abiertas',open,'clock','sky','todo'],['Vencidas',late,'alert','red','late'],['Avance',percent + '%','check','green','done']]
+  return `<div class="section-kpis">${items.map(([label,value,icon,tone,stage]) => `<div class="section-kpi metric-tile" data-stage="${stage || 'total'}" style="--kpi:var(--palette-${tone});--kpi-edge:var(--aurora-${tone});--kpi-ink:var(--palette-${tone}-ink,var(--palette-${tone}));--kpi-on:var(--on-palette-${tone})">
     <span class="section-kpi-label">${menuIcon(icon)}${label}</span><strong>${value}</strong>
     ${tone === 'green' && tasks.length ? progressDial(percent) : ''}
   </div>`).join('')}</div>`

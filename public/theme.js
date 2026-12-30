@@ -358,7 +358,7 @@ function applyAppearance(view = location.hash.slice(1)) {
   }
   // La barra del navegador sigue al lienzo incluso con acento personalizado.
   const base = dark ? [11,11,11] : [244,244,242]
-  const chrome = appearance.unified
+  const chrome = appearance.finish === 'graphite' ? base : appearance.unified
     ? accent.map((v,i) => Math.round(base[i] * .75 + v * .25))
     : rgb(tint).map((v,i) => Math.round(base[i] * .87 + v * .05 + accent[i] * .08))
   root.style.setProperty('--b-canvas',`rgb(${chrome.join(' ')})`)

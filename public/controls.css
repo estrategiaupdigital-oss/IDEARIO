@@ -212,6 +212,12 @@
 /* El acento unificado tiñe el lienzo y la barra del navegador por igual. */
 :root.bg-bento.unified[data-theme][data-finish]{--ds-canvas:var(--b-canvas)}
 
+/* Grafito mantiene el mismo lienzo en todas las secciones y marcas. */
+:root.bg-bento[data-theme][data-finish=graphite]{
+  --ds-canvas:var(--b-canvas);--b-card:var(--base-sheet);--b-raised:var(--base-raised);
+  --panel-secondary:var(--b-raised);--panel-tertiary:var(--b-raised)
+}
+
 /* El foco de teclado se distingue también sobre los paneles de color. */
 :root.bg-bento :is(#app,#modal) :focus-visible{
   outline:2px solid var(--focus-ring);outline-offset:2px

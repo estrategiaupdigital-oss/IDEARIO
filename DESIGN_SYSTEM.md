@@ -166,6 +166,6 @@ Un cambio visual conserva módulos, orden, rutas, permisos, integraciones, formu
 
 ### Inicio · concepto C
 
-La cabecera de Inicio usa un fondo liso sin figuras. El saludo y la fecha conservan el contraste del acento. En Grafito el lienzo de Inicio es neutro. La Agenda usa filtros redondeados y divisores finos, y el avance del equipo usa el matiz Orquídea de la paleta. Aurora conserva sus superficies especiales. Las etiquetas de tareas conservan su diseño y sus colores personalizados.
+La cabecera de Inicio usa un fondo liso sin figuras. El saludo y la fecha conservan el contraste del acento. En Grafito el lienzo es neutro en todas las secciones. La Agenda usa filtros redondeados y divisores finos. Los indicadores usan el color sólido de cada estado con su texto de contraste. El acento identifica los totales y el anillo de avance. Aurora conserva sus superficies especiales. Las etiquetas de tareas conservan su diseño y sus colores personalizados.
 
 En Inicio, el fondo cambia suavemente entre el acento y un segundo tono de la paleta activa. Con movimiento reducido se omite y en modo ligero se reproduce una vez. Ario aparece directamente sobre su tarjeta, sin círculo de fondo.
