@@ -142,7 +142,7 @@ Muestra unidad, periodo y valor exacto. Un dato ausente se distingue de cero. Of
 | --- | --- |
 | Celular, hasta 700 px | Margen habitual de 16 px. Apila los interiores y conserva el orden de lectura. Mantén Inicio, Marcas, Calendario, Cronograma y Más en la navegación inferior. Respeta las áreas seguras. |
 | Tablet y anchos intermedios | Margen de referencia de 20 px. Ajusta columnas y etiquetas según el contenido. Conserva los puntos de quiebre propios de cada vista. |
-| Escritorio amplio, desde 1280 px con pestañas | Márgenes de 32 px y contenido centrado de hasta 1440 px. Mantén la navegación superior y las acciones de cuenta existentes. |
+| Escritorio amplio, desde 1280 px con pestañas | Márgenes de 32 px y contenido a todo el ancho de la pantalla, sin tope. Las tarjetas y tablas se reparten el espacio. Mantén la navegación superior y las acciones de cuenta existentes. |
 
 Evita el desplazamiento horizontal de la página. Una tabla ancha puede desplazarse dentro de su contenedor. Mantén el foco y el orden de teclado al adaptar el diseño. Permite nombres largos y enlaces sin deformar las tarjetas.
 
@@ -191,3 +191,5 @@ En Calendario, Festivo y Fecha especial usan `--holiday` y `--observance` con su
 En Cronograma, el selector muestra el nombre completo de cada marca con su tono. El avance de la marca y las filas de Proyectos usan `--brand-plot`. Las columnas del tablero distinguen el estado también por la forma del símbolo. La lista de Proyectos separa las filas con líneas finas. En Equipo, el tono de la persona va en el aro de la foto y las cifras y los botones se alinean entre tarjetas.
 
 Por pedido expreso, ninguna tarjeta, fila o nombre lleva una franja de color al costado. Para puntero y foco usa `--ds-keyline` o `--ds-hover`. Los anillos miden su trazo en unidades del dibujo: `vector-effect:non-scaling-stroke` desajusta el arco respecto del porcentaje.
+
+La nieve de diciembre se dibuja con `drawSnow()` según el tamaño real del banner. Cubre desde la navegación hasta el borde inferior y se recalcula al cambiar el tamaño de la ventana.

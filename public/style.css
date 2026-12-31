@@ -6085,7 +6085,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   :root.bg-bento.tabs-nav:not(#a):not(#b) #app main .top .top-tabs .top-tab[aria-current=page]{background:var(--b-active);color:var(--b-on-active)}
   :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top .rail-only,:root.bg-bento.tabs-nav:not(#a):not(#b) #app .top .rail-brands{display:none}
   :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top .top-actions{order:3}
-  :root.bg-bento.tabs-nav:not(#a):not(#b) #app #contenido.content{padding:22px 32px 100px;max-width:1440px;margin-inline:auto}
+  :root.bg-bento.tabs-nav:not(#a):not(#b) #app #contenido.content{padding:22px 32px 100px;max-width:none;margin-inline:0}
 }
 @media(min-width:1280px) and (max-width:1560px){
   :root.bg-bento.tabs-nav:not(#a):not(#b) #app .top-actions .btn:is(.inbox-button,.client-activity-button) .top-action-label,
@@ -7764,11 +7764,9 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
     & #ario-inicio .assistant-home-art>.assistant-figure:has(.holiday-hat){width:100px;height:100px;top:58%}
   }
 }
-@keyframes holiday-drift{to{transform:translateY(160px)}}
+@keyframes holiday-drift{to{transform:translateY(var(--snow-fall,160px))}}
 @media(prefers-reduced-motion:no-preference){
   :root:not(.lite) #contenido .holiday-flakes>g{animation:holiday-drift 12s linear infinite}
-  :root:not(.lite) #contenido .holiday-flakes>g:nth-child(2){animation-duration:8s}
-  :root:not(.lite) #contenido .holiday-flakes>g:last-child{animation-duration:5s}
   :root #contenido .holiday-flakes[data-offscreen]>g,
   :root[data-hidden] #contenido .holiday-flakes>g{animation-play-state:paused}
 }
@@ -7849,3 +7847,24 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 }
 #app #contenido .timeline-lane.todo .lane-symbol{background:transparent}
 #app #contenido .calendar-board .cal-month-label{border-radius:10px}
+
+/* La nieve ocupa los mismos bordes que el fondo del banner, desde la navegación hasta abajo. */
+#app main.welcome-ready #contenido[data-occasion=navidad] #inicio .holiday-flakes{
+  inset:calc(var(--welcome-gap) - var(--welcome-top)) auto auto calc(var(--welcome-gap) - var(--welcome-side));
+  width:calc(100% + 2 * (var(--welcome-side) - var(--welcome-gap)));
+  height:calc(100% + var(--welcome-top) - var(--welcome-gap));
+  border-radius:var(--personal-radius,var(--ds-widget));overflow:hidden
+}
+
+/* Todo el ancho de la pantalla: márgenes de 32 px en escritorio y tarjetas que se reparten el espacio. */
+#app #contenido.content,#app #contenido :is(.client-schedule,.people-grid){max-width:none}
+:root:not(#a):not(#b) #app #contenido .people-grid:has(>:nth-child(3)){grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+:root:not(#a):not(#b) #app #contenido .brand-overview-grid:has(>:nth-child(3)){grid-template-columns:repeat(auto-fit,minmax(min(100%,302px),1fr))}
+/* Páginas: a todo el ancho; el texto corrido mantiene un largo de línea cómodo. */
+:root:not(#a):not(#b) #app #contenido .document{max-width:none}
+#app #contenido .document .paragraph{max-width:90ch}
+/* Estado de la tarjeta en Cronograma: misma pareja de fondo y texto que las etiquetas, legible en ambos modos. */
+:root:not(#a):not(#b):not(#c):not(#d) #app #contenido .timeline-card-footer .board-status select[data-timeline-status]{
+  background-color:var(--task-pill-fill);color:var(--task-pill-ink);border-color:transparent;box-shadow:none
+}
+:root:not(#a):not(#b) #app #contenido .timeline-card-footer .board-status>.menu-icon{color:var(--task-pill-ink)}

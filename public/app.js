@@ -2090,6 +2090,7 @@ const welcomeSize = 'ResizeObserver' in window ? new ResizeObserver(() => {
   banner.style.setProperty('--welcome-top',top + 'px')
   banner.style.setProperty('--welcome-side',left + 'px')
   banner.closest('main').classList.add('welcome-ready')
+  drawSnow()
 }) : null
 function updateWelcomeBar() {
   if (route === 'home') document.body.classList.toggle('welcome-scrolled',window.scrollY > 4)
@@ -2278,14 +2279,31 @@ function celebrationFor(day) {
   return { theme,detail }
 }
 
-const snowflakes = `<svg class="holiday-flakes" aria-hidden="true" viewBox="0 0 1200 160" preserveAspectRatio="xMidYMid slice">
-  ${[1,2,3].map(layer => {
-    const dots = Array.from({length:40},(_,i) =>
-      `<circle cx="${(i*137+layer*229)%1200}" cy="${(i*59+layer*37)%160}" r="${layer*.8}" opacity="${.25+i%5*.12}"/>`
-    ).join('')
-    return `<g>${dots}<g transform="translate(0 -160)">${dots}</g></g>`
-  }).join('')}
-</svg>`
+const snowflakes = '<svg class="holiday-flakes" aria-hidden="true"></svg>'
+// La nieve se dibuja con el tamaño real del banner: misma densidad y velocidad en celular y en pantalla ancha.
+function drawSnow() {
+  const sky = app.querySelector('#inicio .holiday-flakes')
+  if (!sky) return
+  const { width,height } = sky.getBoundingClientRect()
+  const w = Math.round(width)
+  const h = Math.round(height)
+  const size = `0 0 ${w} ${h}`
+  if (!w || !h || sky.getAttribute('viewBox') === size) return
+  sky.setAttribute('viewBox',size)
+  sky.style.setProperty('--snow-fall',h + 'px')
+  const count = Math.max(12,Math.min(70,Math.round(w * h / 9500)))
+  const flake = Math.max(.9,Math.min(1.3,w / 1400))
+  sky.innerHTML = [13,20,32].map((speed,n) => {
+    const layer = n + 1
+    // Secuencia de reparto uniforme: cubre todo el ancho y el alto sin formar grupos.
+    const dots = Array.from({ length:count },(_,i) => {
+      const x = (i * .754878 + layer * .317) % 1 * w
+      const y = (i * .569840 + layer * .213) % 1 * h
+      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(layer * flake).toFixed(1)}" opacity="${(.3 + i % 5 * .12).toFixed(2)}"/>`
+    }).join('')
+    return `<g style="animation-duration:${(h / speed).toFixed(1)}s">${dots}<g transform="translate(0 ${-h})">${dots}</g></g>`
+  }).join('')
+}
 const snowBank = `<svg class="holiday-snow" aria-hidden="true" viewBox="0 0 440 25" preserveAspectRatio="none"><path fill="#cce3f6" d="M1 17 Q8 7 31 8T70 6Q83 3 110 9T164 9Q185 5 202 9Q260 15 280 9Q319 1 354 8T385 9Q417 4 439 16Q416 14 400 17T338 15Q310 14 297 20T271 19Q255 16 240 17Q224 20 208 17T169 16Q133 15 116 20T94 19Q83 15 73 19T45 17Q26 14 1 17"/><path fill="#fff" d="M1 16Q8 7 31 8T70 6Q83 3 110 9T164 9Q185 5 202 9Q260 15 280 9Q319 1 354 8T385 9Q417 4 439 16Q412 9 388 14T335 11T298 15T244 14Q200 16 175 13T120 16Q91 12 70 14T1 16"/></svg>`
 function decorateArio() {
   // El gorro se ajusta a la cabeza clásica y acompaña sus gestos.
@@ -2316,6 +2334,7 @@ function refreshCelebration() {
   const banner = content.querySelector('.home-start')
   if (banner) {
     banner.insertAdjacentHTML('beforeend',snowflakes)
+    drawSnow()
     offscreenMotion?.observe(banner.querySelector('.holiday-flakes'))
     decorateArio()
   }
