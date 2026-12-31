@@ -3510,7 +3510,7 @@ dialog.color-sheet::backdrop{background:#0008}
 /* ===== Fase 2 · Sensación premium al usar ===== */
 /* Un único gesto de presión, con retorno amortiguado. */
 @media(prefers-reduced-motion:no-preference){
-  :root:not(.lite):not(#a):not(#b) :is(.btn,.icon-btn,.top-tab,.mobile-nav button,.tab-menu-item,.top-avatar,.home-bar,.fx-go,.timeline-add,.brand-back,.home-tools button,.agenda-filters button,.task-outline-approve,.day-stages button,.talk-ario,.profile-pro-btn,.nav,.search,.metric,.sidebar-profile-shortcut){
+  :root:not(.lite):not(#a):not(#b) :is(.btn,.icon-btn,.top-tab,.mobile-nav button,.tab-menu-item,.top-avatar,.home-bar,.fx-go,.timeline-add,.brand-back,.home-tools button,.agenda-filters button,.task-outline-approve,.day-stages button,.talk-ario,.profile-pro-btn,.brand-views button,.brand-filter-toggle,.brand-tools-toggle,.brand-banner-title button,.nav,.search,.metric,.sidebar-profile-shortcut){
     transition:scale 200ms var(--ds-release),background-color var(--ds-fast),color var(--ds-fast),border-color var(--ds-fast),box-shadow var(--ds-fast);
     &:active:enabled{scale:.983;transition-duration:80ms}
   }
@@ -6142,7 +6142,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   box-shadow:var(--ds-edge),var(--b-shadow)
 }
 @media(hover:hover){
-  :root.bg-bento #app #contenido :is(.brand-overview-card,.person-card,.project-panel,.timeline-card):hover{
+  :root.bg-bento #app #contenido :is(.person-card,.project-panel,.timeline-card):hover{
     box-shadow:var(--b-shadow-hover)
   }
 }
@@ -7482,7 +7482,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 #app #contenido :is(.brand-overview-card,.brand-banner){
   --b-track:var(--brand-wash);
   --brand-ink:var(--brand-action);
-  --brand-meter:color-mix(in oklab,var(--brand-tone) 72%,var(--b-ink));
+  --brand-meter:var(--brand-plot);
   --brand-wash:color-mix(in srgb,var(--brand-tone) 15%,var(--b-card));
   --brand-action:color-mix(in srgb,var(--brand-tone) 34%,var(--b-ink))
 }
@@ -7491,7 +7491,6 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 }
 #app #contenido .brand-banner-tools>button{border-radius:12px;font-weight:600}
 #app #contenido .brand-summary .brand-progress strong{color:var(--brand-action);font-variant-numeric:tabular-nums}
-#app #contenido .brand-overview-card .brand-next{background:color-mix(in srgb,var(--b-raised) 68%,var(--b-card))}
 #app #contenido .brand-next>span:first-child{color:var(--b-muted);font-weight:500}
 #app #contenido .brand-next time{color:var(--brand-action)}
 #app #contenido .brand-overview-card .brand-health{border-color:transparent;border-radius:10px}
@@ -7500,9 +7499,44 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   #app #contenido .brand-banner-tools>button{padding-inline:6px;gap:4px}
   #app #contenido .brand-banner-tools>button[popovertarget] .menu-icon:first-child{display:none}
 }
+/* Directorio y tablero. La portada conserva el tono propio de cada marca. */
+#app #contenido .brand-overview-card{
+  & .brand-next{background:var(--b-raised);box-shadow:inset 0 1px var(--ds-divider)}
+  & .brand-next time,& .brand-card-link>.menu-icon{background:var(--brand-tone);color:var(--brand-on-tone)}
+  & .brand-health{box-shadow:var(--ds-edge),var(--b-shadow)}
+  & .brand-logo{box-shadow:0 0 0 3px var(--b-card)}
+  & .brand-next button:is(:hover,:focus-visible){color:var(--brand-action);text-decoration:underline;text-underline-offset:3px}
+}
+:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .brand-overview-card:is(:hover,:focus-within){
+  border-color:var(--brand-plot);box-shadow:var(--menu-shadow)
+}
+#app #contenido .brand-board{
+  & .brand-board-count{color:var(--accent-ink)}
+  & .brand-month-group[open]>summary{
+    background:var(--ds-selection);color:var(--b-ink);
+    & .brand-month-count{background:var(--accent);color:var(--on-accent)}
+  }
+  & .brand-filter-toggle[aria-expanded=true],& .brand-tools-toggle[aria-expanded=true]{
+    background:var(--ds-selection);color:var(--b-ink);box-shadow:var(--ds-keyline)
+  }
+  & .brand-filter-toggle:not(#brandMonth,[data-brand-filter=""],[id=brandSort][data-brand-filter=original]){box-shadow:var(--ds-keyline)}
+  & .brand-banner-title button:is(:hover,:focus-visible){background:var(--accent);color:var(--on-accent)}
+  & .task-outline-row:focus-within,& .brand-table tbody tr:focus-within>td:first-child{box-shadow:inset 3px 0 var(--accent-ink)}
+}
 @media(hover:hover){
-  #app #contenido .brand-card-link:hover>.menu-icon,
-  #app #contenido .brand-banner-title button:hover{background:var(--accent);color:var(--on-accent)}
+  #app #contenido .brand-board{
+    & .brand-views button:hover,& .brand-month-group>summary:hover{background:var(--ds-hover);color:var(--b-ink)}
+    & .task-outline-row:hover,& .brand-table tbody tr:hover>td:first-child{box-shadow:inset 3px 0 var(--accent-ink)}
+  }
+}
+@media(prefers-reduced-motion:no-preference){
+  :root:not(.lite) #app #contenido{
+    & .brand-card-link>.menu-icon,& .brand-filter-toggle>.menu-icon{transition:translate var(--ds-fast),transform var(--ds-fast)}
+    & .brand-card-link:is(:hover,:focus-visible)>.menu-icon{translate:2px 0}
+    & :is(.brand-month-group>summary,.brand-table tbody td:first-child,.brand-next button){
+      transition:color var(--ds-fast),background-color var(--ds-fast),box-shadow var(--ds-fast)
+    }
+  }
 }
 
 /* Menú «Abrir con…» de los links de tareas */

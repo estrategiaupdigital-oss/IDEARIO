@@ -889,7 +889,7 @@ async function change(update) {
 const motionGroups = '.home-v3,.home-day,.day-side,.home-fx,.section-kpis,.brand-directory,.projects-side,.projects-stats,.timeline-board-stats,.brand-overview-grid,.people-grid,.calendar-shell,.timeline-page,.timeline-layout,.projects-page,.projects-layout,.projects-main,.brand-board,.brand-workspace,.document'
 let navigationFrame = 0
 // Un solo reloj para la entrada de datos. El texto conserva su valor real y su ancho.
-const metricValues = '.metric-tile>dd,.metric-tile>strong,.day-stages strong,.day-ring strong,.projects-completion strong>span,.fx-big,.profile-pro-stats dd'
+const metricValues = '.metric-tile>dd,.metric-tile>strong,.day-stages strong,.day-ring strong,.projects-completion strong>span,.fx-big,.profile-pro-stats dd,.brand-summary dd,.brand-progress strong'
 const dialArc = '.progress-dial circle[stroke-dasharray],.day-ring circle[stroke-dasharray]'
 function revealMetrics(panel) {
   if (!panel.isConnected || reducedMotion.matches || document.hidden) return
@@ -927,7 +927,7 @@ motionQuery.addEventListener('change',() => {
   }
 })
 function observeMetrics(content) {
-  const panels = content.querySelectorAll('#avance,.home-fx>.fx-card,.timeline-board-stats,.timeline-activity-chart,.projects-stats,.projects-completion,.section-kpis,.brand-overview-card,.person-card')
+  const panels = content.querySelectorAll('#avance,.home-fx>.fx-card,.timeline-board-stats,.timeline-activity-chart,.projects-stats,.projects-completion,.section-kpis,.brand-overview-card,.brand-banner:not(.compact-brand),.person-card')
   for (const panel of panels) {
     if (metricObserver) metricObserver.observe(panel)
     else revealMetrics(panel)
@@ -1918,7 +1918,7 @@ function brandSlot(key) {
 
 function brandTone(key) {
   const tone = brandSlot(key)
-  return `--brand-tone:var(--palette-${tone});--brand-ink:var(--palette-${tone}-ink)`
+  return `--brand-tone:var(--palette-${tone});--brand-on-tone:var(--on-palette-${tone});--brand-plot:var(--plot-${tone});--brand-ink:var(--palette-${tone}-ink)`
 }
 
 function brandLogo(name,photo) {
@@ -6475,6 +6475,11 @@ const actions = {
   'toggle-brand-summary': (_,button) => {
     compactBrand = button.closest('.brand-banner').classList.toggle('compact-brand')
     button.setAttribute('aria-expanded',String(!compactBrand))
+    if (!compactBrand && !reducedMotion.matches && button.animate) {
+      const banner = button.closest('.brand-banner')
+      animateEntrance(banner.querySelector('.brand-summary'),{ y:5,duration:200,easing:navigationEase })
+      revealMetrics(banner)
+    }
     try { localStorage.setItem('ideario-compact-brand',String(compactBrand)) } catch {}
   },
   'open-brand': (key,button) => {
@@ -6502,7 +6507,8 @@ const actions = {
     try { localStorage.setItem('nexo-brand-layout',brandLayout) } catch {}
     openOutline = ''
     outlineDrafts.clear()
-    render()
+    renderWithMotion('.brand-task-groups')
+    animateEntrance(app.querySelector('.brand-view-current .menu-icon'),{ y:3,duration:180,easing:navigationEase })
   },
   'brand-timeline': key => { timelineBrandKey = key; go('timeline') },
   'task-team-notes': id => {
@@ -6787,6 +6793,7 @@ document.addEventListener('click', event => {
   if (toolsToggle) {
     brandToolsOpen = !brandToolsOpen
     toolsToggle.setAttribute('aria-expanded',String(brandToolsOpen))
+    if (brandToolsOpen) animateEntrance(app.querySelector('#brand-tools'),{ y:4,duration:180,easing:navigationEase })
     return
   }
   const filter = event.target.closest('[data-brand-filter]')

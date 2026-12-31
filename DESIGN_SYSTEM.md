@@ -179,3 +179,5 @@ En el espacio del equipo, la opción de decoración en Apariencia se guarda por 
 Los bordes internos de las tarjetas usan `--ds-edge` y la selección usa `--ds-keyline`. Las sombras comparten `--ds-depth`. El filtro activo de Agenda y la acción de Ario usan la pareja `--accent` y `--on-accent`. En el contador del filtro se invierte esa pareja.
 
 Los botones responden en 80 ms y vuelven en 200 ms con `--ds-release`. Las tarjetas mantienen su posición al pasar el cursor. Al navegar, las cifras, los anillos y las barras entran en 240 ms cuando su panel se hace visible. Las cifras mantienen su valor y ancho reales. El modo ligero y la preferencia de movimiento reducido omiten estas entradas.
+
+En Marcas, los accesos y las fechas del directorio usan el tono de la marca y su color de texto asociado. El anillo y la barra comparten el tono de gráfico de esa misma paleta. Dentro del tablero, el mes abierto y los filtros usan el acento activo. El orden inicial no se destaca como filtro. Al expandir la portada se animan las cifras y el progreso. El cambio entre Lista y Tabla conserva la cabecera en su sitio.
