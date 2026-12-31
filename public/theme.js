@@ -303,6 +303,8 @@ function applyAppearance(view = location.hash.slice(1)) {
     root.style.setProperty('--aurora-' + name,`rgb(${end.join(' ')})`)
   }
   edge('accent',accent,'pink')
+  // Usar el mismo contraste que la transición cromática de Inicio.
+  for (const slot of ['sky','cyan','purple','gold']) edge('season-' + slot,accent,slot)
   if (appearance.finish === 'aurora') {
     for (const [name,slot] of [['purple','pink'],['green','sky'],['sky','purple']]) {
       edge(name,glow(rgb(paletteColor(palette,paletteSlots.indexOf(name)))),slot)

@@ -2208,66 +2208,12 @@ const nextMonday = day => calendarShift(day,(8 - calendarObject(day).getUTCDay()
 function celebrationFor(day) {
   const month = day.slice(5,7)
   const date = day.slice(5)
-  const theme = { '07':'colombia', '08':'cometas', '09':'amistad', '10':'octubre', '12':'navidad' }[month] || ''
+  const theme = { '07':'colombia', '08':'agosto', '09':'amistad', '10':'octubre', '12':'navidad' }[month] || ''
   // Los detalles de un día se superponen a la temporada, sin interrumpirla.
   let detail = { '01-01':'chispas', '08-07':'colombia', '12-07':'velitas', '12-31':'chispas' }[date] || ''
   if (date === '07-20' || date === '10-31' ||
       (date >= '09-15' && date <= '09-21' && calendarObject(day).getUTCDay() === 6)) detail = 'chispas'
   return { theme,detail }
-}
-
-const flagColors = [appearancePalettes.nexo.colors[0],appearancePalettes['teamwork-blue'].colors[4],appearancePalettes.nexo.colors[3]]
-const celebrationArt = {
-  cometas:[['sky','purple'],['pink','red'],['green','cyan']].map(([a,b],i) =>
-    `<g transform="translate(${38+i*52} ${i===1?0:6}) rotate(${i===1?14:-16} 0 14)">
-      <path d="M0 26C-16 28 8 37-10 41" fill="none" stroke="currentColor"/>
-      <path d="M-9 30L0 35V30L-9 35Z" fill="var(--palette-${b})"/>
-      <path d="M0 0L-14 10L0 28L14 10Z" fill="var(--palette-${a})" stroke="currentColor" stroke-opacity=".48"/>
-      <path d="M0 0V10H14ZM-14 10H0V28Z" fill="var(--palette-${b})"/>
-    </g>`).join(''),
-  octubre:`<circle cx="90" cy="24" r="21" fill="var(--frost)"/>
-    ${[[-1,15],[0,26],[1,13]].map(([i,y]) => `<path transform="translate(${90+i*47} ${y}) scale(${i ? .72 : 1})" fill="var(--palette-purple)" stroke="currentColor" stroke-width=".65" d="M-28-10Q-10-11-4-1L-4-7L0-4L4-7L4-1Q10-11 28-10Q19-5 20 3Q12 0 10 7Q4 5 0 13Q-4 5-10 7Q-12 0-20 3Q-19-5-28-10Z"/>`).join('')}`,
-  colombia:`<path d="M0 1Q90 29 180 1" stroke="currentColor" fill="none"/>
-    ${Array.from({length:9},(_,i) => `<path transform="translate(${10+i*20} ${15-.00173*(80-i*20)**2}) rotate(${(4-i)*4})" stroke="currentColor" stroke-opacity=".5" fill="${flagColors[i%3]}" d="M-8 0H8L0 20Z"/>`).join('')}`,
-  velitas:[-2,-1,0,1,2].map(i => `<g transform="translate(${90+i*25} ${Math.abs(i)*4})">
-    <path fill="var(--palette-gold)" stroke="var(--palette-red)" stroke-width="1.5" d="M0 0Q12 15 0 16Q-9 14 0 0"/>
-    <path fill="var(--frost)" d="M0 7Q5 14 0 15Q-4 14 0 7"/>
-    <rect x="-7" y="18" width="14" height="${26-Math.abs(i)*4}" rx="3" fill="var(--palette-${i%2?'pink':'purple'})"/>
-    <path d="M-3 21v12" stroke="var(--frost)" opacity=".6" stroke-width="2"/></g>`).join(''),
-  amistad:[-2,-1,0,1,2].map(i => `<path transform="translate(${90+i*29} ${6+Math.abs(i)*4}) rotate(${i*9}) scale(${1.2-Math.abs(i)*.22})" fill="var(--palette-${i%2?'red':'pink'})" d="M0 5C-12-9-24 9 0 24C24 9 12-9 0 5"/>`).join(''),
-  chispas:[-2,-1,0,1,2].map(i => `<path transform="translate(${90+i*30} ${i%2?30:17}) scale(${i%2 ? .6 : 1})" d="M0-15V-6M0 6V15M-15 0H-6M6 0H15M-11-11L-4-4M4 4L11 11M-11 11L-4 4M4-4L11-11" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>`).join(''),
-}
-
-// La composición se mantiene estable al navegar o sincronizar el espacio.
-function winterLandscape() {
-  const forest = (count,base,range,color) => {
-    const trees = Array.from({length:count},(_,i) => {
-      const x = Math.round(i * 680 / count + (i * 13) % 9)
-      const y = Math.round(base + Math.sin(x/43)*10 + i%8)
-      const scale = (13 + ((i*37+11) % range))/100
-      return `<use href="#holiday-pine" transform="translate(${x} ${y}) scale(${scale})"/>`
-    })
-    return `<g fill="${color}">${trees.join('')}</g>`
-  }
-  return `<div class="holiday-landscape" aria-hidden="true"><svg viewBox="0 0 680 172">
-<defs><path id="holiday-pine" d="M0-100L-9-76L-4-78L-15-58L-8-61L-21-39L-13-42L-28-19L-19-21L-33 0H33L19-21L28-19L13-42L21-39L8-61L15-58L4-78L9-76Z"/>
-<radialGradient id="holiday-sun"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-<linearGradient id="holiday-fade"><stop stop-color="#000"/><stop offset=".28" stop-color="#fff"/><stop offset=".75" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
-<mask id="holiday-horizon"><rect width="680" height="172" fill="url(#holiday-fade)"/></mask></defs>
-<g mask="url(#holiday-horizon)"><circle cx="334" cy="74" r="124" fill="url(#holiday-sun)" opacity=".86"/><circle fill="#fffef2" cx="334" cy="74" r="41"/>
-<path fill="#ec904a" opacity=".58" d="M0 130L112 58L143 83L199 41L246 75L267 65L333 111L418 60L458 84L495 45L680 124V172H0Z"/>
-<path fill="#ffebbb" d="M164 71L199 41L246 75L208 56L213 65L192 52Z M393 75L418 60L449 79L420 69L425 76L412 68Z"/>
-${forest(95,145,49,'#be663e')}
-<path fill="#673946" d="M0 90Q123 95 288 144Q488 107 680 112V172H0Z"/>
-${forest(52,159,74,'#673946')}
-<path fill="#fff4db" d="M0 160Q180 123 315 144T680 115V172H0Z"/>
-<g transform="translate(333 141)"><path d="M-33 0V-24L0-53 33-24V0Z" fill="#412634"/><path fill="#412634" d="M-24-26V-51H-16V-26Z"/><path d="M-39-19L0-56L40-19" fill="none" stroke="#fff5e4" stroke-width="6" stroke-linecap="round"/>
-<path fill="#ffc454" d="M-6-36H6V-25H-6ZM-22-18H-12V-8H-22ZM12-18H22V-8H12ZM-5-17H5V0H-5Z"/>
-<circle r="24" cy="-15" fill="url(#holiday-sun)" opacity=".25"/></g>
-<path d="M0 170Q191 149 346 169Q496 113 680 160V172H0" fill="#c6b2bf"/>
-${forest(13,182,103,'#2c2436')}
-<path d="M0 165Q220 143 331 172Q598 128 680 165V172H0" fill="#2c2436"/></g>
-  </svg></div>`
 }
 
 const snowflakes = `<svg class="holiday-flakes" aria-hidden="true" viewBox="0 0 1200 160" preserveAspectRatio="xMidYMid slice">
@@ -2279,11 +2225,6 @@ const snowflakes = `<svg class="holiday-flakes" aria-hidden="true" viewBox="0 0 
   }).join('')}
 </svg>`
 const snowBank = `<svg class="holiday-snow" aria-hidden="true" viewBox="0 0 440 25" preserveAspectRatio="none"><path fill="#cce3f6" d="M1 17 Q8 7 31 8T70 6Q83 3 110 9T164 9Q185 5 202 9Q260 15 280 9Q319 1 354 8T385 9Q417 4 439 16Q416 14 400 17T338 15Q310 14 297 20T271 19Q255 16 240 17Q224 20 208 17T169 16Q133 15 116 20T94 19Q83 15 73 19T45 17Q26 14 1 17"/><path fill="#fff" d="M1 16Q8 7 31 8T70 6Q83 3 110 9T164 9Q185 5 202 9Q260 15 280 9Q319 1 354 8T385 9Q417 4 439 16Q412 9 388 14T335 11T298 15T244 14Q200 16 175 13T120 16Q91 12 70 14T1 16"/></svg>`
-const winterStars = `<svg class="holiday-stars" aria-hidden="true" viewBox="0 0 360 160">
-  ${[[43,28],[72,85],[29,98],[291,68],[322,32],[309,109]].map(([x,y],i) =>
-    `<path transform="translate(${x} ${y}) scale(${i%2 ? .55 : .96})" style="animation-delay:-${i*.6}s" d="M0-12Q1-1 9 0Q1 1 0 12Q-1 1-9 0Q-1-1 0-12Z"/>`
-  ).join('')}
-</svg>`
 function decorateArio() {
   // El gorro se ajusta a la cabeza clásica y acompaña sus gestos.
   if (appearance.robot !== 'classic') return
@@ -2306,23 +2247,14 @@ function refreshCelebration() {
   if (!content) return
   const { theme,detail } = appearance.festive ? celebrationFor(calendarToday()) : { theme:'',detail:'' }
   if ((content.dataset.occasion || '') === theme && (content.dataset.detail || '') === detail) return
-  content.querySelectorAll('.holiday-snow,.holiday-art,.holiday-flakes,.holiday-landscape,.holiday-stars,.holiday-hat').forEach(el => el.remove())
+  content.querySelectorAll('.holiday-snow,.holiday-flakes,.holiday-hat').forEach(el => el.remove())
   content.dataset.occasion = theme
   content.dataset.detail = detail
-  if (!theme && !detail) return
-  const banner = content.querySelector('.home-start,.intro h1,.cal-toolbar h1')
-  const art = (key,kind) => `<svg class="holiday-art ${kind}" viewBox="0 0 180 48" aria-hidden="true">${celebrationArt[key]}</svg>`
-  if (banner?.matches('.home-start')) {
-    if (theme && theme !== 'navidad') banner.querySelector('.home-greeting').insertAdjacentHTML('afterend',art(theme,'month-art'))
-    if (detail) banner.insertAdjacentHTML('beforeend',art(detail,'day-art'))
-  } else if (banner && (detail || theme !== 'navidad')) {
-    banner.insertAdjacentHTML('beforeend',art(detail || theme,'day-art'))
-  }
   if (theme !== 'navidad') return
-  if (banner?.matches('.home-start')) {
-    banner.querySelector('.home-greeting').insertAdjacentHTML('afterend',winterLandscape() + snowflakes)
-    offscreenMotion?.observe(content.querySelector('.holiday-flakes'))
-    content.querySelector('.assistant-home-art')?.insertAdjacentHTML('beforeend',winterStars)
+  const banner = content.querySelector('.home-start')
+  if (banner) {
+    banner.insertAdjacentHTML('beforeend',snowflakes)
+    offscreenMotion?.observe(banner.querySelector('.holiday-flakes'))
     decorateArio()
   }
   content.querySelectorAll('#agenda,#avance,#ario-inicio,.home-fx>.fx-card,.metric-tile,.calendar-board').forEach(card => {

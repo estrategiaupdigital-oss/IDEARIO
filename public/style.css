@@ -7596,7 +7596,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 /* Fechas de Colombia. La decoración se limita al borde superior del panel. */
 #contenido[data-occasion]{--frost:var(--base-sheet)}
 :root[data-theme=dark] #contenido[data-occasion]{--frost:var(--base-ink)}
-#contenido :is(.holiday-snow,.holiday-art,.holiday-flakes,.holiday-stars,.holiday-hat,.holiday-landscape){pointer-events:none;user-select:none}
+#contenido :is(.holiday-snow,.holiday-flakes,.holiday-hat){pointer-events:none;user-select:none}
 #contenido[data-occasion=navidad] :is(#avance,#ario-inicio,.calendar-board,.metric-tile,.agenda){position:relative}
 #contenido .holiday-snow{
   position:absolute;z-index:1;inset:0 2% auto;width:96%;height:16px;
@@ -7605,67 +7605,54 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 #contenido .metric-tile .holiday-snow{height:10px;inset-inline:6%;width:88%}
 #contenido :is(.metric-tile:nth-child(even),#avance,.fx-next) .holiday-snow{transform:scaleX(-1)}
 
-#contenido .home-start .holiday-art{
-  position:absolute;top:0;right:7%;width:175px;height:47px;
-  filter:drop-shadow(0 1px 1px color-mix(in srgb,currentColor 20%,transparent))
+/* La luz de temporada cambia de tono sin añadir elementos al encabezado. */
+#contenido[data-occasion=colombia]{--season-light:var(--aurora-season-sky)}
+#contenido[data-occasion=agosto]{--season-light:var(--aurora-season-cyan)}
+#contenido[data-occasion=amistad]{--season-light:var(--aurora-accent)}
+#contenido[data-occasion=octubre]{--season-light:var(--aurora-season-purple)}
+#contenido[data-occasion=navidad]{--season-light:var(--aurora-season-sky)}
+#contenido[data-detail=colombia]{--season-light:var(--aurora-season-sky)}
+#contenido:is([data-detail=velitas],[data-detail=chispas]){--season-light:var(--aurora-season-gold)}
+#contenido:is([data-occasion]:not([data-occasion=""]),[data-detail]:not([data-detail=""])) #inicio .home-start{
+  box-shadow:0 4px 36px color-mix(in srgb,var(--season-light) 14%,transparent);
+  &::before{
+    content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+    background:var(--season-light);opacity:.36;animation:none
+  }
 }
-#contenido .home-start .holiday-art.month-art{
-  position:static;flex:1 1 0;min-width:0;max-width:340px;height:auto;max-height:90px
+@keyframes season-light{0%,100%{opacity:.06}50%{opacity:.64}}
+@media(prefers-reduced-motion:no-preference){
+  :root:not(.lite) #contenido:is([data-occasion]:not([data-occasion=""]),[data-detail]:not([data-detail=""])) #inicio .home-start::before{
+    animation:season-light 16s ease-in-out infinite
+  }
 }
-#contenido .home-start .holiday-art.day-art{top:3px;height:40px}
-#contenido h1 .holiday-art{display:inline-block;vertical-align:middle;width:88px;margin-inline-start:12px}
 @media(max-width:900px){
-  #contenido .home-start .holiday-art.day-art{right:5%;width:90px;height:24px}
-  #contenido[data-detail]:not([data-detail=""]) .home-start{padding-top:32px}
-
   #contenido .holiday-snow{height:11px;inset-inline:5%;width:90%}
-  #contenido h1 .holiday-art{width:58px;margin-inline-start:6px}
 }
 @media print{
-  #contenido :is(.holiday-snow,.holiday-art,.holiday-flakes,.holiday-stars,.holiday-hat,.holiday-landscape){display:none}
+  #contenido :is(.holiday-snow,.holiday-flakes,.holiday-hat){display:none}
 }
-/* Navidad. El paisaje ocupa solo el espacio libre entre el saludo y las acciones. */
 #contenido[data-occasion=navidad] #inicio{
-  & .home-start{box-shadow:0 0 46px color-mix(in srgb,var(--accent) 13%,transparent)}
-  & .home-start::before{animation-duration:18s}
-  & .holiday-landscape{flex:1 1 0;min-width:0;height:0;align-self:flex-end;position:relative}
-  & .holiday-landscape svg{position:absolute;bottom:-33px;left:50%;transform:translateX(-50%);width:100%;max-width:680px}
   & .holiday-flakes{position:absolute;inset:0;width:100%;height:100%;fill:var(--frost);z-index:-1}
   & .holiday-snow{width:44%;left:2%;top:-14px;height:24px}
   & #agenda .holiday-snow{width:54%}
   & #avance .holiday-snow{width:61%;left:auto;right:3%}
   & :is(#ario-inicio,.fx-open) .holiday-snow{width:37%;top:-6px;height:16px}
-  & .holiday-stars{position:absolute;inset:0;width:100%;height:100%;fill:var(--palette-gold)}
   & .bot-svg:has(.holiday-hat) :is(.bot-antenna,.bot-sparks){display:none}
   & .bot-svg:has(.holiday-hat){overflow:visible}
 }
 @media(max-width:700px){
   #contenido[data-occasion=navidad] #inicio{
-    & .holiday-landscape{position:absolute;right:-12%;width:68%;bottom:0;z-index:-1}
-    & .holiday-landscape svg{bottom:-1px}
     & .holiday-snow{height:18px;top:-10px}
     & #ario-inicio .holiday-snow{left:auto;right:6%;width:39%}
     & #ario-inicio .assistant-home-art>.assistant-figure:has(.holiday-hat){width:100px;height:100px;top:58%}
-    & .home-start:has(.home-tools [data-action=all-pending]) .holiday-landscape{width:46%;right:-8%}
   }
 }
 @keyframes holiday-drift{to{transform:translateY(160px)}}
-@keyframes holiday-glint{0%,100%{opacity:.25}50%{opacity:1}}
 @media(prefers-reduced-motion:no-preference){
   :root:not(.lite) #contenido .holiday-flakes>g{animation:holiday-drift 12s linear infinite}
   :root:not(.lite) #contenido .holiday-flakes>g:nth-child(2){animation-duration:8s}
   :root:not(.lite) #contenido .holiday-flakes>g:last-child{animation-duration:5s}
-  :root:not(.lite) #contenido .holiday-stars path{animation:holiday-glint 2.6s ease-in-out infinite}
-  :root #contenido :is([data-offscreen] .holiday-stars path,.holiday-flakes[data-offscreen]>g),
-  :root[data-hidden] #contenido :is(.holiday-stars path,.holiday-flakes>g){animation-play-state:paused}
-}
-
-@media(max-width:700px){
-  #contenido .home-start .holiday-art.month-art{
-    position:absolute;top:auto;bottom:12%;right:4%;width:40%;height:auto;z-index:-1
-  }
-  #contenido .home-start:has(.home-tools [data-action=all-pending]) .holiday-art.month-art{
-    top:3px;bottom:auto;height:25px;right:auto;left:4%
-  }
-  #contenido .home-start:has(.month-art):has(.home-tools [data-action=all-pending]){padding-top:32px}
+  :root #contenido .holiday-flakes[data-offscreen]>g,
+  :root[data-hidden] #contenido .holiday-flakes>g{animation-play-state:paused}
 }

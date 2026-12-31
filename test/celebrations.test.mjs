@@ -12,7 +12,7 @@ const occasion = runInNewContext([
 ].join('\n'))
 
 test('Las temporadas duran el mes completo según Bogotá', () => {
-  const months = { '07':'colombia','08':'cometas','09':'amistad','10':'octubre','12':'navidad' }
+  const months = { '07':'colombia','08':'agosto','09':'amistad','10':'octubre','12':'navidad' }
   for (const [month,theme] of Object.entries(months)) {
     const count = new Date(Date.UTC(2026,Number(month),0)).getUTCDate()
     for (let i=1; i<=count; i++) {
