@@ -9,7 +9,7 @@ const motionQuery = matchMedia('(prefers-reduced-motion: reduce)')
 const liteDevice = document.documentElement.classList.contains('lite')
 const reducedMotion = { get matches() { return motionQuery.matches || liteDevice } }
 const entranceAnimations = new WeakMap()
-const navigationEase = 'cubic-bezier(.25,.65,.32,1)'
+const navigationEase = 'cubic-bezier(.22,.72,.24,1)'
 const glide = 'cubic-bezier(.19,1,.28,1)'
 function animateEntrance(element, { x = 0, y = 12, scale = 1, opacity = .5, duration = 300, delay = 0, easing = glide } = {}) {
   if (reducedMotion.matches || document.hidden || typeof element?.animate !== 'function') return
@@ -23,7 +23,7 @@ function animateEntrance(element, { x = 0, y = 12, scale = 1, opacity = .5, dura
 
 function renderWithMotion(selector, x = 0) {
   render()
-  animateEntrance(app.querySelector(selector),{ x:x * 2,y:x ? 0 : 14,opacity:.55,duration:280 })
+  animateEntrance(app.querySelector(selector),{ x:x * .65,y:x ? 0 : 6,opacity:.5,duration:210,easing:navigationEase })
 }
 const desktopView = new URLSearchParams(location.search).get('vista') === 'escritorio'
 // Celulares (app de Android, iPhone o cualquier navegador): navegación de app normal,
@@ -888,14 +888,50 @@ async function change(update) {
 // Medir solo los primeros bloques evita recorrer listas largas o animar toda la página.
 const motionGroups = '.home-v3,.home-day,.day-side,.home-fx,.section-kpis,.brand-directory,.projects-side,.projects-stats,.timeline-board-stats,.brand-overview-grid,.people-grid,.calendar-shell,.timeline-page,.timeline-layout,.projects-page,.projects-layout,.projects-main,.brand-board,.brand-workspace,.document'
 let navigationFrame = 0
-// Gráficos: las barras crecen al entrar en una pantalla (solo transform, sin afectar el diseño).
-function growBars(content) {
-  const horizontal = content.querySelectorAll('.fx-brand-bar>span,.brand-progress i,.status-track i,.open-meter i')
-  const grow = (element,i,axis) => element.animate([
-    { transform:`scale${axis}(0)`,transformOrigin:axis === 'Y' ? '50% 100%' : '0 50%' },
-    { transform:'none',transformOrigin:axis === 'Y' ? '50% 100%' : '0 50%' }
-  ],{ duration:250,delay:Math.min(60 + i * 12,120),easing:navigationEase,fill:'backwards' })
-  horizontal.forEach((element,i) => i < 20 && grow(element,i,'X'))
+// Un solo reloj para la entrada de datos. El texto conserva su valor real y su ancho.
+const metricValues = '.metric-tile>dd,.metric-tile>strong,.day-stages strong,.day-ring strong,.projects-completion strong>span,.fx-big,.profile-pro-stats dd'
+const dialArc = '.progress-dial circle[stroke-dasharray],.day-ring circle[stroke-dasharray]'
+function revealMetrics(panel) {
+  if (!panel.isConnected || reducedMotion.matches || document.hidden) return
+  const play = (node,frames,index) => node.animate(frames,{
+    id:'ideario-metric',duration:240,delay:Math.min(index * 12,84),easing:navigationEase,fill:'backwards'
+  })
+  panel.querySelectorAll(metricValues).forEach((node,i) => {
+    play(node,[{ opacity:.3,translate:'0 4px' },{ opacity:1,translate:'0 0' }],i)
+  })
+  panel.querySelectorAll(dialArc).forEach((node,i) => {
+    const end = node.getAttribute('stroke-dasharray')
+    if (parseFloat(end) > 0) play(node,[{strokeDasharray:'0 100'},{strokeDasharray:end}],i)
+  })
+  const bars = panel.querySelectorAll('.month-columns i,.timeline-chart-track>.has-activity,.fx-brand-bar>span,.brand-progress i,.status-track i,.open-meter i')
+  bars.forEach((node,i) => {
+    if (i >= 24) return
+    const vertical = node.matches('.month-columns i,.timeline-chart-track>span')
+    const transformOrigin = vertical ? '50% 100%' : '0 50%'
+    play(node,[{transform:vertical ? 'scaleY(.05)' : 'scaleX(.05)',transformOrigin},{transform:'none',transformOrigin}],i)
+  })
+}
+// Observar paneles, no cada barra. La primera intersección consume la animación.
+const metricObserver = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+  for (const {target,isIntersecting} of entries) {
+    if (!isIntersecting) continue
+    metricObserver.unobserve(target)
+    revealMetrics(target)
+  }
+}) : null
+motionQuery.addEventListener('change',() => {
+  if (!motionQuery.matches) return
+  metricObserver?.disconnect()
+  for (const animation of document.getAnimations()) {
+    if (animation.id === 'ideario-entrance' || animation.id === 'ideario-metric') animation.cancel()
+  }
+})
+function observeMetrics(content) {
+  const panels = content.querySelectorAll('#avance,.home-fx>.fx-card,.timeline-board-stats,.timeline-activity-chart,.projects-stats,.projects-completion,.section-kpis,.brand-overview-card,.person-card')
+  for (const panel of panels) {
+    if (metricObserver) metricObserver.observe(panel)
+    else revealMetrics(panel)
+  }
 }
 function animateNavigation(source) {
   if (reducedMotion.matches || document.hidden || !app.animate) return
@@ -921,7 +957,7 @@ function animateNavigation(source) {
     }
   }
   collect(content)
-  growBars(content)
+  observeMetrics(content)
   // En móvil el orden visual de las tarjetas puede cambiar con CSS Grid.
   visible.sort((a,b) => a.box.top - b.box.top || a.box.left - b.box.left)
   visible.slice(0,limit).forEach(({ element,box },i) => {
@@ -932,9 +968,9 @@ function animateNavigation(source) {
       return
     }
     // La cabecera abre la vista y las tarjetas suben en orden de lectura.
-    const delay = Math.min(i * (compact ? 22 : 16),120)
+    const delay = Math.min(i * (compact ? 18 : 14),96)
     animateEntrance(element,{
-      y:i ? (compact ? 8 : 12) : 5,
+      y:i ? (compact ? 6 : 9) : 4,
       opacity:i ? .12 : .45, duration:250, delay, easing:navigationEase
     })
     if (element.matches('.agenda')) {
@@ -964,7 +1000,11 @@ function go(next, { showSidebar = false, month, person = '', source } = {}) {
   cancelAnimationFrame(navigationFrame)
   navigationFrame = requestAnimationFrame(() => {
     if (route !== next || reducedMotion.matches) return
-    if (navigated) animateNavigation(source)
+    if (navigated) {
+      animateNavigation(source)
+      const active = app.querySelector('.top-tab[aria-current="page"] .top-tab-label')
+      animateEntrance(active,{ y:3,opacity:.55,duration:190,easing:navigationEase })
+    }
     app.querySelectorAll('.nav.active,.mobile-nav [aria-current="page"]').forEach(item => item.classList.add('nav-flash'))
   })
 }
@@ -2042,6 +2082,7 @@ function render() {
 }
 
 function renderWorkspace() {
+  metricObserver?.disconnect()
   app.querySelector(':is(.date-popover,.brand-filter-panel):popover-open')?.hidePopover()
   inlineEdit?.cleanup?.()
   inlineEdit = null
@@ -2773,7 +2814,8 @@ function updateAgenda(control) {
     agendaFilter ? `[data-agenda-filter="${agendaFilter}"]` : '[data-agenda-person]'
   const focus = panel.querySelector(selector) || panel.querySelector('[data-agenda-page]:enabled')
   focus?.focus({ preventScroll:true })
-  animateEntrance(panel.querySelector('.agenda-list'),{ y:4,opacity:.75,duration:160 })
+  animateEntrance(panel.querySelector('.agenda-list'),{ y:4,opacity:.68,duration:180 })
+  animateEntrance(panel.querySelector('[data-agenda-filter][aria-pressed=true] strong'),{ y:3,opacity:.4,duration:180 })
 }
 app.addEventListener('click',event => {
   const button = event.target.closest('[data-agenda-filter],[data-agenda-page],[data-agenda-reset]')
@@ -3188,7 +3230,14 @@ async function changeTimelineStatus(taskId,selected) {
     if (!current) throw Error('La tarea fue eliminada.')
     applyTaskChoice(data,current,'status',{ selected })
   })
-  if (saved) notify('Estado actualizado.')
+  if (saved) {
+    notify('Estado actualizado.')
+    if (!reducedMotion.matches && !document.hidden) {
+      const field = app.querySelector(`[data-timeline-status="${CSS.escape(taskId)}"]`)
+      const control = field?.closest('.quick-status,.timeline-card-footer')
+      animateEntrance(control,{ y:3,opacity:.4,duration:200,easing:navigationEase })
+    }
+  }
   return saved
 }
 
@@ -6769,7 +6818,9 @@ document.addEventListener('click', event => {
     const add = choices.querySelector('[data-reveal-choice][aria-expanded="true"]')
     if (add) setTaskChoiceExtra(add,false)
     if (button) {
-      button.querySelector('.task-pill').replaceWith(pill.cloneNode(true))
+      const choice = pill.cloneNode(true)
+      button.querySelector('.task-pill').replaceWith(choice)
+      animateEntrance(choice,{ y:3,opacity:.45,duration:180,easing:navigationEase })
       button.setAttribute('aria-label',taskFieldLabel(input.name) + ': ' + pill.textContent.trim())
       list.hidePopover()
       button.focus({ preventScroll:true })
@@ -6814,7 +6865,7 @@ document.addEventListener('click', event => {
     const { action,id } = button.dataset
     button.closest('#task-options')?.hidePopover()
     actions[action]?.(id,button)
-    if (button.querySelector('.menu-icon') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (button.querySelector('.menu-icon') && !reducedMotion.matches) {
       const selector = `button[data-action="${CSS.escape(action)}"]${id ? `[data-id="${CSS.escape(id)}"]` : ''}`
       const control = button.isConnected ? button : app.querySelector(`${selector}:has(>.menu-icon)`)
       if (control && !control.matches('[aria-current="page"],.icon-flash')) {

@@ -173,3 +173,9 @@ En Inicio, el fondo cambia suavemente entre el acento y un segundo tono de la pa
 ### Fechas especiales de Colombia
 
 En el espacio del equipo, la opción de decoración en Apariencia se guarda por navegador. La fecha de Bogotá activa un cambio cromático suave en la cabecera de julio, agosto, septiembre, octubre y diciembre. Los tonos proceden de la paleta activa. Las fechas especiales cambian el matiz sin añadir símbolos ni desplazar el contenido. En diciembre se mantienen la nieve y el gorro de Ario clásico. Los SVG decorativos no reciben eventos ni se anuncian al lector de pantalla. En modo ligero o con movimiento reducido, la luz y la nieve permanecen estáticas.
+
+### Interacción y profundidad
+
+Los bordes internos de las tarjetas usan `--ds-edge` y la selección usa `--ds-keyline`. Las sombras comparten `--ds-depth`. El filtro activo de Agenda y la acción de Ario usan la pareja `--accent` y `--on-accent`. En el contador del filtro se invierte esa pareja.
+
+Los botones responden en 80 ms y vuelven en 200 ms con `--ds-release`. Las tarjetas mantienen su posición al pasar el cursor. Al navegar, las cifras, los anillos y las barras entran en 240 ms cuando su panel se hace visible. Las cifras mantienen su valor y ancho reales. El modo ligero y la preferencia de movimiento reducido omiten estas entradas.

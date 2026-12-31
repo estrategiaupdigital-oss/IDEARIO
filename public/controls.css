@@ -1,7 +1,15 @@
+:root{
+  --ds-ease:cubic-bezier(.22,.72,.24,1);
+  --ds-fast:160ms var(--ds-ease);
+  --ds-release:cubic-bezier(.18,.94,.32,1);
+}
 /* Contrato de superficies. La paleta aporta el matiz y las series, el modo aporta la luminosidad. */
 :root.bg-bento {
   --base-sheet:#fff;--base-raised:#f2f2f0;--base-ink:#111;--base-muted:#545650;
-  --menu-shadow:0 6px 18px color-mix(in srgb,var(--b-ink) 9%,transparent);--cover-shade:#10121c73;
+  --ds-depth:color-mix(in srgb,var(--base-ink) 9%,transparent);
+  --ds-edge:inset 0 0 0 1px color-mix(in srgb,var(--b-ink) 7%,transparent);
+  --ds-keyline:inset 0 0 0 1px color-mix(in srgb,var(--accent-ink) 42%,transparent);
+  --menu-shadow:0 2px 5px var(--ds-depth),0 14px 36px -8px var(--ds-depth);--cover-shade:#10121c73;
   --tone-source:color-mix(in srgb,var(--theme-tint) 30%,var(--accent));
   --ds-canvas:color-mix(in srgb,var(--b-canvas) 16%,var(--base-raised));
   --b-card:var(--base-sheet);
@@ -13,8 +21,8 @@
   --b-track:color-mix(in srgb,var(--plot-primary) 8%,var(--b-card));
   --b-pill:var(--b-card);--b-pill-hover:var(--ds-hover);
   --b-active:var(--accent);--b-on-active:var(--on-accent);
-  --b-shadow:0 1px 3px color-mix(in srgb,var(--base-ink) 4%,transparent);
-  --b-shadow-hover:var(--b-shadow);--b-glow:transparent;
+  --b-shadow:0 2px 4px -2px var(--ds-depth),0 8px 20px -14px var(--ds-depth);
+  --b-shadow-hover:var(--ds-keyline),0 8px 22px -8px var(--ds-depth);--b-glow:transparent;
   --feature-edge:color-mix(in srgb,var(--on-accent) 18%,var(--accent));
   --feature-soft:color-mix(in srgb,var(--on-accent) 7%,var(--accent));
   --panel-secondary:color-mix(in srgb,var(--palette-sky) 17%,var(--b-card));
@@ -28,7 +36,7 @@
   --b-card:color-mix(in srgb,var(--base-sheet) 70%,var(--base-raised));
   --b-raised:color-mix(in srgb,var(--b-card) 19%,var(--base-raised));
   --tag-shadow:var(--base-sheet);--tag-light:var(--base-ink);
-  --b-shadow:none;--menu-shadow:0 6px 18px color-mix(in srgb,var(--base-sheet) 36%,transparent);
+  --ds-depth:color-mix(in srgb,var(--ds-canvas) 65%,transparent);
   --base-sheet:#151515;--base-raised:#1f1f1f;--base-ink:#f3f3f1;--base-muted:#bcbdba
 }
 
@@ -76,7 +84,6 @@
   --ds-heading:Manrope,system-ui,sans-serif;
   --ds-body:"DM Sans",system-ui,sans-serif;
   --ds-widget:24px;--ds-panel:16px;--ds-pill:999px;--ds-touch:44px;
-  --ds-fast:160ms ease;
   --ds-pad:clamp(14px,1.5vw,22px);--ds-gap:clamp(10px,1.1vw,16px);
   --ds-title:650 clamp(24px,2.6vw,38px)/1.16 var(--ds-heading);
   --ds-subtitle:650 clamp(16px,1.4vw,19px)/1.3 var(--ds-heading);
@@ -244,3 +251,19 @@
   font-family:var(--ds-heading);
   font-weight:650
 }
+
+/* La línea interna conserva las dimensiones de los controles. */
+:root.bg-bento :is(#app,#modal) :is(textarea,input:is([type=text],[type=search],[type=email],[type=url],[type=password],:not([type]))):not([hidden]):enabled{
+  &:focus{border-color:var(--focus-ring);box-shadow:0 0 0 4px color-mix(in srgb,var(--focus-ring) 13%,transparent)}
+  &:hover:not(:focus){border-color:var(--b-muted)}
+}
+@media(prefers-reduced-motion:no-preference){
+  :root.bg-bento:not(.lite) :is(.choice-menu,.tab-menu,.account-menu):popover-open > button:nth-child(-n+5){
+    animation:option-in 150ms var(--ds-ease) backwards;
+    &:nth-child(2){animation-delay:14ms}
+    &:nth-child(3){animation-delay:28ms}
+    &:nth-child(4){animation-delay:42ms}
+    &:nth-child(5){animation-delay:56ms}
+  }
+}
+@keyframes option-in{from{opacity:.35;translate:0 -3px}}
