@@ -176,7 +176,7 @@ En el espacio del equipo, la opción de decoración en Apariencia se guarda por 
 
 ### Interacción y profundidad
 
-Los bordes internos de las tarjetas usan `--ds-edge` y la selección usa `--ds-keyline`. Las sombras comparten `--ds-depth`. El filtro activo de Agenda y la acción de Ario usan la pareja `--accent` y `--on-accent`. En el contador del filtro se invierte esa pareja.
+Los bordes internos de las tarjetas usan `--ds-edge` y la selección usa `--ds-keyline`. Las sombras comparten `--ds-depth`. Los filtros de Agenda comparten una franja. La selección usa la superficie inversa y el contador usa el acento. Las iniciales de cada marca conservan su tono de paleta. En Grafito y Tinta, Ario usa el color cielo de la paleta y su color de contraste. El calendario semanal y diario comparte un fondo continuo y destaca la fecha actual con el acento.
 
 Los botones responden en 80 ms y vuelven en 200 ms con `--ds-release`. Las tarjetas mantienen su posición al pasar el cursor. Al navegar, las cifras, los anillos y las barras entran en 240 ms cuando su panel se hace visible. Las cifras mantienen su valor y ancho reales. El modo ligero y la preferencia de movimiento reducido omiten estas entradas.
 

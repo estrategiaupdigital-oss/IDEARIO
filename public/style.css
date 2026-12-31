@@ -6178,8 +6178,14 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 .week-ledger .brand-week.is-completed>summary .week-health{color:inherit}
 :root.bg-bento #app #contenido .week-ledger .brand-week.is-completed>summary:hover{background:var(--b-raised)}
 
-/* Calendario semana/día: columnas neutras; el color queda solo en cada tarjeta */
-:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .calendar-board :is(.cal-view-week,.cal-view-day) .cal-day{background:var(--b-raised)}
+/* Semana y día comparten un lienzo continuo. La fecha actual delimita la columna activa. */
+:root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .calendar-board :is(.cal-view-week,.cal-view-day) .cal-day{
+  background:var(--b-card);
+  & .cal-day-head{box-shadow:0 1px var(--ds-divider)}
+  &.cal-current{background:var(--ds-selection);outline:none}
+  &.cal-current .cal-day-head{box-shadow:0 2px var(--plot-primary)}
+  & .cal-event[data-cal-tone]{border-radius:var(--ds-control-radius)!important}
+}
 :root.bg-bento:not(#a):not(#b):not(#c) #app #contenido .calendar-board :is(.cal-view-week,.cal-view-day) .cal-day[data-cal-tone] .cal-day-head>button{color:var(--b-muted)}
 
 /* Lectura de métricas e indicadores */
@@ -7288,7 +7294,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 .calendar-board [data-cal-tone=holiday]{--entry-tone:var(--palette-gold);--entry-label-ink:var(--on-palette-gold)}
 .calendar-board [data-cal-tone=observance]{--entry-tone:var(--palette-purple);--entry-label-ink:var(--on-palette-purple)}
 #app #contenido .calendar-board .cal-month-label{background:var(--accent)!important;color:var(--on-accent)!important}
-#app #contenido .calendar-board .cal-day[data-cal-tone]{background:var(--b-raised)!important}
+#app #contenido .calendar-board .cal-view-month .cal-day[data-cal-tone]{background:var(--b-raised)!important}
 #app #contenido .calendar-board .cal-day:not(.cal-current):not(.cal-picked):not(:focus-within){box-shadow:none!important;border-color:transparent!important}
 #app #contenido .calendar-board .cal-day .cal-event[data-cal-tone]{background:var(--entry-tone)!important;color:var(--entry-label-ink)!important;border:0!important;border-radius:9px!important;box-shadow:none!important;padding:8px;gap:4px}
 #app #contenido .calendar-board .cal-event :is(.cal-event-type,.cal-event-type *,strong,small){color:var(--entry-label-ink)!important}
@@ -7576,11 +7582,14 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   & .home-tools{flex-wrap:wrap;max-width:56%}
   & .home-tools [data-action=new-task]{background:var(--home-dark)!important;color:var(--home-light)!important;padding-inline:20px}
   & .agenda-row+.agenda-row::before{content:"";position:absolute;inset:0 4px auto;height:1px;background:var(--b-line);pointer-events:none}
-  & .agenda-filters{background:none;padding:0;gap:8px}
-  & .agenda-filters button{background:var(--b-raised);border-radius:var(--ds-pill)}
+  & .agenda-filters{
+    background:var(--b-raised);padding:0;gap:8px;border-radius:var(--ds-pill);
+    box-shadow:0 0 0 3px var(--b-raised)
+  }
+  & .agenda-filters button{background:transparent;border-radius:inherit}
   & .agenda-filters button[aria-pressed=true]{
-    background:var(--accent);color:var(--on-accent);box-shadow:var(--ds-edge),var(--b-shadow);
-    & strong{background:var(--on-accent);color:var(--accent)}
+    background:var(--ds-inverse);color:var(--ds-on-inverse);box-shadow:var(--ds-edge),var(--b-shadow);
+    & strong{background:var(--accent);color:var(--on-accent)}
   }
   & :is(.agenda,#avance,#ario-inicio){box-shadow:var(--ds-edge),var(--b-shadow)}
   & .agenda-row:focus-within{box-shadow:inset 3px 0 var(--accent-ink)}
@@ -7589,7 +7598,10 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
     & #avance .day-stages button:hover{box-shadow:inset 0 0 0 2px currentColor}
   }
   & .home-tools button:focus-visible{outline-color:var(--on-accent)}
-  & .agenda-title small b{color:var(--accent-ink)}
+  & .agenda-row .brand-logo:not(:has(img)){
+    background:var(--brand-tone);color:var(--brand-on-tone);border-radius:50%;box-shadow:none
+  }
+  & .agenda-title small b{color:var(--b-ink)}
   & .agenda-title small,& .day-progress{font-variant-numeric:tabular-nums}
   & #avance .day-stages{gap:8px}
   & #avance .day-stages button{padding:12px clamp(6px, .8vw, 12px)}
@@ -7600,7 +7612,14 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   & #avance{background:var(--b-card)}
   & #avance .day-ring circle+circle{stroke:var(--plot-primary)}
   & #avance .day-ring circle:first-child{stroke:var(--b-line)}
-  & #ario-inicio .talk-ario{background:var(--accent);color:var(--on-accent);box-shadow:var(--ds-edge)}
+  & #ario-inicio{
+    --focus-ring:var(--on-palette-sky);
+    background-color:var(--palette-sky)!important;color:var(--on-palette-sky);
+    & .talk-ario,& .day-alert-count{background:var(--on-palette-sky);color:var(--palette-sky)}
+    & .day-ario-tools>div button{color:var(--on-palette-sky)}
+    & .day-ario-tools>div button:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
+    & .talk-ario:hover{box-shadow:0 0 0 2px var(--palette-sky),0 0 0 3px var(--on-palette-sky)}
+  }
 }
 :root[data-theme=dark] #app #contenido #inicio{
   --home-dark:var(--base-sheet);
@@ -7612,7 +7631,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
     & .home-greeting,& .home-tools{width:auto;max-width:100%}
     & .home-start .home-welcome{font-size:26px}
     & .home-greeting time{font-size:12px}
-    & .agenda-filters{gap:2px}
+    & .agenda-filters{gap:2px;border-radius:var(--ds-control-radius)}
     & .agenda-filters button{border-radius:10px}
     & #avance .day-stages button{padding:6px}
   }
