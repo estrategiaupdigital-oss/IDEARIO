@@ -7606,12 +7606,12 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   --home-light:var(--base-sheet);
   & .home-start{
     isolation:isolate;position:relative;overflow:hidden;background:var(--accent);color:var(--on-accent);
-    padding:32px 36px;border-radius:var(--ds-widget);min-height:164px
+    padding:32px clamp(28px,3.5vw,64px);border-radius:var(--ds-widget);min-height:clamp(210px,28svh,330px)
   }
   & .home-greeting{max-width:100%}
   & .home-start .home-greeting :is(h1,time,.menu-icon){color:inherit}
-  & .home-start .home-welcome{font-size:clamp(30px,3.4vw,48px);font-weight:750;letter-spacing:-.055em}
-  & .home-greeting time{margin-top:6px}
+  & .home-start .home-welcome{font-size:clamp(40px,4.8vw,78px);font-weight:750;letter-spacing:-.055em}
+  & .home-greeting time{margin-top:12px;font-size:clamp(14px,1.1vw,17px)}
   & .home-tools{flex-wrap:wrap;max-width:56%}
   & .home-tools [data-action=new-task]{background:var(--home-dark)!important;color:var(--home-light)!important;padding-inline:20px}
   & .agenda-row+.agenda-row::before{content:"";position:absolute;inset:0 4px auto;height:1px;background:var(--b-line);pointer-events:none}
@@ -7660,10 +7660,10 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 }
 @media(max-width:700px){
   #app #contenido #inicio{
-    & .home-start{padding:18px;gap:16px;align-items:flex-start;flex-direction:column;justify-content:center}
+    & .home-start{min-height:clamp(192px,26svh,264px);padding:24px clamp(18px,6vw,32px);gap:22px;align-items:flex-start;flex-flow:column nowrap;justify-content:center}
     & .home-greeting,& .home-tools{width:auto;max-width:100%}
-    & .home-start .home-welcome{font-size:26px}
-    & .home-greeting time{font-size:12px}
+    & .home-start .home-welcome{font-size:clamp(30px,9vw,46px)}
+    & .home-greeting time{margin-top:8px;font-size:13px}
     & .agenda-filters{gap:2px;border-radius:var(--ds-control-radius)}
     & .agenda-filters button{border-radius:10px}
     & #avance .day-stages button{padding:6px}
