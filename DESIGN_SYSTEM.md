@@ -185,3 +185,9 @@ En Marcas, los accesos y las fechas del directorio usan el tono de la marca y su
 En Inicio, la Agenda usa una superficie de papel clara en ambos modos. La barra inferior oscura agrupa el acceso a Calendario y la paginación. El panel conserva la columna existente en escritorio y se adapta al ancho disponible en móvil. Las etiquetas mantienen los colores del espacio de trabajo.
 
 En Inicio, el logo, la navegación y el saludo comparten un único fondo cromático con margen exterior de 6 a 10 px. Al desplazar la página, la barra superior recupera el fondo del tema para mantener la lectura sobre el contenido. El panel se adapta a la altura real de la navegación y a los márgenes de seguridad del dispositivo.
+
+En Calendario, Festivo y Fecha especial usan `--holiday` y `--observance` con sus variantes `--on-*` y `--*-ink`. `theme.js` elige el primer tono de `calendarTones` que se distingue del acento activo, por pedido expreso de que estas fechas no se confundan con otros eventos en ninguna paleta. El lateral son dos tarjetas independientes.
+
+En Cronograma, el selector muestra el nombre completo de cada marca con su tono. El avance de la marca y las filas de Proyectos usan `--brand-plot`. Las columnas del tablero distinguen el estado también por la forma del símbolo. La lista de Proyectos separa las filas con líneas finas. En Equipo, el tono de la persona va en el aro de la foto y las cifras y los botones se alinean entre tarjetas.
+
+Por pedido expreso, ninguna tarjeta, fila o nombre lleva una franja de color al costado. Para puntero y foco usa `--ds-keyline` o `--ds-hover`. Los anillos miden su trazo en unidades del dibujo: `vector-effect:non-scaling-stroke` desajusta el arco respecto del porcentaje.

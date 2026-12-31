@@ -238,6 +238,24 @@ function tonalEdge(base,ink,tones) {
   return edge
 }
 
+// Distancia perceptual (OKLab) para que una categoría no se confunda con el acento activo.
+function colorDistance(a,b) {
+  const lab = values => {
+    const [r,g,b] = values.map(value => value / 255).map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4)
+    const l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b)
+    const m = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b)
+    const n = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b)
+    return [.2104542553 * l + .793617785 * m - .0040720468 * n,
+      1.9779984951 * l - 2.428592205 * m + .4505937099 * n,
+      .0259040371 * l + .7827717662 * m - .808675766 * n]
+  }
+  const other = lab(b)
+  return Math.hypot(...lab(a).map((value,i) => value - other[i]))
+}
+
+// Festivo y fecha especial: el primer tono de cada lista que se distingue del acento y entre sí.
+const calendarTones = { holiday:['#F59E0B','#EA580C','#DB2777'], observance:['#8B5CF6','#2563EB','#C026D3'] }
+
 function readableAccent(accent,dark) {
   const background = dark ? [63,64,69] : [218,219,223]
   const target = dark ? 255 : 0
@@ -336,6 +354,16 @@ function applyAppearance(view = location.hash.slice(1)) {
     return `rgb(${visible.join(' ')})`
   }
   root.style.setProperty('--plot-primary',plotColor(accent))
+  const taken = [accent]
+  for (const [name,options] of Object.entries(calendarTones)) {
+    const gap = tone => Math.min(...taken.map(other => colorDistance(tone,other)))
+    const tones = options.map(rgb)
+    const color = tones.find(tone => gap(tone) >= .14) || tones.reduce((best,tone) => gap(tone) > gap(best) ? tone : best)
+    taken.push(color)
+    root.style.setProperty('--' + name,`rgb(${color.join(' ')})`)
+    root.style.setProperty('--on-' + name,onColor(color))
+    root.style.setProperty('--' + name + '-ink',readableAccent(color,dark))
+  }
   const paletteKey = `${appearance.palette}/${dark}/${appearance.neon}`
   if (lastPalette !== paletteKey) {
     for (const [i,name] of paletteSlots.entries()) {

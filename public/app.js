@@ -889,7 +889,7 @@ async function change(update) {
 const motionGroups = '.home-v3,.home-day,.day-side,.home-fx,.section-kpis,.brand-directory,.projects-side,.projects-stats,.timeline-board-stats,.brand-overview-grid,.people-grid,.calendar-shell,.timeline-page,.timeline-layout,.projects-page,.projects-layout,.projects-main,.brand-board,.brand-workspace,.document'
 let navigationFrame = 0
 // Un solo reloj para la entrada de datos. El texto conserva su valor real y su ancho.
-const metricValues = '.metric-tile>dd,.metric-tile>strong,.day-stages strong,.day-ring strong,.projects-completion strong>span,.fx-big,.profile-pro-stats dd,.brand-summary dd,.brand-progress strong'
+const metricValues = '.metric-tile>dd,.metric-tile>strong,.day-stages strong,.day-ring strong,.projects-completion strong>span,.fx-big,.profile-pro-stats dd,.brand-summary dd,.brand-progress strong,.timeline-snapshot-head>strong'
 const dialArc = '.progress-dial circle[stroke-dasharray],.day-ring circle[stroke-dasharray]'
 function revealMetrics(panel) {
   if (!panel.isConnected || reducedMotion.matches || document.hidden) return
@@ -927,7 +927,7 @@ motionQuery.addEventListener('change',() => {
   }
 })
 function observeMetrics(content) {
-  const panels = content.querySelectorAll('#avance,.home-fx>.fx-card,.timeline-board-stats,.timeline-activity-chart,.projects-stats,.projects-completion,.section-kpis,.brand-overview-card,.brand-banner:not(.compact-brand),.person-card')
+  const panels = content.querySelectorAll('#avance,.home-fx>.fx-card,.timeline-board-stats,.timeline-snapshot,.timeline-activity-chart,.projects-stats,.projects-completion,.section-kpis,.brand-overview-card,.brand-banner:not(.compact-brand),.person-card')
   for (const panel of panels) {
     if (metricObserver) metricObserver.observe(panel)
     else revealMetrics(panel)
@@ -3028,7 +3028,7 @@ function renderTimeline() {
     <nav class="timeline-brands" aria-label="Marcas del cronograma">
       ${brands.map(([key,name]) => {
         const photo = workspaceImage(state.brandProfiles?.find(profile => profile.key === key)?.photo)
-        return `<button type="button" data-action="timeline-brand" data-id="${esc(key)}" title="${esc(name)}" aria-pressed="${key === brand.key}">
+        return `<button type="button" data-action="timeline-brand" data-id="${esc(key)}" title="${esc(name)}" style="${brandTone(key || name)}" aria-pressed="${key === brand.key}">
           <span class="timeline-brand-icon" aria-hidden="true">${photo ? `<img decoding="async" src="${esc(photo)}" alt="">` : esc(initials(name))}</span>
           <span>${esc(name)}</span></button>`
       }).join('')}
@@ -3077,7 +3077,7 @@ function renderTimelineBrandSummary(brand,tasks) {
   const photo = workspaceImage(state.brandProfiles?.find(profile => profile.key === brand.key)?.photo)
   const completed = tasks.filter(task => task.status === 'done').length
   const progress = tasks.length ? Math.round(completed / tasks.length * 100) : 0
-  return `<section class="timeline-panel timeline-snapshot" aria-label="Avance de ${esc(brand.name)}">
+  return `<section class="timeline-panel timeline-snapshot" style="${brandTone(brand.key || brand.name)}" aria-label="Avance de ${esc(brand.name)}">
     <div class="timeline-snapshot-head">
       <span class="timeline-brand-icon" aria-hidden="true">${photo ? `<img decoding="async" src="${esc(photo)}" alt="">` : esc(initials(brand.name))}</span>
       <div><h2>${esc(brand.name)}</h2><p>${completed} de ${tasks.length} tareas completadas</p></div>
@@ -5119,7 +5119,7 @@ function renderProjects() {
         ${renderProjectActivity(entries,today)}
         <section class="project-panel" aria-labelledby="project-list-title">
           <h2 id="project-list-title">Lista de proyectos</h2>
-          ${entries.length ? `<ul class="projects-list">${entries.map(({ project,tasks,done }) => `<li>
+          ${entries.length ? `<ul class="projects-list">${entries.map(({ project,tasks,done }) => `<li style="${brandTone(brandKey(project.brand) || project.brand || project.name)}">
             <span class="project-list-icon ${esc(project.color)}">${menuIcon('projects')}</span>
             <div class="project-list-name"><strong>${esc(project.name)}</strong><small>${esc(project.brand || 'Sin marca')}</small></div>
             <div class="project-list-progress"><small>${done} de ${tasks.length} completadas</small><progress aria-label="Avance de ${esc(project.name)}" value="${done}" max="${tasks.length || 1}"></progress></div>
@@ -5132,7 +5132,7 @@ function renderProjects() {
           <progress aria-label="Avance general" value="${percent}" max="100"></progress>
         </section>
         <section class="project-panel" aria-labelledby="project-deliveries-title"><h2 id="project-deliveries-title">Próximas entregas</h2>
-          ${upcoming.length ? `<ul class="projects-deliveries">${upcoming.sort((a,b) => a.task.due.localeCompare(b.task.due)).slice(0,5).map(({ task,project }) => `<li>
+          ${upcoming.length ? `<ul class="projects-deliveries">${upcoming.sort((a,b) => a.task.due.localeCompare(b.task.due)).slice(0,5).map(({ task,project }) => `<li style="${brandTone(brandKey(project.brand) || project.brand || project.name)}">
             <button type="button" data-action="edit-task" data-id="${esc(task.id)}"><span class="project-list-icon ${esc(project.color)}">${menuIcon('calendar')}</span>
               <span><strong>${esc(task.title)}</strong><small>${esc(project.name)}</small></span><time datetime="${esc(task.due)}">${task.due === today ? 'Hoy' : dateLabel(task.due)}</time></button>
           </li>`).join('')}</ul>` : '<p class="projects-empty">No hay entregas próximas.</p>'}

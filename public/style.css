@@ -2535,7 +2535,8 @@ dialog:has(.connection-status){width:min(640px,94vw);max-width:min(640px,94vw)}
 .home-chart-svg .grid{stroke:var(--line);stroke-width:1;stroke-dasharray:3 5;vector-effect:non-scaling-stroke}
 .home-chart-svg .today{stroke:var(--muted);stroke-width:1;opacity:.5;vector-effect:non-scaling-stroke}
 .home-chart-svg polyline{fill:none;stroke:var(--tone);stroke-width:var(--ds-stroke);stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-:is(.progress-dial,.day-ring svg) circle{vector-effect:non-scaling-stroke;stroke-width:var(--ds-stroke)}
+/* El trazo se mide en unidades del dibujo: con non-scaling-stroke el arco no coincide con el porcentaje. */
+:is(.progress-dial,.day-ring svg) circle{stroke-width:3}
 
 
 /* Calendario pequeño */
@@ -2919,8 +2920,8 @@ dialog:has(.connection-status){width:min(640px,94vw);max-width:min(640px,94vw)}
 :root:not(#a):not(#b) .task-picker-options>button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
 
 /* Eventos y leyenda comparten los mismos roles de color. */
-.cal-holiday{--event-tone:var(--palette-gold);--event-marker:var(--plot-gold)}
-.cal-observance{--event-tone:var(--palette-purple);--event-marker:var(--plot-purple)}
+.cal-holiday{--event-tone:var(--holiday);--event-marker:var(--holiday)}
+.cal-observance{--event-tone:var(--observance);--event-marker:var(--observance)}
 .cal-delivery{--event-tone:var(--palette-sky);--event-marker:var(--plot-sky)}
 .cal-publication{--event-tone:var(--palette-green);--event-marker:var(--plot-green)}
 .bg-bento .calendar-shell :is(.cal-holiday,.cal-observance,.cal-delivery,.cal-publication){
@@ -6656,7 +6657,6 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 /* Indicadores compartidos de Proyectos y Cronograma. */
 .projects-stats .metric-tile:nth-child(2){--stage-color:var(--timeline-todo);--stage-on:var(--on-stage-todo);--stage-ink:var(--timeline-todo-ink)}
 .projects-stats .metric-tile:nth-child(3){--stage-color:var(--timeline-done);--stage-on:var(--on-stage-done);--stage-ink:var(--timeline-done-ink)}
-#app #contenido .projects-completion .progress-dial circle{stroke-width:var(--ds-ring)}
 #app #contenido .timeline-page{
   --day-tone:var(--series-plan);
   font-variant-numeric:tabular-nums
@@ -7082,8 +7082,8 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 
 /* Festivos y fechas especiales mantienen categorías distintas en cada tema. */
 .calendar-shell{
-  --hol:var(--palette-gold);--hol-ink:var(--palette-gold-ink);
-  --obs:var(--palette-purple);--obs-ink:var(--palette-purple-ink);
+  --hol:var(--holiday);--hol-ink:var(--holiday-ink);
+  --obs:var(--observance);--obs-ink:var(--observance-ink);
   --hol-soft:color-mix(in srgb,var(--hol) 12%,var(--b-card));
   --obs-soft:color-mix(in srgb,var(--obs) 12%,var(--b-card))
 }
@@ -7093,10 +7093,10 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 :root:not(#a):not(#b):not(#c) #app #contenido .calendar-board .cal-day[data-cal-tone=holiday] .cal-day-head strong{color:var(--hol-ink)}
 :root:not(#a):not(#b):not(#c) #app #contenido .calendar-board .cal-day[data-cal-tone=observance] .cal-day-head strong{color:var(--obs-ink)}
 /* Tarjeta del evento: sólida, con icono y etiqueta clara */
-:root:not(#a):not(#b):not(#c):not(#d) #app #contenido .calendar-shell .cal-event.cal-holiday{background:var(--hol);color:var(--on-palette-gold);border:0;box-shadow:none}
-:root:not(#a):not(#b):not(#c):not(#d) #app #contenido .calendar-shell .cal-event.cal-observance{background:var(--obs);color:var(--on-palette-purple);border:0;box-shadow:none}
-:root:not(#a):not(#b):not(#c):not(#d) #app #contenido .calendar-shell .cal-event.cal-holiday :is(strong,small,.cal-event-type,.cal-event-type *){color:var(--on-palette-gold)}
-:root:not(#a):not(#b):not(#c):not(#d) #app #contenido .calendar-shell .cal-event.cal-observance :is(strong,small,.cal-event-type,.cal-event-type *){color:var(--on-palette-purple)}
+:root:not(#a):not(#b):not(#c):not(#d) #app #contenido .calendar-shell .cal-event.cal-holiday{background:var(--hol);color:var(--on-holiday);border:0;box-shadow:none}
+:root:not(#a):not(#b):not(#c):not(#d) #app #contenido .calendar-shell .cal-event.cal-observance{background:var(--obs);color:var(--on-observance);border:0;box-shadow:none}
+:root:not(#a):not(#b):not(#c):not(#d) #app #contenido .calendar-shell .cal-event.cal-holiday :is(strong,small,.cal-event-type,.cal-event-type *){color:var(--on-holiday)}
+:root:not(#a):not(#b):not(#c):not(#d) #app #contenido .calendar-shell .cal-event.cal-observance :is(strong,small,.cal-event-type,.cal-event-type *){color:var(--on-observance)}
 :root:not(#a):not(#b):not(#c):not(#d) #app #contenido .calendar-shell .cal-event:is(.cal-holiday,.cal-observance) .cal-event-type{font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:10px}
 :root:not(#a):not(#b):not(#c):not(#d) #app #contenido .calendar-shell .cal-event:is(.cal-holiday,.cal-observance) strong{font-weight:650}
 /* «+1 festivo» y puntos */
@@ -7105,8 +7105,8 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 .calendar-shell [data-cal-tone=holiday]{--cal-mark:var(--hol);--tone:var(--hol)}
 .calendar-shell [data-cal-tone=observance]{--cal-mark:var(--obs);--tone:var(--obs)}
 /* Calendario pequeño: festivo sólido, fecha especial con aro violeta */
-:root:not(#a):not(#b):not(#c) #app #contenido .calendar-aside .cal-mini-grid>button[data-cal-tone=holiday]:not(.cal-picked){background:var(--hol);color:var(--on-palette-gold);font-weight:750}
-:root:not(#a):not(#b):not(#c) #app #contenido .calendar-aside .cal-mini-grid>button[data-cal-tone=holiday]:not(.cal-picked)>i{background:var(--on-palette-gold)}
+:root:not(#a):not(#b):not(#c) #app #contenido .calendar-aside .cal-mini-grid>button[data-cal-tone=holiday]:not(.cal-picked){background:var(--hol);color:var(--on-holiday);font-weight:750}
+:root:not(#a):not(#b):not(#c) #app #contenido .calendar-aside .cal-mini-grid>button[data-cal-tone=holiday]:not(.cal-picked)>i{background:var(--on-holiday)}
 :root:not(#a):not(#b):not(#c) #app #contenido .calendar-aside .cal-mini-grid>button[data-cal-tone=observance]:not(.cal-picked){background:var(--obs-soft);color:var(--obs-ink);box-shadow:inset 0 0 0 2px var(--obs);font-weight:750}
 :root:not(#a):not(#b):not(#c) #app #contenido .calendar-aside .cal-mini-grid>button[data-cal-tone=observance]:not(.cal-picked)>i{background:var(--obs)}
 .calendar-shell .cal-mini-key{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 0 0;font-size:12px;font-weight:600;color:var(--b-muted,var(--muted))}
@@ -7167,7 +7167,6 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
     grid-column:2;grid-row:1;margin:0;font:600 18px/1.22 var(--ds-heading);
     letter-spacing:-.025em;text-wrap:balance;color:var(--b-ink)
   }
-  & .profile-pro-name::before{content:"";display:inline-block;width:4px;height:.84em;margin-right:7px;border-radius:4px;background:var(--profile-tone);vertical-align:-.04em}
   & .profile-pro-role{grid-column:2;grid-row:2;overflow-wrap:anywhere;color:var(--b-muted)}
   & .profile-pro-badge{
     grid-column:2;grid-row:3;display:inline-flex;justify-self:start;align-items:center;
@@ -7324,8 +7323,8 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 .calendar-board [data-cal-tone=delivery]{--entry-tone:var(--palette-sky);--entry-label-ink:var(--on-palette-sky)}
 .calendar-board [data-cal-tone=publication]{--entry-tone:var(--palette-green);--entry-label-ink:var(--on-palette-green)}
 .calendar-board [data-cal-tone=late]{--entry-tone:var(--palette-red);--entry-label-ink:var(--on-palette-red)}
-.calendar-board [data-cal-tone=holiday]{--entry-tone:var(--palette-gold);--entry-label-ink:var(--on-palette-gold)}
-.calendar-board [data-cal-tone=observance]{--entry-tone:var(--palette-purple);--entry-label-ink:var(--on-palette-purple)}
+.calendar-board [data-cal-tone=holiday]{--entry-tone:var(--holiday);--entry-label-ink:var(--on-holiday)}
+.calendar-board [data-cal-tone=observance]{--entry-tone:var(--observance);--entry-label-ink:var(--on-observance)}
 #app #contenido .calendar-board .cal-month-label{background:var(--accent)!important;color:var(--on-accent)!important}
 #app #contenido .calendar-board .cal-view-month .cal-day[data-cal-tone]{background:var(--b-raised)!important}
 #app #contenido .calendar-board .cal-day:not(.cal-current):not(.cal-picked):not(:focus-within){box-shadow:none!important;border-color:transparent!important}
@@ -7560,12 +7559,12 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   }
   & .brand-filter-toggle:not(#brandMonth,[data-brand-filter=""],[id=brandSort][data-brand-filter=original]){box-shadow:var(--ds-keyline)}
   & .brand-banner-title button:is(:hover,:focus-visible){background:var(--accent);color:var(--on-accent)}
-  & .task-outline-row:focus-within,& .brand-table tbody tr:focus-within>td:first-child{box-shadow:inset 3px 0 var(--accent-ink)}
+  & .task-outline-row:focus-within,& .brand-table tbody tr:focus-within>td:first-child{box-shadow:var(--ds-keyline)}
 }
 @media(hover:hover){
   #app #contenido .brand-board{
     & .brand-views button:hover,& .brand-month-group>summary:hover{background:var(--ds-hover);color:var(--b-ink)}
-    & .task-outline-row:hover,& .brand-table tbody tr:hover>td:first-child{box-shadow:inset 3px 0 var(--accent-ink)}
+    & .task-outline-row:hover,& .brand-table tbody tr:hover>td:first-child{box-shadow:var(--ds-keyline)}
   }
 }
 @media(prefers-reduced-motion:no-preference){
@@ -7625,9 +7624,9 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
     & strong{background:var(--accent);color:var(--on-accent)}
   }
   & :is(.agenda,#avance,#ario-inicio){box-shadow:var(--ds-edge),var(--b-shadow)}
-  & .agenda-row:focus-within{box-shadow:inset 3px 0 var(--accent-ink)}
+  & .agenda-row:focus-within{box-shadow:var(--ds-keyline)}
   @media(hover:hover){
-    & .agenda-row:hover{box-shadow:inset 3px 0 var(--accent-ink)}
+    & .agenda-row:hover{box-shadow:var(--ds-keyline)}
     & #avance .day-stages button:hover{box-shadow:inset 0 0 0 2px currentColor}
   }
   & .home-tools button:focus-visible{outline-color:var(--on-accent)}
@@ -7773,3 +7772,80 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   :root #contenido .holiday-flakes[data-offscreen]>g,
   :root[data-hidden] #contenido .holiday-flakes>g{animation-play-state:paused}
 }
+
+/* =====================================================================
+   Calendario, Cronograma, Proyectos y Equipo: mismo acabado que Inicio y Marcas.
+   ===================================================================== */
+#app #contenido .brand-table tbody tr:is(:hover,:focus-within)>td:first-child{background:var(--ds-hover)}
+
+/* Calendario · el lateral son dos tarjetas independientes sobre el lienzo. */
+:root.bg-bento:not(#a):not(#b):not(#c):not(#d) #app #contenido .calendar-aside{
+  background:transparent;border-color:transparent;box-shadow:none;gap:var(--ds-gap)
+}
+:root:not(#a):not(#b):not(#c) #app #contenido .calendar-shell{
+  & .cal-side-details .cal-undated{border-radius:0;border-top:1px solid var(--ds-divider);margin-top:8px}
+  & .cal-mini-head strong{font:400 19px/1.3 var(--ds-display);letter-spacing:0}
+  & .cal-event:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+}
+@media(hover:hover){
+  :root:not(#a):not(#b):not(#c) #app #contenido .calendar-shell button.cal-event:hover{box-shadow:var(--ds-keyline)}
+}
+
+/* El día festivo o especial también tiñe su celda en la vista de mes. */
+#app #contenido .calendar-board .cal-view-month .cal-day[data-cal-tone=holiday]{background:var(--hol-soft)!important}
+#app #contenido .calendar-board .cal-view-month .cal-day[data-cal-tone=observance]{background:var(--obs-soft)!important}
+
+/* Cronograma · cada marca conserva su tono y su nombre completo. */
+#app #contenido .timeline-brands{gap:8px;padding:2px 2px 12px}
+#app #contenido .timeline-brands button{
+  display:inline-flex;align-items:center;justify-content:flex-start;gap:9px;width:auto;max-width:240px;min-height:48px;
+  padding:5px 16px 5px 6px;border-radius:var(--ds-pill);font-size:13px;color:var(--b-ink);
+  & .timeline-brand-icon{width:36px;height:36px;border-radius:50%}
+}
+:root:not(#a):not(#b) #app #contenido :is(.timeline-brands,.timeline-snapshot-head) .timeline-brand-icon{
+  background:var(--brand-tone);color:var(--brand-on-tone)
+}
+#app #contenido .timeline-brands button:not([aria-pressed=true]){background:var(--b-card);box-shadow:var(--ds-edge)}
+:root:not(#a):not(#b) #app #contenido .timeline-brands button[aria-pressed=true] .timeline-brand-icon{box-shadow:0 0 0 2px var(--on-accent)}
+#app #contenido .timeline-snapshot-head>.timeline-brand-icon{width:36px;height:36px;border-radius:12px;font-size:12px}
+@media(hover:hover){#app #contenido .timeline-brands button:not([aria-pressed=true]):hover{background:var(--ds-hover)}}
+
+/* Progreso por marca en Cronograma y Proyectos. */
+:root.unified:not(#a):not(#b) #app #contenido :is(.timeline-snapshot,.projects-list) progress{
+  accent-color:var(--brand-plot);
+  &::-webkit-progress-value{background:var(--brand-plot)}
+  &::-moz-progress-bar{background:var(--brand-plot)}
+}
+:root:not(#a):not(#b) #app #contenido :is(.projects-list,.projects-deliveries) .project-list-icon{
+  background:var(--brand-tone);color:var(--brand-on-tone)
+}
+
+/* Proyectos · filas separadas por líneas finas, no tarjetas dentro de otra tarjeta. */
+:root:not(#a):not(#b) #app #contenido .projects-list{gap:0}
+:root:not(#a):not(#b) #app #contenido .projects-list>li{background:transparent;border:0;border-radius:0;padding-inline:0;box-shadow:none}
+:root:not(#a):not(#b) #app #contenido .projects-list>li+li{border-top:1px solid var(--ds-divider)}
+#app #contenido .project-panel .projects-empty{padding:var(--ds-3) 0}
+#app #contenido .projects-completion strong .progress-dial circle{stroke-width:2.8}
+
+/* Equipo · el tono de cada persona va en el aro de la foto; cifras y botones quedan alineados entre tarjetas. */
+#app #contenido .people-grid .person-card.profile-pro-card{
+  grid-template-rows:auto auto auto auto minmax(0,1fr) auto auto;align-content:stretch;
+  & .profile-pro-photo{box-shadow:0 0 0 2px var(--b-card),0 0 0 4px var(--profile-tone)}
+  & .person-card-noaccess{grid-row:4;justify-self:start;margin-top:10px}
+  & :is(.person-qr-toggle,.person-qr-badge){grid-row:5;align-self:start;margin-top:10px}
+  & .profile-pro-stats{grid-row:6}
+  & .profile-pro-actions{grid-row:7}
+}
+/* Estado de cada columna: vacío, a medias, con centro y lleno. */
+#app #contenido .timeline-lane .lane-symbol{
+  width:14px;height:14px;box-sizing:border-box;border:2px solid currentColor;background:transparent;box-shadow:none
+}
+#app #contenido .timeline-lane.doing .lane-symbol{background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+#app #contenido .timeline-lane.review .lane-symbol{background:currentColor;background-clip:content-box;padding:2px}
+#app #contenido .timeline-lane.done .lane-symbol{background:currentColor}
+@media(max-width:700px){
+  /* Los tres indicadores de Proyectos usan la misma composición. */
+  :root.bg-bento:not(#a):not(#b) #app #contenido .projects-stats .metric-tile dt{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+}
+#app #contenido .timeline-lane.todo .lane-symbol{background:transparent}
+#app #contenido .calendar-board .cal-month-label{border-radius:10px}
