@@ -7956,3 +7956,19 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
     --glass-edge:inset 0 0 0 1px color-mix(in srgb,#fff 16%,transparent),0 8px 24px -14px #000a
   }
 }
+
+/* El avance de la cabecera se tiñe con el acento de la marca, que sale de su portada (o del elegido en Apariencia). */
+:root:not(#a):not(#b):not(#c):not(#d) #app #contenido .brand-banner:not(.compact-brand) .brand-summary{
+  --brand-meter:var(--accent-ink);--b-track:color-mix(in srgb,var(--accent-ink) 24%,transparent);
+  & .brand-progress i{background:var(--accent-ink)}
+  & .brand-progress .progress-dial{color:var(--accent-ink)}
+}
+/* En modo claro, el mismo matiz más vivo: oscurece para leerse sobre el vidrio sin volverse café. */
+@supports (color:oklch(from red l c h)){
+  :root[data-theme=light]:not(#a):not(#b):not(#c):not(#d) #app #contenido .brand-banner:not(.compact-brand) .brand-summary{
+    --meter-tint:oklch(from var(--accent) min(l,.52) min(calc(c * 2),.18) h);
+    --b-track:color-mix(in srgb,var(--meter-tint) 24%,transparent);
+    & .brand-progress i{background:var(--meter-tint)}
+    & .brand-progress .progress-dial{color:var(--meter-tint)}
+  }
+}

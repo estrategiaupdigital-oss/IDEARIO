@@ -193,3 +193,5 @@ En Cronograma, el selector muestra el nombre completo de cada marca con su tono.
 Por pedido expreso, ninguna tarjeta, fila o nombre lleva una franja de color al costado. Para puntero y foco usa `--ds-keyline` o `--ds-hover`. Los anillos miden su trazo en unidades del dibujo: `vector-effect:non-scaling-stroke` desajusta el arco respecto del porcentaje.
 
 La nieve de diciembre se dibuja con `drawSnow()` según el tamaño real del banner. Cubre desde la navegación hasta el borde inferior y se recalcula al cambiar el tamaño de la ventana.
+
+En la cabecera del tablero, la barra y el anillo de avance se tiñen con el acento de la marca, tomado de su portada, por pedido expreso. En claro se oscurece el mismo matiz para mantener el contraste sobre el vidrio.
