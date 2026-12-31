@@ -182,7 +182,7 @@ Los botones responden en 80 ms y vuelven en 200 ms con `--ds-release`. Las tarje
 
 En Marcas, los accesos y las fechas del directorio usan el tono de la marca y su color de texto asociado. El anillo y la barra comparten el tono de gráfico de esa misma paleta. Dentro del tablero, el mes abierto y los filtros usan el acento activo. El orden inicial no se destaca como filtro. Al expandir la portada se animan las cifras y el progreso. El cambio entre Lista y Tabla conserva la cabecera en su sitio.
 
-En Inicio, la Agenda usa una superficie de papel clara en ambos modos. La barra inferior oscura agrupa el acceso a Calendario y la paginación. El panel conserva la columna existente en escritorio y se adapta al ancho disponible en móvil. Las etiquetas mantienen los colores del espacio de trabajo.
+En Inicio, la Agenda sigue el modo: hoja clara en claro y tarjeta oscura en oscuro, por pedido expreso. La barra inferior agrupa el acceso a Calendario y la paginación. El panel conserva la columna existente en escritorio y se adapta al ancho disponible en móvil. Las etiquetas mantienen los colores del espacio de trabajo.
 
 En Inicio, el logo, la navegación y el saludo comparten un único fondo cromático con margen exterior de 6 a 10 px. Al desplazar la página, la barra superior recupera el fondo del tema para mantener la lectura sobre el contenido. El panel se adapta a la altura real de la navegación y a los márgenes de seguridad del dispositivo.
 

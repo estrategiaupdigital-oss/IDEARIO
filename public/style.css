@@ -6314,8 +6314,8 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 
 
 /* Agenda · el propio botón mantiene la tarea, la marca y su fecha juntas. */
-/* Hoja de Agenda. El contraste local no cambia la paleta de las etiquetas. */
-:root.bg-bento #app #contenido #inicio #agenda{
+/* Agenda. En claro usa una hoja con contraste propio; en oscuro sigue las tarjetas del tema, por pedido expreso. */
+:root.bg-bento:not([data-theme=dark]) #app #contenido #inicio #agenda{
   color-scheme:light;
   --b-card:var(--paper);--b-raised:var(--paper-raised);
   --b-ink:var(--paper-ink);--b-muted:var(--paper-muted);
@@ -6329,18 +6329,22 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   --ds-critical:color-mix(in srgb,var(--palette-red) 55%,var(--b-ink));
   --ds-critical-bg:color-mix(in srgb,var(--palette-red) 11%,var(--b-card));
   --focus-ring:var(--accent-ink);
+  --agenda-foot:var(--paper-ink);--agenda-foot-ink:var(--paper)
+}
+:root.bg-bento[data-theme=dark] #app #contenido #inicio #agenda{--agenda-foot:var(--b-raised);--agenda-foot-ink:var(--b-ink)}
+:root.bg-bento #app #contenido #inicio #agenda{
   background:var(--b-card);color:var(--b-ink);
   padding:var(--inset-card) var(--inset-card) 12px;
   & .agenda-total{background:var(--accent);color:var(--on-accent)}
   & footer{
     position:relative;isolation:isolate;border-top-color:transparent;
-    --focus-ring:var(--paper);
+    --focus-ring:var(--agenda-foot-ink);
     &::before{
       content:"";position:absolute;inset:2px calc(6px - var(--inset-card)) -6px;
-      background:var(--paper-ink);border-radius:var(--ds-panel);z-index:-1;pointer-events:none
+      background:var(--agenda-foot);border-radius:var(--ds-panel);z-index:-1;pointer-events:none
     }
-    & :is(button,span[role=status]){color:var(--paper)}
-    & [data-agenda-page]{background:color-mix(in srgb,var(--paper) 11%,var(--paper-ink))}
+    & :is(button,span[role=status]){color:var(--agenda-foot-ink)}
+    & [data-agenda-page]{background:color-mix(in srgb,var(--agenda-foot-ink) 11%,var(--agenda-foot))}
     & button:enabled:hover{background:var(--accent);color:var(--on-accent)}
   }
   @media(max-width:700px){
@@ -7972,3 +7976,5 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
     & .brand-progress .progress-dial{color:var(--meter-tint)}
   }
 }
+/* Con acentos oscuros el contador se distingue de la tarjeta por un borde fino. */
+:root.bg-bento[data-theme=dark] #app #contenido #inicio #agenda .agenda-total{box-shadow:0 0 0 1px color-mix(in srgb,var(--b-ink) 28%,transparent)}
