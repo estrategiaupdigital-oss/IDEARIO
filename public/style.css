@@ -7868,3 +7868,65 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   background-color:var(--task-pill-fill);color:var(--task-pill-ink);border-color:transparent;box-shadow:none
 }
 :root:not(#a):not(#b) #app #contenido .timeline-card-footer .board-status>.menu-icon{color:var(--task-pill-ink)}
+
+/* =====================================================================
+   Cabecera de la marca (boceto aprobado): perfil a la izquierda en su propia
+   tarjeta y portada completa a la derecha, con el nombre arriba y las
+   estadísticas abajo a la derecha. La versión plegada conserva su diseño.
+   ===================================================================== */
+:root:not(#a):not(#b):not(#c):not(#d) #app #contenido .brand-banner:not(.compact-brand){
+  --banner-h:clamp(224px,14.5vw,290px);
+  --banner-r:var(--personal-radius,var(--ds-widget));
+  --banner-inset:clamp(12px,1.2vw,20px);
+  display:grid;grid-template-columns:var(--banner-h) minmax(0,1fr);grid-template-rows:minmax(var(--banner-h),auto);gap:var(--ds-gap);
+  overflow:visible;background:transparent;border:0;border-radius:0;box-shadow:none;
+  & .brand-banner-main{display:contents}
+  /* Perfil */
+  & .brand-logo-edit{grid-area:1/1;margin:0;width:100%;height:100%;border-radius:var(--banner-r);box-shadow:var(--ds-edge),var(--b-shadow)}
+  & .brand-logo-edit .brand-logo{width:100%;height:100%;border:0;border-radius:inherit;font-size:clamp(34px,4.4vw,72px)}
+  & .brand-logo-edit .brand-logo img{border-radius:inherit}
+  & .brand-logo-edit>.menu-icon{right:12px;bottom:12px;width:38px;height:38px;padding:9px;border:0;border-radius:12px;background:var(--b-card);color:var(--b-ink);box-shadow:var(--b-shadow)}
+  /* Portada */
+  & .brand-art{grid-area:1/2;height:auto;min-height:100%;border-radius:var(--banner-r);box-shadow:var(--b-shadow)}
+  & .brand-art :is(img,svg){position:absolute;inset:0;width:100%;height:100%}
+  & :is(.brand-banner-title,.brand-banner-tools,.brand-summary){grid-area:1/2;position:relative;z-index:1;margin:var(--banner-inset)}
+  & :is(.brand-banner-title,.brand-summary){background:var(--b-card);border-radius:18px;box-shadow:var(--b-shadow)}
+  & .brand-banner-title{align-self:start;justify-self:start;max-width:calc(100% - 270px - 2*var(--banner-inset));padding:12px 14px 12px 18px}
+  & .brand-banner-title h1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.2}
+  & .brand-banner-title [data-action=toggle-brand-summary]{margin-left:0;width:34px;height:34px}
+  & .brand-banner-tools{align-self:start;justify-self:end;inset:auto;display:flex;gap:8px}
+  & .brand-banner-tools>button{min-height:40px;background:var(--b-card);color:var(--b-ink);border-color:transparent;box-shadow:var(--b-shadow)}
+  & .brand-summary{align-self:end;justify-self:end;width:min(430px,calc(100% - 2*var(--banner-inset)));padding:14px 18px 10px;box-sizing:border-box}
+  & .brand-summary dd{font-size:28px}
+}
+/* Anchos intermedios: estadísticas en dos líneas para no tocar un nombre largo. */
+@media(max-width:1500px){
+  :root:not(#a):not(#b):not(#c):not(#d) #app #contenido .brand-banner:not(.compact-brand){
+    & .brand-summary{padding:10px 16px 6px}
+    & .brand-summary dl>div{flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:7px}
+    & .brand-summary dd{font-size:22px}
+    & .brand-summary .brand-progress{margin:0;padding-block:6px}
+    & .brand-banner-title h1{font-size:clamp(22px,2vw,28px)}
+    & .brand-banner-title p{margin-top:3px}
+  }
+}
+@media(max-width:1020px){
+  :root:not(#a):not(#b):not(#c):not(#d) #app #contenido .brand-banner:not(.compact-brand){
+    --banner-h:216px;
+    & .brand-banner-title{max-width:calc(100% - 218px - 2*var(--banner-inset));padding:10px 12px 10px 14px}
+    & .brand-banner-title h1{font-size:20px}
+  }
+}
+/* Celular: perfil y portada en la misma fila; el nombre y las estadísticas van debajo para leerse completos. */
+@media(max-width:700px){
+  :root:not(#a):not(#b):not(#c):not(#d) #app #contenido .brand-banner:not(.compact-brand){
+    --banner-h:118px;--banner-inset:8px;grid-template-rows:var(--banner-h) auto auto;gap:8px;
+    & .brand-logo-edit>.menu-icon{right:7px;bottom:7px;width:32px;height:32px;padding:7px}
+    & .brand-banner-title{grid-area:2/1/auto/-1;max-width:none;justify-self:stretch;margin:0;padding:12px 14px}
+    & .brand-banner-title [data-action=toggle-brand-summary]{margin-left:auto;width:40px;height:40px}
+    & .brand-banner-title h1{font-size:22px}
+    & .brand-summary{grid-area:3/1/auto/-1;width:auto;justify-self:stretch;margin:0;padding:12px 14px 6px}
+    & .brand-banner-tools{gap:6px}
+    & .brand-banner-tools>button{min-height:40px;padding-inline:10px}
+  }
+}
