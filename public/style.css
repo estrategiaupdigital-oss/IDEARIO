@@ -7930,3 +7930,29 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
     & .brand-banner-tools>button{min-height:40px;padding-inline:10px}
   }
 }
+
+/* Vidrio sutil sobre la portada de la marca. El modo ligero y los navegadores sin desenfoque usan la superficie sólida. */
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  :root:not(#a):not(#b):not(#c):not(#d):not(.lite) #app #contenido .brand-banner:not(.compact-brand){
+    --glass:color-mix(in srgb,var(--b-card) 64%,transparent);
+    --glass-edge:inset 0 0 0 1px color-mix(in srgb,#fff 46%,transparent),0 8px 24px -14px #0006;
+    & .brand-banner-tools>button,& .brand-logo-edit>.menu-icon{
+      background:var(--glass);box-shadow:var(--glass-edge);-webkit-backdrop-filter:blur(14px) saturate(1.35);backdrop-filter:blur(14px) saturate(1.35)
+    }
+    @media(hover:hover){& .brand-banner-tools>button:hover{background:color-mix(in srgb,var(--b-card) 86%,transparent)}}
+    @media(min-width:701px){
+      & :is(.brand-banner-title,.brand-summary){
+        background:var(--glass);box-shadow:var(--glass-edge);-webkit-backdrop-filter:blur(14px) saturate(1.35);backdrop-filter:blur(14px) saturate(1.35);
+        /* Sobre vidrio, los textos secundarios usan la tinta principal para leerse con cualquier imagen. */
+        --b-track:color-mix(in srgb,var(--b-ink) 16%,transparent)
+      }
+      & .brand-banner-title :is(p,p span),& .brand-summary :is(dt,.brand-progress,.brand-progress strong,.menu-icon){color:var(--b-ink)}
+      & .brand-banner-title button{background:color-mix(in srgb,var(--b-card) 46%,transparent);color:var(--b-ink)}
+      & .brand-banner-title button:is(:hover,:focus-visible){background:var(--accent);color:var(--on-accent)}
+    }
+  }
+  :root[data-theme=dark]:not(#a):not(#b):not(#c):not(#d):not(.lite) #app #contenido .brand-banner:not(.compact-brand){
+    --glass:color-mix(in srgb,var(--b-card) 70%,transparent);
+    --glass-edge:inset 0 0 0 1px color-mix(in srgb,#fff 16%,transparent),0 8px 24px -14px #000a
+  }
+}
