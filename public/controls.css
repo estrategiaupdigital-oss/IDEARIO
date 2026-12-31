@@ -5,7 +5,8 @@
 }
 /* Contrato de superficies. La paleta aporta el matiz y las series, el modo aporta la luminosidad. */
 :root.bg-bento {
-  --base-sheet:#fff;--base-raised:#f2f2f0;--base-ink:#111;--base-muted:#545650;
+  --paper:#fff;--paper-raised:#f2f2f0;--paper-ink:#111;--paper-muted:#545650;
+  --base-sheet:var(--paper);--base-raised:var(--paper-raised);--base-ink:var(--paper-ink);--base-muted:var(--paper-muted);
   --ds-depth:color-mix(in srgb,var(--base-ink) 9%,transparent);
   --ds-edge:inset 0 0 0 1px color-mix(in srgb,var(--b-ink) 7%,transparent);
   --ds-keyline:inset 0 0 0 1px color-mix(in srgb,var(--accent-ink) 42%,transparent);

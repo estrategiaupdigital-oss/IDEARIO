@@ -6313,12 +6313,47 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 
 
 /* Agenda · el propio botón mantiene la tarea, la marca y su fecha juntas. */
-#app #contenido #inicio #agenda{padding:var(--inset-card) var(--inset-card) 12px}
+/* Hoja de Agenda. El contraste local no cambia la paleta de las etiquetas. */
+:root.bg-bento #app #contenido #inicio #agenda{
+  color-scheme:light;
+  --b-card:var(--paper);--b-raised:var(--paper-raised);
+  --b-ink:var(--paper-ink);--b-muted:var(--paper-muted);
+  --ink:var(--b-ink);--muted:var(--b-muted);
+  --ds-inverse:var(--b-ink);--ds-on-inverse:var(--b-card);
+  --b-line:color-mix(in srgb,var(--b-ink) 11%,var(--b-card));
+  --ds-divider:var(--b-line);--ds-muted-surface:var(--b-raised);
+  --field-surface:var(--b-raised);--field-line:var(--b-line);--raised:var(--b-raised);--surface:var(--b-card);
+  --ds-selection:color-mix(in srgb,var(--accent) 11%,var(--b-card));
+  --accent-ink:color-mix(in srgb,var(--accent) 38%,var(--b-ink));
+  --ds-critical:color-mix(in srgb,var(--palette-red) 55%,var(--b-ink));
+  --ds-critical-bg:color-mix(in srgb,var(--palette-red) 11%,var(--b-card));
+  --focus-ring:var(--accent-ink);
+  background:var(--b-card);color:var(--b-ink);
+  padding:var(--inset-card) var(--inset-card) 12px;
+  & .agenda-total{background:var(--accent);color:var(--on-accent)}
+  & footer{
+    position:relative;isolation:isolate;border-top-color:transparent;
+    --focus-ring:var(--paper);
+    &::before{
+      content:"";position:absolute;inset:2px calc(6px - var(--inset-card)) -6px;
+      background:var(--paper-ink);border-radius:var(--ds-panel);z-index:-1;pointer-events:none
+    }
+    & :is(button,span[role=status]){color:var(--paper)}
+    & [data-agenda-page]{background:color-mix(in srgb,var(--paper) 11%,var(--paper-ink))}
+    & button:enabled:hover{background:var(--accent);color:var(--on-accent)}
+  }
+  @media(max-width:700px){
+    padding:14px 12px 7px;
+    & footer::before{inset:1px -6px -3px}
+    & footer button[data-action]{margin-left:0}
+  }
+  @media(max-width:360px){padding-inline:8px}
+}
 #app #contenido #inicio #agenda-title{display:flex;gap:9px;align-items:center;font-size:22px;line-height:1.2}
 #app #contenido #inicio .agenda-total{background:var(--b-raised);color:var(--b-muted);border-radius:50%}
 #app #contenido #inicio .agenda-head small{margin-top:4px;font-size:13px}
 :root.bg-bento #app #contenido #inicio #agenda .agenda-head select{
-  background:var(--b-raised);border:1px solid var(--ds-divider);min-height:var(--ds-touch);border-radius:var(--ds-pill)
+  background:var(--b-raised);color:var(--ink);border:1px solid var(--ds-divider);min-height:var(--ds-touch);border-radius:var(--ds-pill)
 }
 #inicio .agenda-filters{
   gap:3px;margin:var(--ds-3) 0 4px;flex-wrap:wrap;border:0;padding:4px;
@@ -6478,7 +6513,6 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
 }
 @media(max-width:700px){
   #app #contenido #inicio{--inset-card:14px}
-  #app #contenido #inicio #agenda{padding:14px 12px 7px}
   #app #contenido #inicio #agenda-title{font-size:18px;gap:5px}
   #app #contenido #inicio .agenda-head small{font-size:12px}
   #app #contenido #inicio .agenda-filters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;margin:12px 0 0;padding:3px}
@@ -6512,7 +6546,6 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   }
 }
 @media(max-width:370px){
-  #app #contenido #inicio #agenda{padding-inline:8px}
   #app #contenido #inicio #avance{padding:12px}
   #app #contenido #inicio .day-stages button span{font-size:11px}
   #app #contenido #inicio .agenda-filters{grid-template-columns:1fr .76fr 1.24fr 1.24fr 1fr}
