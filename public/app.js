@@ -2081,7 +2081,23 @@ function render() {
   }
 }
 
+// Un mismo fondo detrás del saludo y la barra superior, incluso con áreas seguras.
+const welcomeSize = 'ResizeObserver' in window ? new ResizeObserver(() => {
+  const banner = app.querySelector('#inicio .home-start')
+  if (!banner) return
+  const top = banner.offsetTop
+  const left = banner.offsetLeft
+  banner.style.setProperty('--welcome-top',top + 'px')
+  banner.style.setProperty('--welcome-side',left + 'px')
+  banner.closest('main').classList.add('welcome-ready')
+}) : null
+function updateWelcomeBar() {
+  if (route === 'home') document.body.classList.toggle('welcome-scrolled',window.scrollY > 4)
+}
+document.addEventListener('scroll',updateWelcomeBar,{passive:true})
+
 function renderWorkspace() {
+  welcomeSize?.disconnect()
   metricObserver?.disconnect()
   app.querySelector(':is(.date-popover,.brand-filter-panel):popover-open')?.hidePopover()
   inlineEdit?.cleanup?.()
@@ -2153,6 +2169,11 @@ function renderWorkspace() {
     <div id="task-options" class="brand-options" popover></div>
     <div id="brand-options" class="brand-options" popover></div>`
   refreshCelebration()
+  if (route === 'home' && welcomeSize) {
+    updateWelcomeBar()
+    welcomeSize.observe(app.querySelector('main .top'))
+    welcomeSize.observe(app.querySelector('#inicio .home-start'))
+  }
   if (route.startsWith('brands')) syncBrandColors()
   syncAssistantPosition()
   syncSidebar()
