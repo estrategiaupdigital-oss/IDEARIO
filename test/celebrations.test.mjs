@@ -11,17 +11,25 @@ const occasion = runInNewContext([
   'date => celebrationFor(calendarTodayFormat.format(new Date(date)))'
 ].join('\n'))
 
-test('La novena y Navidad comienzan y terminan a medianoche en Colombia', () => {
-  assert.equal(occasion('2026-12-16T04:59:59Z'),'')
-  assert.equal(occasion('2026-12-16T05:00:00Z'),'navidad')
-  assert.equal(occasion('2026-12-26T04:59:59Z'),'navidad')
-  assert.equal(occasion('2026-12-26T05:00:00Z'),'')
+test('Las temporadas duran el mes completo según Bogotá', () => {
+  const months = { '07':'colombia','08':'cometas','09':'amistad','10':'octubre','12':'navidad' }
+  for (const [month,theme] of Object.entries(months)) {
+    const count = new Date(Date.UTC(2026,Number(month),0)).getUTCDate()
+    for (let i=1; i<=count; i++) {
+      const day = '2026-'+month+'-'+String(i).padStart(2,'0')
+      assert.equal(occasion(day+'T05:00:00Z').theme,theme,day)
+    }
+  }
+  assert.equal(occasion('2026-12-01T04:59:59Z').theme,'')
+  assert.equal(occasion('2027-01-01T04:59:59Z').theme,'navidad')
+  assert.equal(occasion('2027-01-01T05:00:00Z').theme,'')
 })
 
-test('Celebraciones de Colombia, cambio de año y tercer sábado de septiembre', () => {
-  for (const [date,theme] of Object.entries({
-    '2026-07-20':'colombia','2026-08-07':'colombia','2026-09-19':'amistad',
-    '2026-09-20':'','2027-09-18':'amistad','2026-12-07':'velitas',
-    '2026-12-31':'nuevo','2027-01-01':'nuevo','2027-01-02':''
-  })) assert.equal(occasion(date+'T12:00:00Z'),theme,date)
+test('Los detalles especiales se suman al tema del mes y se retiran al día siguiente', () => {
+  for (const [date,detail] of Object.entries({
+    '2026-07-20':'chispas','2026-08-07':'colombia','2026-09-19':'chispas',
+    '2026-09-20':'','2027-09-18':'chispas','2026-10-31':'chispas',
+    '2026-12-07':'velitas','2026-12-08':'','2026-12-31':'chispas',
+    '2027-01-01':'chispas','2027-01-02':''
+  })) assert.equal(occasion(date+'T12:00:00Z').detail,detail,date)
 })

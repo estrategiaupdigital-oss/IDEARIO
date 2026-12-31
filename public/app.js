@@ -168,7 +168,7 @@ function editAppearance() {
             ${menuIcon('palette')}<span>Tonos neón</span><span class="appearance-switch" aria-hidden="true"><i></i></span>
           </button>
           <button type="button" class="appearance-setting-link appearance-neon" data-festive-toggle aria-pressed="${appearance.festive}">
-            ${menuIcon('calendar')}<span>Decoración en fechas especiales de Colombia</span><span class="appearance-switch" aria-hidden="true"><i></i></span>
+            ${menuIcon('calendar')}<span>Decoración por mes y fechas especiales</span><span class="appearance-switch" aria-hidden="true"><i></i></span>
           </button>
           <button type="button" class="appearance-setting-link" data-action="edit-task-colors">
             ${menuIcon('label')}<span>Colores de etiquetas</span>${menuIcon('chevron')}
@@ -2206,17 +2206,27 @@ const weekStart = day => calendarShift(day,-((calendarObject(day).getUTCDay() + 
 const nextMonday = day => calendarShift(day,(8 - calendarObject(day).getUTCDay()) % 7)
 // El día de Bogotá rige la decoración, independientemente de la zona del dispositivo.
 function celebrationFor(day) {
-  const md = day.slice(5)
-  if (md === '07-20' || md === '08-07') return 'colombia'
-  if (md === '12-07') return 'velitas'
-  if (md >= '12-16' && md <= '12-25') return 'navidad'
-  if (md === '12-31' || md === '01-01') return 'nuevo'
-  if (md >= '09-15' && md <= '09-21' && calendarObject(day).getUTCDay() === 6) return 'amistad'
-  return ''
+  const month = day.slice(5,7)
+  const date = day.slice(5)
+  const theme = { '07':'colombia', '08':'cometas', '09':'amistad', '10':'octubre', '12':'navidad' }[month] || ''
+  // Los detalles de un día se superponen a la temporada, sin interrumpirla.
+  let detail = { '01-01':'chispas', '08-07':'colombia', '12-07':'velitas', '12-31':'chispas' }[date] || ''
+  if (date === '07-20' || date === '10-31' ||
+      (date >= '09-15' && date <= '09-21' && calendarObject(day).getUTCDay() === 6)) detail = 'chispas'
+  return { theme,detail }
 }
 
 const flagColors = [appearancePalettes.nexo.colors[0],appearancePalettes['teamwork-blue'].colors[4],appearancePalettes.nexo.colors[3]]
 const celebrationArt = {
+  cometas:[['sky','purple'],['pink','red'],['green','cyan']].map(([a,b],i) =>
+    `<g transform="translate(${38+i*52} ${i===1?0:6}) rotate(${i===1?14:-16} 0 14)">
+      <path d="M0 26C-16 28 8 37-10 41" fill="none" stroke="currentColor"/>
+      <path d="M-9 30L0 35V30L-9 35Z" fill="var(--palette-${b})"/>
+      <path d="M0 0L-14 10L0 28L14 10Z" fill="var(--palette-${a})" stroke="currentColor" stroke-opacity=".48"/>
+      <path d="M0 0V10H14ZM-14 10H0V28Z" fill="var(--palette-${b})"/>
+    </g>`).join(''),
+  octubre:`<circle cx="90" cy="24" r="21" fill="var(--frost)"/>
+    ${[[-1,15],[0,26],[1,13]].map(([i,y]) => `<path transform="translate(${90+i*47} ${y}) scale(${i ? .72 : 1})" fill="var(--palette-purple)" stroke="currentColor" stroke-width=".65" d="M-28-10Q-10-11-4-1L-4-7L0-4L4-7L4-1Q10-11 28-10Q19-5 20 3Q12 0 10 7Q4 5 0 13Q-4 5-10 7Q-12 0-20 3Q-19-5-28-10Z"/>`).join('')}`,
   colombia:`<path d="M0 1Q90 29 180 1" stroke="currentColor" fill="none"/>
     ${Array.from({length:9},(_,i) => `<path transform="translate(${10+i*20} ${15-.00173*(80-i*20)**2}) rotate(${(4-i)*4})" stroke="currentColor" stroke-opacity=".5" fill="${flagColors[i%3]}" d="M-8 0H8L0 20Z"/>`).join('')}`,
   velitas:[-2,-1,0,1,2].map(i => `<g transform="translate(${90+i*25} ${Math.abs(i)*4})">
@@ -2225,7 +2235,7 @@ const celebrationArt = {
     <rect x="-7" y="18" width="14" height="${26-Math.abs(i)*4}" rx="3" fill="var(--palette-${i%2?'pink':'purple'})"/>
     <path d="M-3 21v12" stroke="var(--frost)" opacity=".6" stroke-width="2"/></g>`).join(''),
   amistad:[-2,-1,0,1,2].map(i => `<path transform="translate(${90+i*29} ${6+Math.abs(i)*4}) rotate(${i*9}) scale(${1.2-Math.abs(i)*.22})" fill="var(--palette-${i%2?'red':'pink'})" d="M0 5C-12-9-24 9 0 24C24 9 12-9 0 5"/>`).join(''),
-  nuevo:[-2,-1,0,1,2].map(i => `<path transform="translate(${90+i*30} ${i%2?30:17}) scale(${i%2 ? .6 : 1})" d="M0-15V-6M0 6V15M-15 0H-6M6 0H15M-11-11L-4-4M4 4L11 11M-11 11L-4 4M4-4L11-11" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>`).join(''),
+  chispas:[-2,-1,0,1,2].map(i => `<path transform="translate(${90+i*30} ${i%2?30:17}) scale(${i%2 ? .6 : 1})" d="M0-15V-6M0 6V15M-15 0H-6M6 0H15M-11-11L-4-4M4 4L11 11M-11 11L-4 4M4-4L11-11" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>`).join(''),
 }
 
 // La composición se mantiene estable al navegar o sincronizar el espacio.
@@ -2294,18 +2304,24 @@ function decorateArio() {
 function refreshCelebration() {
   const content = app.querySelector('#contenido')
   if (!content) return
-  const occasion = appearance.festive ? celebrationFor(calendarToday()) : ''
-  if ((content.dataset.occasion || '') === occasion) return
+  const { theme,detail } = appearance.festive ? celebrationFor(calendarToday()) : { theme:'',detail:'' }
+  if ((content.dataset.occasion || '') === theme && (content.dataset.detail || '') === detail) return
   content.querySelectorAll('.holiday-snow,.holiday-art,.holiday-flakes,.holiday-landscape,.holiday-stars,.holiday-hat').forEach(el => el.remove())
-  content.dataset.occasion = occasion
-  if (!occasion) return
+  content.dataset.occasion = theme
+  content.dataset.detail = detail
+  if (!theme && !detail) return
   const banner = content.querySelector('.home-start,.intro h1,.cal-toolbar h1')
-  if (occasion !== 'navidad') {
-    banner?.insertAdjacentHTML('beforeend',`<svg class="holiday-art" viewBox="0 0 180 48" aria-hidden="true">${celebrationArt[occasion]}</svg>`)
-    return
+  const art = (key,kind) => `<svg class="holiday-art ${kind}" viewBox="0 0 180 48" aria-hidden="true">${celebrationArt[key]}</svg>`
+  if (banner?.matches('.home-start')) {
+    if (theme && theme !== 'navidad') banner.querySelector('.home-greeting').insertAdjacentHTML('afterend',art(theme,'month-art'))
+    if (detail) banner.insertAdjacentHTML('beforeend',art(detail,'day-art'))
+  } else if (banner && (detail || theme !== 'navidad')) {
+    banner.insertAdjacentHTML('beforeend',art(detail || theme,'day-art'))
   }
+  if (theme !== 'navidad') return
   if (banner?.matches('.home-start')) {
     banner.querySelector('.home-greeting').insertAdjacentHTML('afterend',winterLandscape() + snowflakes)
+    offscreenMotion?.observe(content.querySelector('.holiday-flakes'))
     content.querySelector('.assistant-home-art')?.insertAdjacentHTML('beforeend',winterStars)
     decorateArio()
   }

@@ -7609,10 +7609,14 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   position:absolute;top:0;right:7%;width:175px;height:47px;
   filter:drop-shadow(0 1px 1px color-mix(in srgb,currentColor 20%,transparent))
 }
-#contenido[data-occasion]:not([data-occasion=navidad]) .home-start .holiday-art{top:5px}
+#contenido .home-start .holiday-art.month-art{
+  position:static;flex:1 1 0;min-width:0;max-width:340px;height:auto;max-height:90px
+}
+#contenido .home-start .holiday-art.day-art{top:3px;height:40px}
 #contenido h1 .holiday-art{display:inline-block;vertical-align:middle;width:88px;margin-inline-start:12px}
 @media(max-width:900px){
-  #contenido .home-start .holiday-art{right:5%;width:100px;height:27px}
+  #contenido .home-start .holiday-art.day-art{right:5%;width:90px;height:24px}
+  #contenido[data-detail]:not([data-detail=""]) .home-start{padding-top:32px}
 
   #contenido .holiday-snow{height:11px;inset-inline:5%;width:90%}
   #contenido h1 .holiday-art{width:58px;margin-inline-start:6px}
@@ -7642,7 +7646,7 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
     & .holiday-snow{height:18px;top:-10px}
     & #ario-inicio .holiday-snow{left:auto;right:6%;width:39%}
     & #ario-inicio .assistant-home-art>.assistant-figure:has(.holiday-hat){width:100px;height:100px;top:58%}
-    & .home-start:has(.home-tools>button:nth-child(2)) .holiday-landscape{width:46%;right:-8%}
+    & .home-start:has(.home-tools [data-action=all-pending]) .holiday-landscape{width:46%;right:-8%}
   }
 }
 @keyframes holiday-drift{to{transform:translateY(160px)}}
@@ -7654,4 +7658,14 @@ team-notes .note-reactions{flex-wrap:wrap;container-type:inline-size}
   :root:not(.lite) #contenido .holiday-stars path{animation:holiday-glint 2.6s ease-in-out infinite}
   :root #contenido :is([data-offscreen] .holiday-stars path,.holiday-flakes[data-offscreen]>g),
   :root[data-hidden] #contenido :is(.holiday-stars path,.holiday-flakes>g){animation-play-state:paused}
+}
+
+@media(max-width:700px){
+  #contenido .home-start .holiday-art.month-art{
+    position:absolute;top:auto;bottom:12%;right:4%;width:40%;height:auto;z-index:-1
+  }
+  #contenido .home-start:has(.home-tools [data-action=all-pending]) .holiday-art.month-art{
+    top:3px;bottom:auto;height:25px;right:auto;left:4%
+  }
+  #contenido .home-start:has(.month-art):has(.home-tools [data-action=all-pending]){padding-top:32px}
 }
